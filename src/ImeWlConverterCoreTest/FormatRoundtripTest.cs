@@ -13,6 +13,7 @@ using ImeWlConverter.Formats.BaiduShoujiEng;
 using ImeWlConverter.Formats.BingPinyin;
 using ImeWlConverter.Formats.Chaoyin;
 using ImeWlConverter.Formats.ChinesePyim;
+using ImeWlConverter.Formats.Doubao;
 using ImeWlConverter.Formats.FitInput;
 using ImeWlConverter.Formats.Gboard;
 using ImeWlConverter.Formats.GooglePinyin;
@@ -117,6 +118,9 @@ public class FormatRoundtripTest
             (new Win10MsPinyinImporter(), new Win10MsPinyinExporter(), PinyinEntries, true),
             (new Win10MsWubiImporter(), new Win10MsWubiExporter(), PinyinEntries, true),
             (new Win10MsPinyinSelfStudyImporter(), new Win10MsPinyinSelfStudyExporter(), PinyinEntries, true),
+
+            // Doubao user dictionary (binary)
+            (new DoubaoImporter(), new DoubaoExporter(), PinyinEntries, true),
 
             // SougouScel (binary)
             (new SougouScelImporter(), new SougouScelExporter(), PinyinEntries, true),

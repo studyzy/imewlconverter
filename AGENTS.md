@@ -22,7 +22,7 @@
 
 ## 项目一句话描述
 
-深蓝词库转换（IME WL Converter）是一个跨平台的输入法词库格式转换工具，支持 58 种词库格式（56 种可导入、49 种可导出）之间的相互转换。
+深蓝词库转换（IME WL Converter）是一个跨平台的输入法词库格式转换工具，支持 59 种词库格式（57 种可导入、50 种可导出）之间的相互转换。
 
 - **语言**: C# / .NET 10.0
 - **测试框架**: xUnit 2.9.3
@@ -34,7 +34,7 @@
 
 ```bash
 make build              # 构建所有项目
-make test               # 运行单元测试 (581 个：578 通过、3 跳过，实际以 dotnet test 输出为准)
+make test               # 运行单元测试 (593 个：590 通过、3 跳过，实际以 dotnet test 输出为准)
 make integration-test   # 运行集成测试 (4 个套件共 29 个用例：1-imports 9、2-exports 13、3-advanced 3、4-regression 4；目标会自动构建 CLI)
 make lint               # 检查代码格式
 make format             # 自动格式化代码
@@ -49,7 +49,7 @@ src/
 ├── ImeWlConverter.Abstractions/     # 接口层（零依赖）
 ├── ImeWlConverter.CodeData/         # 码表数据叶子（零依赖，只读线程安全表服务）
 ├── ImeWlConverter.Core/             # 业务服务层（转换管道、编码生成、过滤、简繁转换）
-├── ImeWlConverter.Formats/          # 格式实现层（105 个格式插件类，58 种格式代码）
+├── ImeWlConverter.Formats/          # 格式实现层（107 个格式插件类，59 种格式代码）
 ├── ImeWlConverter.Application/      # 三端共享应用层（参数映射、请求工厂、CLI 前端、引导）
 ├── ImeWlConverter.SourceGenerators/ # Source Generator（编译时格式注册）
 ├── ImeWlConverterCmd/               # CLI 薄入口（逻辑在 Application/Cli）

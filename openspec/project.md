@@ -2,7 +2,7 @@
 
 ## 目的
 
-深蓝词库转换（IME WL Converter）是一款跨平台的输入法词库转换工具，旨在帮助用户在不同输入法之间轻松转换词库格式。该项目注册了 58 种词库格式代码（56 种可导入、49 种可导出），包括搜狗拼音、QQ拼音、Rime、微软拼音、谷歌拼音等，覆盖拼音、五笔、郑码、仓颉、注音等多种编码方式。
+深蓝词库转换（IME WL Converter）是一款跨平台的输入法词库转换工具，旨在帮助用户在不同输入法之间轻松转换词库格式。该项目注册了 59 种词库格式代码（57 种可导入、50 种可导出），包括搜狗拼音、QQ拼音、Rime、微软拼音、谷歌拼音等，覆盖拼音、五笔、郑码、仓颉、注音等多种编码方式。
 
 核心功能：
 - 批量转换多个词库文件
@@ -21,7 +21,7 @@
 - **ImeWlConverter.Abstractions** - 接口与 DTO 层（零依赖）
 - **ImeWlConverter.CodeData** - 码表数据叶子项目（零依赖，嵌入式码表与只读表服务）
 - **ImeWlConverter.Core** - 核心库，包含转换管道、编码生成、过滤、简繁转换
-- **ImeWlConverter.Formats** - 格式实现层（105 个格式插件类，58 种格式代码）
+- **ImeWlConverter.Formats** - 格式实现层（107 个格式插件类，59 种格式代码）
 - **ImeWlConverter.Application** - 三端共享应用层（参数映射、请求工厂、CLI 前端、格式识别、引导）
 - **ImeWlConverter.SourceGenerators** - 编译时 Source Generator（格式注册与 Metadata 生成）
 - **ImeWlConverterCmd** - 命令行薄入口（逻辑在 Application/Cli）

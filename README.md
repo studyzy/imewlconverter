@@ -12,7 +12,7 @@
 [![Release](https://badgen.net/github/release/studyzy/imewlconverter)](https://github.com/studyzy/imewlconverter/releases)
 ![Downloads](https://badgen.net/github/assets-dl/studyzy/imewlconverter)
 
-一款输入法词库转换软件，支持 58 种词库格式（56 种可导入、49 种可导出）
+一款输入法词库转换软件，支持 59 种词库格式（57 种可导入、50 种可导出）
 
 </div>
 
@@ -81,6 +81,7 @@ PC 端：
 - [百度拼音 PC（文本词库、bdict 格式）](https://github.com/studyzy/imewlconverter/wiki/Baidu_PC)
 - [必应输入法](https://github.com/studyzy/imewlconverter/wiki/Engkoo)
 - 仓颉平台
+- 豆包输入法（用户词库 usr.dat，个人词库，容器按词条数扩容）
 - [谷歌拼音](https://github.com/studyzy/imewlconverter/wiki/Google_Pinyin)
 - [极点五笔](https://github.com/studyzy/imewlconverter/wiki/Jidian)
 - [极点郑码](https://github.com/studyzy/imewlconverter/wiki/Jidian)
@@ -160,7 +161,7 @@ imewlconverter -i <输入格式> -o <输出格式> -O <输出文件> <输入文�
 
 ### 格式代码速查表
 
-下表列出当前代码注册的全部 58 个格式代码（56 个可导入、49 个可导出），按格式代码排序：
+下表列出当前代码注册的全部 59 个格式代码（57 个可导入、50 个可导出），按格式代码排序：
 
 | 格式代码 | 说明 | 文件扩展名 | 支持导入 | 支持导出 |
 |---------|------|-----------|:-------:|:-------:|
@@ -173,6 +174,7 @@ imewlconverter -i <输入格式> -o <输出格式> -O <输出文件> <输入文�
 | `bing` | 必应输入法 | .txt | ✅ | ✅ |
 | `cjpt` | 仓颉平台 | .txt | ✅ | ✅ |
 | `cysl` | 超音速录 | .txt | ✅ | ✅ |
+| `doubao` | 豆包输入法用户词库（usr.dat） | .dat | ✅ | ✅ |
 | `dy` | 搜狗用户自定义短语 | .txt | ❌ | ✅ |
 | `emoji` | Emoji | .txt | ✅ | ❌ |
 | `erbi` | 二笔输入法 | .txt | ❌ | ✅ |
@@ -224,6 +226,8 @@ imewlconverter -i <输入格式> -o <输出格式> -O <输出文件> <输入文�
 | `zgpy` | 华宇紫光拼音 | .txt | ✅ | ✅ |
 
 > 「文件扩展名」为该格式的典型文件名提示；代码中未显式声明扩展名的格式默认注册为 `.txt`，实际输入文件不受此限制。运行 `--list-formats` 可查看所安装版本实际注册的格式。
+
+> `doubao` 是豆包输入法的**个人用户词库**（`usr.dat`），不是官方基础词库。容器尺寸随豆包版本变化（槽数 / 值区大小写在 64 字节头里），导入按 header 实读，导出按实际词条数扩容，不设固定上限。写入前请先退出豆包并备份 `%APPDATA%\DoubaoIme\AccountDictionaries\<账号目录>\usr.dat`（macOS 为 `~/Library/Application Support/DoubaoIme/EngineUserDictAccounts/<账号目录>/usr.dat`）。导出会生成完整文件，需要手动替换原文件，不会与现有词条自动合并；豆包引擎在加载词库时会校验容器规格，直接覆盖生成的大容器可能被重建，建议先小批量验证。
 
 ### 常用示例
 
