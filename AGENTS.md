@@ -11,8 +11,9 @@
 | 修改 CLI 参数/行为 | `src/ImeWlConverter.Application/Cli/`（命令定义+执行链）与 `Mapping/`（参数解析） |
 | 查询 CLI 机器可读契约（退出码/JSON） | `src/ImeWlConverter.Application/Cli/ExitCodes.cs`、`docs/MIGRATION.md` |
 | 修改编码生成（拼音/五笔等） | `src/ImeWlConverter.Core/CodeGeneration/Generators/` |
-| 修改过滤器 | `src/ImeWlConverter.Core/Filters/` |
+| 修改过滤器 | `src/ImeWlConverter.Core/Filters/` + `src/ImeWlConverter.Core/Pipeline/DefaultFilterModules.cs` |
 | 修改过滤配置 DTO | `src/ImeWlConverter.Abstractions/Options/FilterConfig.cs` |
+| 添加/修改集成测试 | `tests/integration/test-cases/<套件>/test-config.yaml` |
 | 修改 macOS GUI | `src/ImeWlConverterMac/ViewModels/MainWindowViewModel.cs` |
 | 修改 Windows GUI | `src/IME WL Converter Win/Forms/MainForm.cs` |
 | 添加/修改单元测试 | `src/ImeWlConverterCoreTest/` |
@@ -34,7 +35,7 @@
 ```bash
 make build              # 构建所有项目
 make test               # 运行单元测试 (581 个：578 通过、3 跳过，实际以 dotnet test 输出为准)
-make integration-test   # 运行集成测试 (4 个套件共 29 个用例；目标会自动构建 CLI)
+make integration-test   # 运行集成测试 (4 个套件共 29 个用例：1-imports 9、2-exports 13、3-advanced 3、4-regression 4；目标会自动构建 CLI)
 make lint               # 检查代码格式
 make format             # 自动格式化代码
 make run-cmd            # 运行 CLI 工具
@@ -133,7 +134,7 @@ src/
 |------|------|
 | `ConversionPipeline.cs` | 薄编排层：导入 → 委托 EntryTransformationService → 导出；合并/逐文件两种模式 |
 | `EntryTransformationService.cs` | 词条阶段处理（Filter→ChineseConvert→WordRank→CodeGen→Shuangpin（可选）→RemoveEmpty），两条导出路径共用 |
-| `FilterPipelineFactory.cs` + `FilterModules/` | 过滤器装配（模块注册制，开闭原则） |
+| `FilterPipelineFactory.cs` + `FilterModules/` + `DefaultFilterModules.cs` | 过滤器装配（模块注册制，开闭原则） |
 | `FilterPipeline.cs` | 过滤执行器（单条过滤 → 变换 → 批量过滤） |
 | `CodePredicates.cs` | 空编码判定谓词（两条路径共用） |
 | `SelfDefiningCodeSource.cs` | 自定义码表加载（ISelfDefiningCodeSource 实现） |
@@ -162,10 +163,11 @@ src/
 |------|------|
 | `CodeGeneration/Generators/` | 编码生成器（拼音、五笔86/98/新世纪、郑码、仓颉、注音、超音、二笔x4） |
 | `Filters/` | IWordFilter / IWordTransform / IBatchFilter 实现（12 种） |
-| `Helpers/` | 文件操作、编码检测、拼音字典、HTTP |
+| `Helpers/` | 文件操作、二进制读写、编码/码表类型推断、用户自定义编码解析 |
 | `Language/` | 纯 .NET 简繁转换（基于 OpenCC 映射表） |
 | `WordRank/` | 默认词频生成器 |
-| `Resources/` | 嵌入式码表 + 简繁映射文件（Phase 2 起已迁至 `src/ImeWlConverter.CodeData/Resources/`，Core 下不再有此目录） |
+
+> 嵌入式码表与简繁映射文件统一放在 `src/ImeWlConverter.CodeData/Resources/`，Core 下没有 `Resources/` 目录，也不要新增。
 
 ### Layer 5: 抽象层 (`src/ImeWlConverter.Abstractions/`)
 
@@ -245,10 +247,7 @@ CLI 通过 `--filter` 参数启用过滤：`-f "len:2-10|rm:eng|rm:num"`
 2. **Filter → ChineseConvert → WordRank → CodeGen → Shuangpin（可选）→ RemoveEmpty** — EntryTransformationService.ApplyAsync（合并模式调一次，逐文件模式每文件一次）
 3. **Export** — 导出到文件或 Stream（ConversionPipeline）
 
-### 修改过滤逻辑（注册制）
-
-- 过滤器实现位于 `src/ImeWlConverter.Core/Filters/`，装配位于 `Pipeline/FilterPipelineFactory.cs` + `Pipeline/FilterModules/`
-- **新增过滤器**：实现 `IFilterModule`（或往现有模块加一行）→ 加入 `DefaultFilterModules.Create()` 清单即可，无需修改管道
+新增过滤器走注册制：在 `src/ImeWlConverter.Core/Filters/` 实现后，加入 `Pipeline/DefaultFilterModules.cs` 的模块清单（具体模块见 `Pipeline/FilterModules/`），无需改动管道。
 
 ---
 
@@ -302,10 +301,11 @@ Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 ### CI/CD
 
 GitHub Actions (`.github/workflows/ci.yml`)：
-1. Lint（格式检查，快速失败）
-2. Build + 单元测试 (Ubuntu)
-3. 多平台构建 (Win x64/x86, Linux x64/arm64, macOS x64/arm64)
-4. 集成测试 (Linux + macOS)
+1. `lint` — 格式检查（`make lint`），快速失败
+2. `build-and-test` — Release 构建 + 单元测试 (`make test`)
+3. `build-windows` / `build-linux` / `build-macos` — 多平台构建（Win x64/x86、Linux x64/arm64、macOS x64/arm64）
+4. 集成测试没有独立 job：内嵌在 `build-linux` 与 `build-macos` 中执行 `make integration-test`，并上传 `tests/integration/reports/test-results.xml`
+5. `ci-success` — 汇总以上所有 job 的结果作为最终门禁
 
 ---
 
