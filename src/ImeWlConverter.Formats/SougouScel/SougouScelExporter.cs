@@ -191,7 +191,11 @@ public sealed partial class SougouScelExporter : IFormatExporter
     {
         var result = new string[pinyin.Length];
         for (var i = 0; i < pinyin.Length; i++)
-            result[i] = pinyin[i].ToLower().TrimEnd('0', '1', '2', '3', '4', '5');
+        {
+            var py = pinyin[i].ToLower().TrimEnd('0', '1', '2', '3', '4', '5');
+            // 拼音表只有 lue/nue；Rime 和搜狗备份把 üe 写作 lve/nve
+            result[i] = py switch { "lve" => "lue", "nve" => "nue", _ => py };
+        }
         return result;
     }
 
