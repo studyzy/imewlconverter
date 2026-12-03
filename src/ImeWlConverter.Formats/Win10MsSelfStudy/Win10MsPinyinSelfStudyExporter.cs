@@ -112,7 +112,7 @@ public sealed partial class Win10MsPinyinSelfStudyExporter : IFormatExporter
         var map = _pinyinMapInit ??= BuildPinyinMap();
         foreach (var segment in code.Segments)
         {
-            if (segment.Count == 0 || !map.ContainsKey(segment[0].ToLowerInvariant()))
+            if (segment.Count == 0 || !map.ContainsKey(ToTableSyllable(segment[0])))
                 return false;
         }
 
@@ -168,7 +168,14 @@ public sealed partial class Win10MsPinyinSelfStudyExporter : IFormatExporter
     private static short GetPinyinIndex(string pinyin)
     {
         _pinyinMapInit ??= BuildPinyinMap();
-        return _pinyinMapInit.TryGetValue(pinyin.ToLowerInvariant(), out var index) ? index : (short)0;
+        return _pinyinMapInit.TryGetValue(ToTableSyllable(pinyin), out var index) ? index : (short)0;
+    }
+
+    // 拼音表只有 lue/nue；Rime 和搜狗备份把 üe 写作 lve/nve
+    private static string ToTableSyllable(string pinyin)
+    {
+        var py = pinyin.ToLowerInvariant();
+        return py switch { "lve" => "lue", "nve" => "nue", _ => py };
     }
 
     private static Dictionary<string, short>? _pinyinMapInit;

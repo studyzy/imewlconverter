@@ -84,4 +84,21 @@ public class SougouScelExporterRobustnessTest
         var result = exporter.ExportAsync(entries, stream).GetAwaiter().GetResult();
         Assert.Equal(1, result.EntryCount);
     }
+
+    [Fact]
+    public void ExportWithLveNveSpelling_KeepsWords()
+    {
+        // Rime 和搜狗备份把 üe 写作 lve/nve
+        var exporter = new SougouScelExporter();
+        var entries = new List<WordEntry>
+        {
+            new() { Word = "策略", Rank = 1, CodeType = CodeType.Pinyin, Code = WordCode.FromSingle(new[] { "ce", "lve" }) },
+            new() { Word = "虐待", Rank = 1, CodeType = CodeType.Pinyin, Code = WordCode.FromSingle(new[] { "nve", "dai" }) }
+        };
+
+        using var stream = new MemoryStream();
+        var result = exporter.ExportAsync(entries, stream).GetAwaiter().GetResult();
+
+        Assert.Equal(2, result.EntryCount);
+    }
 }

@@ -160,4 +160,20 @@ public class Win10MsPinyinSelfStudyTest
         Assert.Single(importResult.Entries);
         Assert.Equal("测试", importResult.Entries[0].Word);
     }
+
+    [Fact]
+    public void ExportWithLveNveSpelling_KeepsWords()
+    {
+        var entries = new List<WordEntry>
+        {
+            new() { Word = "策略", CodeType = CodeType.Pinyin, Code = WordCode.FromSingle(new[] { "ce", "lve" }) },
+            new() { Word = "虐待", CodeType = CodeType.Pinyin, Code = WordCode.FromSingle(new[] { "nve", "dai" }) }
+        };
+
+        var exporter = new Win10MsPinyinSelfStudyExporter();
+        using var stream = new MemoryStream();
+        var result = exporter.ExportAsync(entries, stream).GetAwaiter().GetResult();
+
+        Assert.Equal(2, result.EntryCount);
+    }
 }
