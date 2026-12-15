@@ -51,6 +51,8 @@ internal static class LevelDbWriter
         var position = stream.Length;
         var remaining = payload.AsSpan();
         var first = true;
+        var header = new byte[7];
+        var written = new byte[7];
 
         while (first || remaining.Length > 0)
         {
@@ -76,14 +78,13 @@ internal static class LevelDbWriter
             else
                 recordType = TypeLast;
 
-            Span<byte> header = stackalloc byte[7];
-            BinaryPrimitives.WriteUInt16LittleEndian(header[4..6], (ushort)chunk.Length);
+            Array.Clear(header);
+            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4, 2), (ushort)chunk.Length);
             header[6] = recordType;
             var crc = Crc32C.Mask(Crc32C.Compute(Concat(header, chunk)));
 
-            Span<byte> written = stackalloc byte[7];
             BinaryPrimitives.WriteUInt32LittleEndian(written, crc);
-            BinaryPrimitives.WriteUInt16LittleEndian(written[4..6], (ushort)chunk.Length);
+            BinaryPrimitives.WriteUInt16LittleEndian(written.AsSpan(4, 2), (ushort)chunk.Length);
             written[6] = recordType;
 
             stream.Write(written);

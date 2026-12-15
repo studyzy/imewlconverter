@@ -34,4 +34,15 @@ public sealed record ExportOptions
     /// 显式指定的 <see cref="DictionaryName"/> 优先于它。
     /// </summary>
     public string? SourceFileName { get; init; }
+
+    /// <summary>
+    /// 写入已有词库时的模式（合并 / 覆盖）。仅对目录型、支持增量写入的格式生效。
+    /// </summary>
+    public ExistingDataMode ExistingDataMode { get; init; } = ExistingDataMode.Merge;
+
+    /// <summary>
+    /// 目标输入法正在运行且写入需要独占访问时，是否允许结束其进程。
+    /// 默认 false：直接报错并提示用户手动退出。
+    /// </summary>
+    public bool AllowProcessTermination { get; init; }
 }

@@ -113,10 +113,10 @@ internal static class WeTypeKeyCodec
     /// <summary>
     /// 按键形状判定平台变体：多数 !u_d_v_p! 键满足 Windows 尾部（末两字节为 0）即视为 Windows。
     /// </summary>
-    public static WeTypeVariant DetectVariant(IEnumerable<string> keys) =>
-        DetectVariant(keys.Select(Encoding.Latin1.GetBytes));
+    public static WeTypeVariant DetectVariant(IEnumerable<string> keys, string? directory = null) =>
+        DetectVariant(keys.Select(Encoding.Latin1.GetBytes), directory);
 
-    public static WeTypeVariant DetectVariant(IEnumerable<byte[]> keys)
+    public static WeTypeVariant DetectVariant(IEnumerable<byte[]> keys, string? directory = null)
     {
         var windows = 0;
         var mac = 0;
@@ -129,6 +129,15 @@ internal static class WeTypeKeyCodec
             else if (TryParseIndexKey(key, WeTypeVariant.MacOS, out _, out _, out _, out _))
                 mac++;
         }
+
+        if (windows == 0 && mac == 0 && directory is not null)
+        {
+            var normalized = directory.Replace('\\', '/');
+            return normalized.Contains("/DictDir2/", StringComparison.OrdinalIgnoreCase)
+                ? WeTypeVariant.Windows
+                : WeTypeVariant.MacOS;
+        }
+
         return windows > 0 && windows >= mac ? WeTypeVariant.Windows : WeTypeVariant.MacOS;
     }
 

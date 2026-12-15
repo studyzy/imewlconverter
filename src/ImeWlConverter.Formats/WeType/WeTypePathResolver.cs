@@ -84,6 +84,25 @@ internal static class WeTypePathResolver
     public static bool IsDatabaseDirectory(string path) =>
         Directory.Exists(path) && File.Exists(Path.Combine(path, CurrentFile));
 
+    /// <summary>判断目录是否位于当前平台的真实 WeType 数据根之下（用于进程保护的范围判定）。</summary>
+    public static bool IsUnderDefaultRoot(string path)
+    {
+        try
+        {
+            var root = Path.GetFullPath(DefaultRoot());
+            var target = Path.GetFullPath(path);
+            var comparison = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+            return target.Equals(root, comparison) ||
+                   target.StartsWith(root + Path.DirectorySeparatorChar, comparison);
+        }
+        catch (PlatformNotSupportedException)
+        {
+            return false;
+        }
+    }
+
     private static IEnumerable<string> EnumerateBounded(string root, int maxDepth)
     {
         var queue = new Queue<(string Path, int Depth)>();
