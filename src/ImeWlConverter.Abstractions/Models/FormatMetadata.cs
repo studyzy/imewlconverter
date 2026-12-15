@@ -11,6 +11,7 @@ namespace ImeWlConverter.Abstractions.Models;
 /// <param name="IsBinary">Whether this format uses binary encoding.</param>
 /// <param name="FileExtension">Default file extension including the leading dot (e.g., ".txt", ".scel").</param>
 /// <param name="DefaultFileName">Preferred file name (without extension) when saving, or null for a generic name.</param>
+/// <param name="IsDirectory">Whether the dictionary is a directory rather than a single file.</param>
 public sealed record FormatMetadata(
     string Id,
     string DisplayName,
@@ -19,4 +20,5 @@ public sealed record FormatMetadata(
     bool SupportsExport,
     bool IsBinary = false,
     string FileExtension = ".txt",
-    string? DefaultFileName = null);
+    string? DefaultFileName = null,
+    bool IsDirectory = false);

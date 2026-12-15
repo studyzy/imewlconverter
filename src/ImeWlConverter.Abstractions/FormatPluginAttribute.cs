@@ -33,6 +33,13 @@ public sealed class FormatPluginAttribute : Attribute
     public string? DefaultFileName { get; set; }
 
     /// <summary>
+    /// Whether the dictionary is a directory rather than a single file
+    /// (e.g. WeType's LevelDB database). Directory formats implement
+    /// <c>IDirectoryFormatImporter</c> / <c>IDirectoryFormatExporter</c>.
+    /// </summary>
+    public bool IsDirectory { get; set; }
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="FormatPluginAttribute"/> class.
     /// </summary>
     /// <param name="id">Short identifier code.</param>

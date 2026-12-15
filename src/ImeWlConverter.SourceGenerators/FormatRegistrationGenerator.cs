@@ -67,6 +67,7 @@ public class FormatRegistrationGenerator : IIncrementalGenerator
         bool? isBinaryExplicit = null;
         string fileExtension = null;
         string defaultFileName = null;
+        var isDirectory = false;
         foreach (var named in attr.NamedArguments)
         {
             if (named.Key == "IsBinary")
@@ -75,6 +76,8 @@ public class FormatRegistrationGenerator : IIncrementalGenerator
                 fileExtension = named.Value.Value?.ToString();
             else if (named.Key == "DefaultFileName")
                 defaultFileName = named.Value.Value?.ToString();
+            else if (named.Key == "IsDirectory")
+                isDirectory = (bool?)named.Value.Value ?? false;
         }
 
         // Detect interfaces
@@ -109,6 +112,7 @@ public class FormatRegistrationGenerator : IIncrementalGenerator
             needsOverride,
             fileExtension ?? ".txt",
             defaultFileName,
+            isDirectory,
             constructorParams);
     }
 
@@ -225,7 +229,8 @@ public class FormatRegistrationGenerator : IIncrementalGenerator
         sb.AppendLine($"    public {modifier}ImeWlConverter.Abstractions.Models.FormatMetadata Metadata {{ get; }} =");
         sb.AppendLine($"        new(\"{Escape(format.Id)}\", \"{Escape(format.DisplayName)}\", {format.SortOrder}, " +
                       $"SupportsImport: {Bool(format.IsImporter)}, SupportsExport: {Bool(format.IsExporter)}, " +
-                      $"IsBinary: {Bool(format.IsBinary)}, FileExtension: \"{Escape(format.FileExtension)}\"{fileNameArg});");
+                      $"IsBinary: {Bool(format.IsBinary)}, FileExtension: \"{Escape(format.FileExtension)}\"" +
+                      $"{fileNameArg}, IsDirectory: {Bool(format.IsDirectory)});");
         sb.AppendLine("}");
 
         return sb.ToString();
@@ -249,12 +254,14 @@ public class FormatRegistrationGenerator : IIncrementalGenerator
         public bool NeedsOverride { get; }
         public string FileExtension { get; }
         public string DefaultFileName { get; }
+        public bool IsDirectory { get; }
         public string[]? ConstructorParamTypes { get; }
 
         public FormatInfo(string fullTypeName, string className, string ns,
             string id, string displayName, int sortOrder,
             bool isImporter, bool isExporter, bool isBinary, bool needsOverride,
-            string fileExtension, string defaultFileName, string[]? constructorParamTypes)
+            string fileExtension, string defaultFileName, bool isDirectory,
+            string[]? constructorParamTypes)
         {
             FullTypeName = fullTypeName;
             ClassName = className;
@@ -268,6 +275,7 @@ public class FormatRegistrationGenerator : IIncrementalGenerator
             NeedsOverride = needsOverride;
             FileExtension = fileExtension;
             DefaultFileName = defaultFileName;
+            IsDirectory = isDirectory;
             ConstructorParamTypes = constructorParamTypes;
         }
     }

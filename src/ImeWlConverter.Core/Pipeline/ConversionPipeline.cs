@@ -75,9 +75,21 @@ public sealed class ConversionPipeline : IConversionPipeline
 
             try
             {
-                using var stream = File.OpenRead(files[i]);
-                var importResult = await importer.ImportAsync(stream, request.Options.Import, ct);
-                allEntries.AddRange(importResult.Entries);
+                if (importer is IDirectoryFormatImporter directoryImporter)
+                {
+                    if (!Directory.Exists(files[i]))
+                        throw new InvalidOperationException(
+                            $"格式 {importer.Metadata.Id} 需要目录输入，但传入的是文件：{files[i]}");
+                    var dirResult = await directoryImporter.ImportDirectoryAsync(
+                        files[i], request.Options.Import, ct);
+                    allEntries.AddRange(dirResult.Entries);
+                }
+                else
+                {
+                    using var stream = File.OpenRead(files[i]);
+                    var importResult = await importer.ImportAsync(stream, request.Options.Import, ct);
+                    allEntries.AddRange(importResult.Entries);
+                }
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
@@ -106,7 +118,18 @@ public sealed class ConversionPipeline : IConversionPipeline
         var exportOptions = WithSourceFileName(
             request.Options.Export, files.Count > 0 ? Path.GetFileName(files[0]) : null);
 
-        if (request.OutputStream is not null)
+        if (exporter is IDirectoryFormatExporter directoryExporter)
+        {
+            if (string.IsNullOrEmpty(request.OutputPath))
+                return Result<ConversionResult>.Failure(
+                    $"格式 {exporter.Metadata.Id} 需要输出目录路径（--output）");
+
+            var dirExportResult = await directoryExporter.ExportDirectoryAsync(
+                entries, request.OutputPath, exportOptions, ct);
+            exportedCount = dirExportResult.EntryCount;
+            filteredCount = importedCount - exportedCount;
+        }
+        else if (request.OutputStream is not null)
         {
             // GUI mode: write to provided stream and retain the exact output for saving.
             var exportResult = await exporter.ExportAsync(entries, request.OutputStream, exportOptions, ct);
@@ -154,6 +177,9 @@ public sealed class ConversionPipeline : IConversionPipeline
         var totalFiles = files.Count;
         var totalConverted = 0;
         var totalImported = 0;
+
+        if (importer is IDirectoryFormatImporter || exporter is IDirectoryFormatExporter)
+            return Result<ConversionResult>.Failure("目录型格式不支持逐文件模式");
 
         if (request.OutputDirectory is not null)
             Directory.CreateDirectory(request.OutputDirectory);
