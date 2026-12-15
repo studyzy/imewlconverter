@@ -33,7 +33,7 @@ public sealed partial class WeTypeImporter : IDirectoryFormatImporter
             ct.ThrowIfCancellationRequested();
             var database = LevelDbReader.ReadDatabase(dbDirectory);
             var variant = WeTypeKeyCodec.DetectVariant(
-                database.Keys.Select(Encoding.Latin1.GetBytes));
+                database.Keys.Select(Encoding.Latin1.GetBytes), dbDirectory);
 
             ReadV2uRecords(database, chinese, errors);
             ReadIndexRecords(database, variant, chinese, errors);

@@ -18,45 +18,45 @@ internal static class Snappy
             switch (tag & 0x03)
             {
                 case 0: // literal
-                {
-                    var len = tag >> 2;
-                    if (len < 60)
                     {
-                        len += 1;
+                        var len = tag >> 2;
+                        if (len < 60)
+                        {
+                            len += 1;
+                        }
+                        else
+                        {
+                            var extra = len - 59;
+                            len = (int)ReadLittleEndian(data.Slice(pos, extra)) + 1;
+                            pos += extra;
+                        }
+                        output.AddRange(data.Slice(pos, len).ToArray());
+                        pos += len;
+                        break;
                     }
-                    else
-                    {
-                        var extra = len - 59;
-                        len = (int)ReadLittleEndian(data.Slice(pos, extra)) + 1;
-                        pos += extra;
-                    }
-                    output.AddRange(data.Slice(pos, len).ToArray());
-                    pos += len;
-                    break;
-                }
                 case 1:
-                {
-                    var len = ((tag >> 2) & 0x07) + 4;
-                    var offset = ((tag >> 5) << 8) | data[pos++];
-                    Copy(output, offset, len);
-                    break;
-                }
+                    {
+                        var len = ((tag >> 2) & 0x07) + 4;
+                        var offset = ((tag >> 5) << 8) | data[pos++];
+                        Copy(output, offset, len);
+                        break;
+                    }
                 case 2:
-                {
-                    var len = (tag >> 2) + 1;
-                    var offset = (int)ReadLittleEndian(data.Slice(pos, 2));
-                    pos += 2;
-                    Copy(output, offset, len);
-                    break;
-                }
+                    {
+                        var len = (tag >> 2) + 1;
+                        var offset = (int)ReadLittleEndian(data.Slice(pos, 2));
+                        pos += 2;
+                        Copy(output, offset, len);
+                        break;
+                    }
                 default:
-                {
-                    var len = (tag >> 2) + 1;
-                    var offset = (int)ReadLittleEndian(data.Slice(pos, 4));
-                    pos += 4;
-                    Copy(output, offset, len);
-                    break;
-                }
+                    {
+                        var len = (tag >> 2) + 1;
+                        var offset = (int)ReadLittleEndian(data.Slice(pos, 4));
+                        pos += 4;
+                        Copy(output, offset, len);
+                        break;
+                    }
             }
         }
 
