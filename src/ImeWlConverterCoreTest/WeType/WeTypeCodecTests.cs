@@ -7,7 +7,7 @@ using Xunit;
 namespace Studyzy.IMEWLConverter.Test.WeType;
 
 /// <summary>
-/// WeType 词库底层编解码：CRC32C、Snappy、value 位移与记录结构、键布局（macOS/Windows）。
+/// 微信输入法词库底层编解码：CRC32C、Snappy、value 位移与记录结构、键布局（macOS/Windows）。
 /// 样本取自真实库中的非敏感条目，用于固化字节级格式。
 /// </summary>
 public class WeTypeCodecTests

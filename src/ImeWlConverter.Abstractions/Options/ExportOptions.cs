@@ -45,4 +45,11 @@ public sealed record ExportOptions
     /// 默认 false：直接报错并提示用户手动退出。
     /// </summary>
     public bool AllowProcessTermination { get; init; }
+
+    /// <summary>
+    /// 目录型格式写入前无法取得独占锁时的回调（参数为词库目录）。
+    /// 返回 true 表示占用已解除可重试写入，false 表示放弃。
+    /// 供 GUI 在真正写入时再提示用户关闭输入法进程；CLI 用 <see cref="AllowProcessTermination"/>。
+    /// </summary>
+    public Func<string, bool>? ResolveWriteLockContention { get; init; }
 }

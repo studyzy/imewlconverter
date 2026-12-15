@@ -3,7 +3,7 @@ using System.Text;
 
 namespace ImeWlConverter.Formats.WeType;
 
-/// <summary>WeType 词条 value 的编解码（整体 +6 位移、固定尾部校验）。</summary>
+/// <summary>微信输入法词条 value 的编解码（整体 +6 位移、固定尾部校验）。</summary>
 internal static class WeTypeValueCodec
 {
     public static byte[] Decode(ReadOnlySpan<byte> stored)

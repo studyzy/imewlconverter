@@ -4,7 +4,7 @@ using System.Text;
 
 namespace ImeWlConverter.Formats.WeType;
 
-/// <summary>WeType 个人词库在 macOS / Windows 下的存储差异。</summary>
+/// <summary>微信输入法个人词库在 macOS / Windows 下的存储差异。</summary>
 internal enum WeTypeVariant
 {
     /// <summary>macOS：userDict/v5/&lt;dbid&gt;，词频在 value 与 !v2u! 中。</summary>
@@ -14,7 +14,7 @@ internal enum WeTypeVariant
     Windows,
 }
 
-/// <summary>WeType 键的构造与解析（macOS / Windows 两套 !u_d_v_p! 布局）。</summary>
+/// <summary>微信输入法键的构造与解析（macOS / Windows 两套 !u_d_v_p! 布局）。</summary>
 internal static class WeTypeKeyCodec
 {
     private const byte Separator = 0x01;

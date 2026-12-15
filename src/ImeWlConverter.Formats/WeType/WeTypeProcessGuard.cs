@@ -2,8 +2,8 @@ using System.Diagnostics;
 
 namespace ImeWlConverter.Formats.WeType;
 
-/// <summary>写入前确保微信输入法进程已退出（仅针对真实数据根，避免测试目录误伤）。</summary>
-internal static class WeTypeProcessGuard
+/// <summary>读取/写入前确保微信输入法进程已退出（仅针对真实数据根，避免测试目录误伤）。</summary>
+public static class WeTypeProcessGuard
 {
     private static readonly string[] ProcessNames =
         ["WeType", "wetype_server", "WeTypeServer", "WeTypeSettings"];
@@ -25,7 +25,7 @@ internal static class WeTypeProcessGuard
             foreach (var process in running)
                 process.Dispose();
             throw new InvalidOperationException(
-                "微信输入法正在运行，写入词库前请先退出微信输入法（或允许自动结束其进程）");
+                "微信输入法正在运行，访问词库前请先退出微信输入法（或允许自动结束其进程）");
         }
 
         foreach (var process in running)

@@ -10,10 +10,10 @@ using ImeWlConverter.Abstractions.Results;
 namespace ImeWlConverter.Formats.WeType;
 
 /// <summary>
-/// 微信输入法（WeType）个人词库导入器。
+/// 微信输入法个人词库导入器。
 /// 读取 LevelDB 中的 !v2u!（词 + 词频）、!u_d_v_p!（多候选索引）与 !en_fe!（英文词）。
 /// </summary>
-[FormatPlugin("wetype", "微信输入法（WeType）", 170, IsBinary = true, IsDirectory = true, FileExtension = "")]
+[FormatPlugin("wetype", "微信输入法", 170, IsBinary = true, IsDirectory = true, FileExtension = "")]
 public sealed partial class WeTypeImporter : IDirectoryFormatImporter
 {
     public Task<ImportResult> ImportAsync(

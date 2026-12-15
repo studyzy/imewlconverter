@@ -34,7 +34,7 @@ public sealed class FormatPluginAttribute : Attribute
 
     /// <summary>
     /// Whether the dictionary is a directory rather than a single file
-    /// (e.g. WeType's LevelDB database). Directory formats implement
+    /// (e.g. 微信输入法 LevelDB 词库目录). Directory formats implement
     /// <c>IDirectoryFormatImporter</c> / <c>IDirectoryFormatExporter</c>.
     /// </summary>
     public bool IsDirectory { get; set; }

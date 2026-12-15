@@ -11,7 +11,7 @@ using Xunit;
 
 namespace Studyzy.IMEWLConverter.Test.WeType;
 
-/// <summary>WeType 目录识别与导入器测试（合成 LevelDB，不含真实个人数据）。</summary>
+/// <summary>微信输入法目录识别与导入器测试（合成 LevelDB，不含真实个人数据）。</summary>
 public class WeTypeImporterTests : IDisposable
 {
     private readonly string _root;
@@ -47,6 +47,15 @@ public class WeTypeImporterTests : IDisposable
 
         Assert.Single(resolved);
         Assert.Equal(dbDir, resolved[0]);
+    }
+
+    [Fact]
+    public void ResolveExport_RootWithHotWord_PicksAccountDirectory()
+    {
+        CreateDatabase(Path.Combine(_root, "DictDir2", "user_hot_word"));
+        var account = CreateDatabase(Path.Combine(_root, "DictDir2", "v5", "987654"));
+
+        Assert.Equal(account, WeTypePathResolver.ResolveExportDirectory(_root));
     }
 
     [Fact]

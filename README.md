@@ -109,7 +109,7 @@ PC 端：
 - 水杉输入法（全拼）
 - 极点五笔 .mb 文件（仅导入）
 - Rime UserDb 用户词典（仅导入）
-- 微信输入法（WeType，macOS / Windows 的目录型 LevelDB 词库）
+- 微信输入法（macOS / Windows 的目录型 LevelDB 词库）
 - 无拼音纯汉字
 
 手机端：
@@ -214,7 +214,7 @@ imewlconverter -i <输入格式> -o <输出格式> -O <输出文件> <输入文�
 | `wb86` | 五笔 86 版 | .txt | ✅ | ✅ |
 | `wb98` | 五笔 98 版 | .txt | ✅ | ✅ |
 | `wbnewage` | 五笔新世纪版 | .txt | ✅ | ✅ |
-| `wetype` | 微信输入法（WeType，目录型） | 目录 | ✅ | ✅ |
+| `wetype` | 微信输入法（目录型） | 目录 | ✅ | ✅ |
 | `win10mspy` | Win10 微软拼音（用户自定义短语） | .dat | ✅ | ✅ |
 | `win10mspyss` | Win10 微软拼音（自学习词汇） | .dat | ✅ | ✅ |
 | `win10mswb` | Win10 微软五笔（用户自定义短语） | .dat | ✅ | ✅ |
@@ -286,7 +286,7 @@ dotnet ImeWlConverterCmd.dll -i scel -o scel \
 
 > 说明：这些选项仅影响带内嵌元数据的导出格式（目前为搜狗 `.scel`、百度手机 `.bcd` 与青简 `.qj`）：`.scel` 写入编号、名称、类别和描述；`bcd` 写入编号、名称和描述，类别字段暂不写入；`.qj` 仅使用名称。未指定的字段使用默认值（名称：深蓝词库转换，类别：自定义，编号：自动生成）。
 
-**微信输入法（WeType）**：词库是目录型 LevelDB。默认数据目录：
+**微信输入法**：词库是目录型 LevelDB。默认数据目录：
 
 - macOS：`~/Library/Application Support/WeType`
 - Windows：`%USERPROFILE%\AppData\LocalLow\TENCENT\WeType`
@@ -295,10 +295,10 @@ dotnet ImeWlConverterCmd.dll -i scel -o scel \
 
 ```bash
 # 合并（默认，只增不删、同键词频取大）
-dotnet ImeWlConverterCmd.dll -i wetype -o wetype --output "<WeType 数据目录>" "<WeType 数据目录>"
+dotnet ImeWlConverterCmd.dll -i wetype -o wetype --output "<微信输入法数据目录>" "<微信输入法数据目录>"
 
 # 覆盖个人词条（保留 bigram/prefix 等统计）
-dotnet ImeWlConverterCmd.dll -i wetype -o wetype --wetype-mode replace --output "<WeType 数据目录>" "<WeType 数据目录>"
+dotnet ImeWlConverterCmd.dll -i wetype -o wetype --wetype-mode replace --output "<微信输入法数据目录>" "<微信输入法数据目录>"
 ```
 
 > 写入前需要退出微信输入法；如确认可自动结束进程，加 `--kill-ime`。工具会在库同级创建 `*_backup_时间戳` 备份，写入失败时自动回滚。

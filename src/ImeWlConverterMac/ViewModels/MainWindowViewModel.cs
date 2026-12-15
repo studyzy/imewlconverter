@@ -8,14 +8,19 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using ImeWlConverter.Abstractions.Contracts;
 using ImeWlConverter.Abstractions.Enums;
 using ImeWlConverter.Abstractions.Models;
 using ImeWlConverter.Abstractions.Options;
 using ImeWlConverter.Application.FormatDetection;
 using ImeWlConverter.Core.Helpers;
+using ImeWlConverter.Formats.WeType;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ImeWlConverterMac.ViewModels;
@@ -154,14 +159,6 @@ public class MainWindowViewModel : ViewModelBase
         set => SetField(ref _weTypeReplaceMode, value);
     }
 
-    private bool _allowKillWeType;
-    /// <summary>写入前是否允许自动结束微信输入法进程。</summary>
-    public bool AllowKillWeType
-    {
-        get => _allowKillWeType;
-        set => SetField(ref _allowKillWeType, value);
-    }
-
     public ObservableCollection<string> ImportTypes { get; } = new();
     public ObservableCollection<string> ExportTypes { get; } = new();
 
@@ -192,6 +189,13 @@ public class MainWindowViewModel : ViewModelBase
             {
                 if (value != null)
                     _selectedImporter = _importers.TryGetValue(value, out var imp) ? imp : null;
+                // 目录型格式（微信输入法）带出默认数据目录，避免用户还得手填路径
+                if (_selectedImporter?.Metadata.IsDirectory == true && !Directory.Exists(FilePath.Trim()))
+                {
+                    var defaultRoot = WeTypePathResolver.DefaultRoot();
+                    if (Directory.Exists(defaultRoot))
+                        FilePath = defaultRoot;
+                }
                 RaiseCanExecuteChanged();
             }
         }
@@ -267,19 +271,6 @@ public class MainWindowViewModel : ViewModelBase
             var topLevel = GetTopLevel();
             if (topLevel != null)
             {
-                if (_selectedImporter?.Metadata.IsDirectory == true)
-                {
-                    var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(
-                        new FolderPickerOpenOptions
-                        {
-                            Title = "选择微信输入法词库目录",
-                            AllowMultiple = false
-                        });
-                    if (folders.Count > 0)
-                        FilePath = folders[0].Path.LocalPath;
-                    return;
-                }
-
                 var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
                 {
                     Title = "选择词库文件",
@@ -357,7 +348,37 @@ public class MainWindowViewModel : ViewModelBase
         {
             var inputFiles = FilePath.Split([" | "], StringSplitOptions.RemoveEmptyEntries).ToList();
             var isDirectoryOutput = _selectedExporter!.Metadata.IsDirectory;
+            var isDirectoryInput = _selectedImporter!.Metadata.IsDirectory;
             var outputStream = isDirectoryOutput || !MergeToOneFile ? null : new MemoryStream();
+
+            // 目录型词库在输入法运行时独占 WAL/MANIFEST/LOCK，读取前需要进程互斥
+            if (isDirectoryInput && GetMainWindow() is { } importOwner)
+            {
+                var allow = await ShowWeTypeDialogAsync(importOwner,
+                    "读取微信输入法词库前可能需要退出其进程。是否允许自动结束其进程？", withCancel: true);
+                try
+                {
+                    foreach (var path in inputFiles)
+                        WeTypeProcessGuard.EnsureStopped(path, allow);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    StatusMessage = ex.Message;
+                    return;
+                }
+            }
+
+            // 导出到微信输入法时由软件定位默认数据根，不让用户再选目录
+            string? directoryOutputPath = null;
+            if (isDirectoryOutput && !isDirectoryInput)
+            {
+                directoryOutputPath = WeTypePathResolver.DefaultRoot();
+                if (!Directory.Exists(directoryOutputPath))
+                {
+                    StatusMessage = "未找到微信输入法数据目录：" + directoryOutputPath;
+                    return;
+                }
+            }
 
             var targetCodeType = CodeTypeInference.InferFromOutputFormat(_selectedExporter!.Metadata.Id);
 
@@ -366,7 +387,9 @@ public class MainWindowViewModel : ViewModelBase
                 InputFormatId = _selectedImporter!.Metadata.Id,
                 OutputFormatId = _selectedExporter!.Metadata.Id,
                 InputPaths = inputFiles,
-                OutputPath = isDirectoryOutput ? inputFiles.FirstOrDefault() : null,
+                OutputPath = isDirectoryOutput
+                    ? directoryOutputPath ?? inputFiles.FirstOrDefault()
+                    : null,
                 OutputStream = outputStream,
                 MergeToOneFile = isDirectoryOutput || MergeToOneFile,
                 FilterConfig = _filterConfig,
@@ -379,7 +402,7 @@ public class MainWindowViewModel : ViewModelBase
                         ExistingDataMode = WeTypeReplaceMode
                             ? ExistingDataMode.Replace
                             : ExistingDataMode.Merge,
-                        AllowProcessTermination = AllowKillWeType
+                        ResolveWriteLockContention = isDirectoryOutput ? ResolveWeTypeLockContention : null
                     },
                     CodeGeneration = new CodeGenerationOptions
                     {
@@ -436,6 +459,8 @@ public class MainWindowViewModel : ViewModelBase
                 if (isDirectoryOutput)
                 {
                     StatusMessage += "，已写入微信输入法（原词库已备份到同级目录）";
+                    if (GetMainWindow() is { } completedOwner)
+                        await ShowWeTypeDialogAsync(completedOwner, "转换完成!", withCancel: false);
                 }
                 else
                 {
@@ -627,6 +652,74 @@ public class MainWindowViewModel : ViewModelBase
         {
             StatusMessage = $"打开词库合并窗口失败: {ex.Message}";
         }
+    }
+
+    /// <summary>写回微信输入法时 LOCK 获取失败才提示，确认后结束进程继续写入。</summary>
+    private bool ResolveWeTypeLockContention(string databaseDirectory)
+    {
+        var owner = GetMainWindow();
+        if (owner is null) return false;
+
+        // 管道在 Task.Run 的后台线程上执行，弹窗需切回 UI 线程
+        var confirmed = Dispatcher.UIThread.InvokeAsync(() =>
+            ShowWeTypeDialogAsync(owner,
+                "微信输入法正在运行，无法获取词库的写入锁。\n是否结束微信输入法进程后继续写入？",
+                withCancel: true)).GetAwaiter().GetResult();
+        if (!confirmed) return false;
+
+        WeTypeProcessGuard.EnsureStopped(databaseDirectory, allowTermination: true);
+        return true;
+    }
+
+    private static Task<bool> ShowWeTypeDialogAsync(Window owner, string message, bool withCancel)
+    {
+        var result = new TaskCompletionSource<bool>();
+        var ok = new Button
+        {
+            Content = withCancel ? "确定" : "好",
+            Width = 90,
+            HorizontalContentAlignment = HorizontalAlignment.Center
+        };
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Spacing = 10,
+            Children = { ok }
+        };
+        var dialog = new Window
+        {
+            Title = "微信输入法词库",
+            Width = 460,
+            Height = 170,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new StackPanel
+            {
+                Margin = new Thickness(20),
+                Spacing = 18,
+                Children =
+                {
+                    new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
+                    buttons
+                }
+            }
+        };
+
+        ok.Click += (_, _) => { result.TrySetResult(true); dialog.Close(); };
+        if (withCancel)
+        {
+            var cancel = new Button
+            {
+                Content = "取消",
+                Width = 90,
+                HorizontalContentAlignment = HorizontalAlignment.Center
+            };
+            cancel.Click += (_, _) => { result.TrySetResult(false); dialog.Close(); };
+            buttons.Children.Insert(0, cancel);
+        }
+        dialog.Closing += (_, _) => result.TrySetResult(!withCancel);
+        _ = dialog.ShowDialog(owner);
+        return result.Task;
     }
 
     private TopLevel? GetTopLevel()

@@ -14,7 +14,7 @@ using Xunit;
 
 namespace Studyzy.IMEWLConverter.Test.WeType;
 
-/// <summary>WeType 导出器：合并/覆盖、英文分流、Windows 键尾部、备份与幂等。</summary>
+/// <summary>微信输入法导出器：合并/覆盖、英文分流、Windows 键尾部、备份与幂等。</summary>
 public class WeTypeExporterTests : IDisposable
 {
     private readonly string _root;
@@ -143,6 +143,48 @@ public class WeTypeExporterTests : IDisposable
         Assert.Equal(1, result.ErrorCount);
         var db = LevelDbReader.ReadDatabase(dbDir);
         Assert.DoesNotContain(db.Keys, k => k.StartsWith("!en_fe!", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Export_LockContention_ResolvesThenWrites()
+    {
+        var dbDir = CreateDatabase(Path.Combine(_root, "userDict", "v5", "1"));
+        using var held = new FileStream(Path.Combine(dbDir, "LOCK"),
+            FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        var prompted = false;
+
+        var result = await new WeTypeExporter().ExportDirectoryAsync(
+            [Chinese("你好", "ni hao", 5)], dbDir,
+            new ExportOptions
+            {
+                ResolveWriteLockContention = _ =>
+                {
+                    prompted = true;
+                    held.Dispose(); // 模拟用户关闭输入法进程后释放 LOCK
+                    return true;
+                }
+            });
+
+        Assert.True(prompted);
+        Assert.Equal(1, result.EntryCount);
+        var db = LevelDbReader.ReadDatabase(dbDir);
+        Assert.Equal("你好", ReadV2u(db, "ni,hao")!.Value.Word);
+    }
+
+    [Fact]
+    public async Task Export_LockContention_UserCancels_DoesNotWrite()
+    {
+        var dbDir = CreateDatabase(Path.Combine(_root, "userDict", "v5", "1"));
+        using var held = new FileStream(Path.Combine(dbDir, "LOCK"),
+            FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new WeTypeExporter().ExportDirectoryAsync(
+                [Chinese("你好", "ni hao", 5)], dbDir,
+                new ExportOptions { ResolveWriteLockContention = _ => false }));
+
+        var db = LevelDbReader.ReadDatabase(dbDir);
+        Assert.Null(ReadV2u(db, "ni,hao"));
     }
 
     [Fact]

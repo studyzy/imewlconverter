@@ -101,8 +101,6 @@
                         Margin="0,0,0,10">
                 <CheckBox Content="覆盖个人词条（默认合并、只增不删）"
                           IsChecked="{Binding WeTypeReplaceMode}"/>
-                <CheckBox Content="允许自动退出微信输入法"
-                          IsChecked="{Binding AllowKillWeType}"/>
             </StackPanel>
 
             <!-- 双拼方案选择（仅对拼音编码生效） -->

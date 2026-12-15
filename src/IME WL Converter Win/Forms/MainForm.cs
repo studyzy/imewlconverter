@@ -34,6 +34,7 @@ using ImeWlConverter.Application.Preview;
 using ImeWlConverter.Core.Helpers;
 using ImeWlConverter.Core.WordRank;
 using ImeWlConverter.Formats.SelfDefining;
+using ImeWlConverter.Formats.WeType;
 
 namespace Studyzy.IMEWLConverter;
 
@@ -153,6 +154,13 @@ public partial class MainForm : Form
         if (_importers.TryGetValue(cbxFrom.Text, out var imp))
         {
             _selectedImporter = imp;
+            // 目录型格式（微信输入法）带出默认数据目录，避免用户还得手填路径
+            if (imp.Metadata.IsDirectory && !Directory.Exists(txbWLPath.Text.Trim()))
+            {
+                var defaultRoot = WeTypePathResolver.DefaultRoot();
+                if (Directory.Exists(defaultRoot))
+                    txbWLPath.Text = defaultRoot;
+            }
             var form = new CoreWinFormMapping().GetConfigForm(imp.Metadata.Id);
             if (form != null)
             {
@@ -257,13 +265,6 @@ public partial class MainForm : Form
 
     private void btnOpenFileDialog_Click(object sender, EventArgs e)
     {
-        if (_selectedImporter?.Metadata.IsDirectory == true)
-        {
-            if (folderBrowserDialog1.ShowDialog() == DialogResult.OK)
-                txbWLPath.Text = folderBrowserDialog1.SelectedPath;
-            return;
-        }
-
         if (openFileDialog1.ShowDialog() == DialogResult.OK)
         {
             var files = "";
@@ -337,7 +338,7 @@ public partial class MainForm : Form
         if (txbWLPath.Text == "")
         {
             MessageBox.Show(
-                "请先选择源词库文件",
+                _selectedImporter.Metadata.IsDirectory ? "请先选择源词库目录" : "请先选择源词库文件",
                 "深蓝词库转换",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Warning
@@ -353,9 +354,31 @@ public partial class MainForm : Form
         if (!CheckCanRun()) return;
 
         var isDirectoryOutput = _selectedExporter?.Metadata.IsDirectory == true;
+        var isDirectoryInput = _selectedImporter?.Metadata.IsDirectory == true;
         var existingMode = ExistingDataMode.Merge;
-        var allowKillIme = false;
         string? directoryOutputPath = null;
+
+        var inputPaths = isDirectoryInput
+            ? txbWLPath.Text.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList()
+            : FileOperationHelper.GetFilesPath(txbWLPath.Text).ToList();
+
+        // 目录型词库在输入法运行时独占 WAL/MANIFEST/LOCK，读取前需要进程互斥
+        if (isDirectoryInput)
+        {
+            var allowKillIme = MessageBox.Show(
+                "读取微信输入法词库前可能需要退出其进程。是否允许自动结束其进程？",
+                "微信输入法", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+            try
+            {
+                foreach (var path in inputPaths)
+                    WeTypeProcessGuard.EnsureStopped(path, allowKillIme);
+            }
+            catch (InvalidOperationException ex)
+            {
+                ShowStatusMessage(ex.Message, true);
+                return;
+            }
+        }
 
         if (isDirectoryOutput)
         {
@@ -367,20 +390,16 @@ public partial class MainForm : Form
                 ? ExistingDataMode.Merge
                 : ExistingDataMode.Replace;
 
-            allowKillIme = MessageBox.Show(
-                "写入前可能需要退出微信输入法。是否允许自动结束其进程？",
-                "微信输入法", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
-
-            // 输入不是目录型格式时，需要一个独立的 wetype 目标目录
+            // 输入不是目录型格式时，写回目标由软件定位到微信输入法默认数据根
             if (_selectedImporter?.Metadata.IsDirectory != true)
             {
-                if (folderBrowserDialog1.ShowDialog() == DialogResult.OK)
-                    directoryOutputPath = folderBrowserDialog1.SelectedPath;
-                else
+                var defaultRoot = WeTypePathResolver.DefaultRoot();
+                if (!Directory.Exists(defaultRoot))
                 {
-                    ShowStatusMessage("请选择微信输入法词库目录，否则将无法导出", true);
+                    ShowStatusMessage("未找到微信输入法数据目录：" + defaultRoot, true);
                     return;
                 }
+                directoryOutputPath = defaultRoot;
             }
         }
 
@@ -421,10 +440,6 @@ public partial class MainForm : Form
             ? CodeTypeInference.InferFromOutputFormat(_selectedExporter!.Metadata.Id)
             : _selectedCodeType;
 
-        var inputPaths = _selectedImporter?.Metadata.IsDirectory == true
-            ? txbWLPath.Text.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList()
-            : FileOperationHelper.GetFilesPath(txbWLPath.Text).ToList();
-
         var request = new ConversionRequest
         {
             InputFormatId = _selectedImporter!.Metadata.Id,
@@ -444,7 +459,7 @@ public partial class MainForm : Form
                 Export = new ExportOptions
                 {
                     ExistingDataMode = existingMode,
-                    AllowProcessTermination = allowKillIme
+                    ResolveWriteLockContention = isDirectoryOutput ? OnWeTypeLockContention : null
                 },
                 CodeGeneration = new CodeGenerationOptions
                 {
@@ -496,6 +511,18 @@ public partial class MainForm : Form
             _cts?.Dispose();
             _cts = null;
         }
+    }
+
+    /// <summary>写回微信输入法时 LOCK 获取失败才提示，确认后结束进程继续写入。</summary>
+    private bool OnWeTypeLockContention(string databaseDirectory)
+    {
+        var answer = MessageBox.Show(
+            "微信输入法正在运行，无法获取词库的写入锁。\n是否结束微信输入法进程后继续写入？",
+            "微信输入法词库", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (answer != DialogResult.Yes) return false;
+
+        WeTypeProcessGuard.EnsureStopped(databaseDirectory, allowTermination: true);
+        return true;
     }
 
     private void OnProgressReported(ProgressInfo info)
@@ -557,6 +584,8 @@ public partial class MainForm : Form
             richTextBox1.Text =
                 $"已写入微信输入法，共 {_convertedCount} 条。原词库已备份到同级目录，重启输入法后生效。";
             ShowStatusMessage("已写入微信输入法", false);
+            MessageBox.Show("转换完成!", "深蓝词库转换",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 

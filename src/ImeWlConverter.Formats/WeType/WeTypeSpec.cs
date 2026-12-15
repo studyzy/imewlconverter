@@ -1,6 +1,6 @@
 namespace ImeWlConverter.Formats.WeType;
 
-/// <summary>WeType（微信输入法）词库的字节级常量。</summary>
+/// <summary>微信输入法词库的字节级常量。</summary>
 internal static class WeTypeSpec
 {
     /// <summary>LevelDB 值中每个字节相对明文的偏移量（解码 = 减 6）。</summary>

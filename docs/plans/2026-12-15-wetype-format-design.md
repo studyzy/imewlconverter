@@ -1,17 +1,17 @@
-# 微信输入法（WeType）词库导入导出设计
+# 微信输入法词库导入导出设计
 
 - 日期：2026-12-15
 - 状态：已实现（导入 / 合并 / 覆盖，macOS + Windows 目录结构；待真机验证重启后候选排序）
 - 格式 ID：`wetype`
-- 显示名：微信输入法（WeType）
+- 显示名：微信输入法
 - 类型：目录型、二进制（LevelDB）
 
 ## 1. 背景与目标
 
-微信输入法（WeType）的个人词库不是单个文件，而是每个账户一个 **LevelDB 目录**。本设计让 imewlconverter：
+微信输入法的个人词库不是单个文件，而是每个账户一个 **LevelDB 目录**。本设计让 imewlconverter：
 
-- **导入**：读取 WeType 个人词库目录，得到「词 + 拼音 + 词频」。
-- **导出**：直接把转换结果写回 WeType 现有账户库，支持「合并 / 覆盖」，重启输入法后生效。
+- **导入**：读取微信输入法个人词库目录，得到「词 + 拼音 + 词频」。
+- **导出**：直接把转换结果写回微信输入法现有账户库，支持「合并 / 覆盖」，重启输入法后生效。
 - **跨平台**：同时识别 macOS 与 Windows 的目录结构和键布局。
 
 非目标：常用语（MMKV）、云同步、bigram / prefix 等上下文统计的迁移、Linux。
@@ -122,14 +122,14 @@ public interface IDirectoryFormatExporter : IFormatExporter
 ### 6.2 CLI / GUI
 
 - CLI：`-i wetype <目录>`、`-o wetype --output <目录>`，新增 `--wetype-mode merge|replace`（默认 `merge`）与 `--kill-ime`。
-- GUI（macOS / WinForms）：识别到 `wetype` 时使用文件夹选择器；导出前弹「合并 / 覆盖」选择框；需要终止输入法时弹确认框。
+- GUI（macOS / WinForms）：选中 `wetype` 作源时自动带出默认数据目录，「...」仍为选文件；导出到 `wetype` 时由软件定位默认数据根，不再选目录；写入前弹「合并 / 覆盖」选择框，仅在 LOCK 获取失败时才提示结束输入法进程。
 - `--list-formats` 标注该格式为目录型。
 
 ## 7. 写入流程与安全
 
 1. 解析目标变体、读取现有 `v2u` / `u_d_v_p` / `en_fe`。
-2. **进程互斥**：`Process.GetProcessesByName` 检查 `WeType` / `wetype_server` 等；GUI 确认后终止，CLI 需显式 `--kill-ime`。随后独占打开 `LOCK` 二次校验。
-3. **备份**：复制整个账户库目录到同级 `userDict_backup_yyyyMMdd_HHmmss`；写入异常时自动回滚。
+2. **独占 LOCK**：管道在内存中完成解析转换后，导出器先独占打开 `LOCK`。失败时 GUI 通过 `ResolveWriteLockContention` 回调提示用户并结束 `WeType` / `wetype_server` 等进程，CLI 需显式 `--kill-ime`；处理后重试获取锁。用户放弃则直接报错。
+3. **备份**：复制账户库目录（跳过 `LOCK`）到同级 `userDict_backup_yyyyMMdd_HHmmss`；写入异常时自动回滚，写完在 `finally` 释放锁。
 4. **计算差异**（见第 5 节）。
 5. **追加 WAL**：
    - 读取 `CURRENT` → `MANIFEST`，取当前 last sequence；

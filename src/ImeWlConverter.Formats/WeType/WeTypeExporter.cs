@@ -10,11 +10,11 @@ using ImeWlConverter.Abstractions.Results;
 namespace ImeWlConverter.Formats.WeType;
 
 /// <summary>
-/// 微信输入法（WeType）个人词库导出器：直接写入现有 LevelDB 账户库。
+/// 微信输入法个人词库导出器：直接写入现有 LevelDB 账户库。
 /// 合并模式只增不删、同键词频取大；覆盖模式清空个人词条（保留 bigram/prefix 等统计）。
 /// 写入前结束输入法进程、备份词库，失败自动回滚。
 /// </summary>
-[FormatPlugin("wetype", "微信输入法（WeType）", 170, IsBinary = true, IsDirectory = true, FileExtension = "")]
+[FormatPlugin("wetype", "微信输入法", 170, IsBinary = true, IsDirectory = true, FileExtension = "")]
 public sealed partial class WeTypeExporter : IDirectoryFormatExporter
 {
     public Task<ExportResult> ExportAsync(
@@ -28,41 +28,67 @@ public sealed partial class WeTypeExporter : IDirectoryFormatExporter
     {
         var databaseDirectory = WeTypePathResolver.ResolveExportDirectory(directory);
         var mode = options?.ExistingDataMode ?? ExistingDataMode.Merge;
-        var allowTermination = options?.AllowProcessTermination ?? false;
 
-        WeTypeProcessGuard.EnsureStopped(databaseDirectory, allowTermination);
-        var backupDirectory = CreateBackup(databaseDirectory);
-        var lockHandle = WeTypeLock.Acquire(databaseDirectory);
-
+        // 解析转换已由管道在内存中完成，这里才尝试独占 LevelDB；占用时处理完再写
+        var lockHandle = AcquireLock(databaseDirectory, options);
         try
         {
-            var database = LevelDbReader.ReadDatabase(databaseDirectory);
-            var variant = WeTypeKeyCodec.DetectVariant(
-                database.Keys.Select(Encoding.Latin1.GetBytes), databaseDirectory);
-            var (operations, skipped) = BuildOperations(entries, database, variant, mode, ct);
-
-            if (operations.Count > 0)
+            var backupDirectory = CreateBackup(databaseDirectory);
+            try
             {
-                var sequence = LevelDbReader.MaxSequence(databaseDirectory) + 1;
-                var payload = LevelDbWriter.EncodeBatch(sequence, operations);
-                LevelDbWriter.AppendLog(LevelDbWriter.CurrentLog(databaseDirectory), payload);
+                var database = LevelDbReader.ReadDatabase(databaseDirectory);
+                var variant = WeTypeKeyCodec.DetectVariant(
+                    database.Keys.Select(Encoding.Latin1.GetBytes), databaseDirectory);
+                var (operations, skipped) = BuildOperations(entries, database, variant, mode, ct);
+
+                if (operations.Count > 0)
+                {
+                    var sequence = LevelDbReader.MaxSequence(databaseDirectory) + 1;
+                    var payload = LevelDbWriter.EncodeBatch(sequence, operations);
+                    LevelDbWriter.AppendLog(LevelDbWriter.CurrentLog(databaseDirectory), payload);
+                }
+
+                return Task.FromResult(new ExportResult
+                {
+                    EntryCount = entries.Count - skipped,
+                    ErrorCount = skipped,
+                });
             }
-
-            return Task.FromResult(new ExportResult
+            catch
             {
-                EntryCount = entries.Count - skipped,
-                ErrorCount = skipped,
-            });
-        }
-        catch
-        {
-            lockHandle.Dispose();
-            RestoreBackup(databaseDirectory, backupDirectory);
-            throw;
+                RestoreBackup(databaseDirectory, backupDirectory);
+                throw;
+            }
         }
         finally
         {
             lockHandle.Dispose();
+        }
+    }
+
+    /// <summary>先尝试独占 LOCK，占用时由前端回调或 CLI 开关处理后重试。</summary>
+    private static FileStream AcquireLock(string databaseDirectory, ExportOptions? options)
+    {
+        try
+        {
+            return WeTypeLock.Acquire(databaseDirectory);
+        }
+        catch (InvalidOperationException)
+        {
+            if (options?.ResolveWriteLockContention is { } resolve)
+            {
+                if (!resolve(databaseDirectory))
+                    throw;
+            }
+            else if (options?.AllowProcessTermination == true)
+            {
+                WeTypeProcessGuard.EnsureStopped(databaseDirectory, allowTermination: true);
+            }
+            else
+            {
+                throw;
+            }
+            return WeTypeLock.Acquire(databaseDirectory);
         }
     }
 
@@ -288,7 +314,8 @@ public sealed partial class WeTypeExporter : IDirectoryFormatExporter
             backup = Path.Combine(parent, $"{name}_backup_{stamp}_{suffix++}");
 
         Directory.CreateDirectory(backup);
-        foreach (var file in Directory.EnumerateFiles(databaseDirectory))
+        // LOCK 已被本进程独占打开，备份/回滚都不能动它
+        foreach (var file in Directory.EnumerateFiles(databaseDirectory).Where(f => !IsLockFile(f)))
             File.Copy(file, Path.Combine(backup, Path.GetFileName(file)), overwrite: true);
         return backup;
     }
@@ -297,7 +324,7 @@ public sealed partial class WeTypeExporter : IDirectoryFormatExporter
     {
         try
         {
-            foreach (var file in Directory.EnumerateFiles(databaseDirectory))
+            foreach (var file in Directory.EnumerateFiles(databaseDirectory).Where(f => !IsLockFile(f)))
                 File.Delete(file);
             foreach (var file in Directory.EnumerateFiles(backupDirectory))
                 File.Copy(file, Path.Combine(databaseDirectory, Path.GetFileName(file)), overwrite: true);
@@ -307,4 +334,7 @@ public sealed partial class WeTypeExporter : IDirectoryFormatExporter
             // 回滚失败时保留备份目录，避免进一步破坏用户数据。
         }
     }
+
+    private static bool IsLockFile(string path) =>
+        string.Equals(Path.GetFileName(path), WeTypeLock.FileName, StringComparison.OrdinalIgnoreCase);
 }
