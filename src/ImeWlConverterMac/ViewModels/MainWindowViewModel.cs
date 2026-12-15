@@ -143,6 +143,25 @@ public class MainWindowViewModel : ViewModelBase
         set => SetField(ref _mergeToOneFile, value);
     }
 
+    /// <summary>目标格式是否为目录型（微信输入法），用于显示写入选项。</summary>
+    public bool IsWeTypeOutput => _selectedExporter?.Metadata.IsDirectory == true;
+
+    private bool _weTypeReplaceMode;
+    /// <summary>微信输入法写入模式：false=合并（默认），true=覆盖个人词条。</summary>
+    public bool WeTypeReplaceMode
+    {
+        get => _weTypeReplaceMode;
+        set => SetField(ref _weTypeReplaceMode, value);
+    }
+
+    private bool _allowKillWeType;
+    /// <summary>写入前是否允许自动结束微信输入法进程。</summary>
+    public bool AllowKillWeType
+    {
+        get => _allowKillWeType;
+        set => SetField(ref _allowKillWeType, value);
+    }
+
     public ObservableCollection<string> ImportTypes { get; } = new();
     public ObservableCollection<string> ExportTypes { get; } = new();
 
@@ -188,6 +207,7 @@ public class MainWindowViewModel : ViewModelBase
             {
                 if (value != null)
                     _selectedExporter = _exporters.TryGetValue(value, out var exp) ? exp : null;
+                OnPropertyChanged(nameof(IsWeTypeOutput));
                 RaiseCanExecuteChanged();
             }
         }
@@ -247,6 +267,19 @@ public class MainWindowViewModel : ViewModelBase
             var topLevel = GetTopLevel();
             if (topLevel != null)
             {
+                if (_selectedImporter?.Metadata.IsDirectory == true)
+                {
+                    var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(
+                        new FolderPickerOpenOptions
+                        {
+                            Title = "选择微信输入法词库目录",
+                            AllowMultiple = false
+                        });
+                    if (folders.Count > 0)
+                        FilePath = folders[0].Path.LocalPath;
+                    return;
+                }
+
                 var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
                 {
                     Title = "选择词库文件",
@@ -323,7 +356,8 @@ public class MainWindowViewModel : ViewModelBase
         try
         {
             var inputFiles = FilePath.Split([" | "], StringSplitOptions.RemoveEmptyEntries).ToList();
-            var outputStream = MergeToOneFile ? new MemoryStream() : null;
+            var isDirectoryOutput = _selectedExporter!.Metadata.IsDirectory;
+            var outputStream = isDirectoryOutput || !MergeToOneFile ? null : new MemoryStream();
 
             var targetCodeType = CodeTypeInference.InferFromOutputFormat(_selectedExporter!.Metadata.Id);
 
@@ -332,13 +366,21 @@ public class MainWindowViewModel : ViewModelBase
                 InputFormatId = _selectedImporter!.Metadata.Id,
                 OutputFormatId = _selectedExporter!.Metadata.Id,
                 InputPaths = inputFiles,
+                OutputPath = isDirectoryOutput ? inputFiles.FirstOrDefault() : null,
                 OutputStream = outputStream,
-                MergeToOneFile = MergeToOneFile,
+                MergeToOneFile = isDirectoryOutput || MergeToOneFile,
                 FilterConfig = _filterConfig,
                 Options = new ConversionOptions
                 {
                     ChineseConversion = _chineseConversion,
                     ShuangpinScheme = ShuangpinScheme,
+                    Export = new ExportOptions
+                    {
+                        ExistingDataMode = WeTypeReplaceMode
+                            ? ExistingDataMode.Replace
+                            : ExistingDataMode.Merge,
+                        AllowProcessTermination = AllowKillWeType
+                    },
                     CodeGeneration = new CodeGenerationOptions
                     {
                         TargetCodeType = targetCodeType,
@@ -391,7 +433,14 @@ public class MainWindowViewModel : ViewModelBase
                 if (_lastExportContent is null && _lastExportData is { Length: > 0 })
                     ResultText = BuildBinarySummary(result.Value.ExportedCount, _lastExportData.Length);
 
-                await ShowSaveDialog();
+                if (isDirectoryOutput)
+                {
+                    StatusMessage += "，已写入微信输入法（原词库已备份到同级目录）";
+                }
+                else
+                {
+                    await ShowSaveDialog();
+                }
             }
             else
             {

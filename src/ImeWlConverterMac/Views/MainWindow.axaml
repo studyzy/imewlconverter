@@ -29,6 +29,7 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
@@ -92,8 +93,20 @@
                           HorizontalAlignment="Stretch"/>
             </Grid>
 
+            <!-- 微信输入法写入选项（仅目标格式为 wetype 时显示） -->
+            <StackPanel Grid.Row="2"
+                        Orientation="Horizontal"
+                        Spacing="18"
+                        IsVisible="{Binding IsWeTypeOutput}"
+                        Margin="0,0,0,10">
+                <CheckBox Content="覆盖个人词条（默认合并、只增不删）"
+                          IsChecked="{Binding WeTypeReplaceMode}"/>
+                <CheckBox Content="允许自动退出微信输入法"
+                          IsChecked="{Binding AllowKillWeType}"/>
+            </StackPanel>
+
             <!-- 双拼方案选择（仅对拼音编码生效） -->
-            <Grid Grid.Row="2" Margin="0,0,0,10">
+            <Grid Grid.Row="3" Margin="0,0,0,10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="220"/>
@@ -116,14 +129,14 @@
             </Grid>
 
             <!-- 进度条 -->
-            <ProgressBar Grid.Row="3"
+            <ProgressBar Grid.Row="4"
                          Value="{Binding Progress}"
                          Maximum="100"
                          IsVisible="{Binding IsConverting}"
                          Margin="0,0,0,10"/>
 
             <!-- 结果显示区域 -->
-            <ScrollViewer Grid.Row="4">
+            <ScrollViewer Grid.Row="5">
                 <TextBox Text="{Binding ResultText}" 
                          IsReadOnly="True"
                          AcceptsReturn="True"

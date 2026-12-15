@@ -65,6 +65,8 @@ public static class CliCommandFactory
             DictName = parseResult.GetValueForOption(CliOptions.DictName),
             DictCategory = parseResult.GetValueForOption(CliOptions.DictCategory),
             DictDescription = parseResult.GetValueForOption(CliOptions.DictDescription),
+            WeTypeMode = parseResult.GetValueForOption(CliOptions.WeTypeMode),
+            KillIme = parseResult.GetValueForOption(CliOptions.KillIme),
         };
 
         // 2.1 双拼方案：把别名规范化为 Shuangpin.txt 表头名，非法值给出结构化错误

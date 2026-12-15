@@ -111,6 +111,14 @@ public static class CliOptions
         aliases: new[] { "--dict-description" },
         description: "导出词库描述（scel 格式内嵌的元数据）");
 
+    public static readonly Option<string?> WeTypeMode = new(
+        aliases: new[] { "--wetype-mode" },
+        description: "微信输入法写入模式：merge（默认，只增不删、同键词频取大）/ replace（覆盖个人词条，保留统计）");
+
+    public static readonly Option<bool> KillIme = new(
+        aliases: new[] { "--kill-ime" },
+        description: "写入微信输入法词库前允许自动结束正在运行的输入法进程（默认不结束，直接报错）");
+
     /// <summary>把全部选项/参数挂到根命令。</summary>
     public static void AddTo(RootCommand rootCommand)
     {
@@ -135,5 +143,7 @@ public static class CliOptions
         rootCommand.AddOption(DictName);
         rootCommand.AddOption(DictCategory);
         rootCommand.AddOption(DictDescription);
+        rootCommand.AddOption(WeTypeMode);
+        rootCommand.AddOption(KillIme);
     }
 }

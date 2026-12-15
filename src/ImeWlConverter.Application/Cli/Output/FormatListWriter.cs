@@ -33,6 +33,7 @@ public static class FormatListWriter
                 name = i.Metadata.DisplayName,
                 isBinary = i.Metadata.IsBinary,
                 extension = i.Metadata.FileExtension,
+                isDirectory = i.Metadata.IsDirectory,
             }),
             exportFormats = exporters.OrderBy(e => e.Metadata.SortOrder).Select(e => new
             {
@@ -40,6 +41,7 @@ public static class FormatListWriter
                 name = e.Metadata.DisplayName,
                 isBinary = e.Metadata.IsBinary,
                 extension = e.Metadata.FileExtension,
+                isDirectory = e.Metadata.IsDirectory,
             }),
         };
 

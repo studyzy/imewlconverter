@@ -19,4 +19,10 @@ public sealed record CliConversionOptions
     public string? DictName { get; init; }
     public string? DictCategory { get; init; }
     public string? DictDescription { get; init; }
+
+    /// <summary>微信输入法写入模式：merge（默认）/ replace。</summary>
+    public string? WeTypeMode { get; init; }
+
+    /// <summary>写入微信输入法前是否允许自动结束其进程。</summary>
+    public bool KillIme { get; init; }
 }

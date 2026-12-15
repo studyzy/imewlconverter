@@ -257,6 +257,13 @@ public partial class MainForm : Form
 
     private void btnOpenFileDialog_Click(object sender, EventArgs e)
     {
+        if (_selectedImporter?.Metadata.IsDirectory == true)
+        {
+            if (folderBrowserDialog1.ShowDialog() == DialogResult.OK)
+                txbWLPath.Text = folderBrowserDialog1.SelectedPath;
+            return;
+        }
+
         if (openFileDialog1.ShowDialog() == DialogResult.OK)
         {
             var files = "";
@@ -345,7 +352,26 @@ public partial class MainForm : Form
     {
         if (!CheckCanRun()) return;
 
-        if (streamExport)
+        var isDirectoryOutput = _selectedExporter?.Metadata.IsDirectory == true;
+        var existingMode = ExistingDataMode.Merge;
+        var allowKillIme = false;
+
+        if (isDirectoryOutput)
+        {
+            var choice = MessageBox.Show(
+                "写入微信输入法：\n\n是 = 合并（只增不删，同键词频取大）\n否 = 覆盖个人词条（保留上下文统计）",
+                "微信输入法词库", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+            if (choice == DialogResult.Cancel) return;
+            existingMode = choice == DialogResult.Yes
+                ? ExistingDataMode.Merge
+                : ExistingDataMode.Replace;
+
+            allowKillIme = MessageBox.Show(
+                "写入前可能需要退出微信输入法。是否允许自动结束其进程？",
+                "微信输入法", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+        }
+
+        if (streamExport && !isDirectoryOutput)
         {
             if (saveFileDialog1.ShowDialog() == DialogResult.OK)
                 exportPath = saveFileDialog1.FileName;
@@ -356,7 +382,7 @@ public partial class MainForm : Form
             }
         }
 
-        if (!mergeTo1File)
+        if (!mergeTo1File && !isDirectoryOutput)
         {
             if (folderBrowserDialog1.ShowDialog() == DialogResult.OK)
                 outputDir = folderBrowserDialog1.SelectedPath;
@@ -374,26 +400,37 @@ public partial class MainForm : Form
         _cts = new CancellationTokenSource();
         SetConvertingState(true);
 
-        var outputStream = (mergeTo1File && !streamExport) ? new MemoryStream() : null;
+        var outputStream = isDirectoryOutput
+            ? null
+            : (mergeTo1File && !streamExport) ? new MemoryStream() : null;
 
         var targetCodeType = _selectedCodeType == CodeType.NoCode
             ? CodeTypeInference.InferFromOutputFormat(_selectedExporter!.Metadata.Id)
             : _selectedCodeType;
 
+        var inputPaths = FileOperationHelper.GetFilesPath(txbWLPath.Text).ToList();
+
         var request = new ConversionRequest
         {
             InputFormatId = _selectedImporter!.Metadata.Id,
             OutputFormatId = _selectedExporter!.Metadata.Id,
-            InputPaths = FileOperationHelper.GetFilesPath(txbWLPath.Text).ToList(),
-            OutputPath = streamExport ? exportPath : null,
+            InputPaths = inputPaths,
+            OutputPath = isDirectoryOutput
+                ? inputPaths.FirstOrDefault()
+                : (streamExport ? exportPath : null),
             OutputStream = outputStream,
-            MergeToOneFile = mergeTo1File,
-            OutputDirectory = outputDir,
+            MergeToOneFile = isDirectoryOutput || mergeTo1File,
+            OutputDirectory = isDirectoryOutput ? null : outputDir,
             FilterConfig = filterConfig,
             Options = new ConversionOptions
             {
                 ChineseConversion = _chineseConversionMode,
                 ShuangpinScheme = _selectedShuangpinScheme,
+                Export = new ExportOptions
+                {
+                    ExistingDataMode = existingMode,
+                    AllowProcessTermination = allowKillIme
+                },
                 CodeGeneration = new CodeGenerationOptions
                 {
                     TargetCodeType = targetCodeType,
@@ -498,6 +535,14 @@ public partial class MainForm : Form
         {
             var errForm = new ErrorLogForm(result.ErrorMessages);
             errForm.ShowDialog();
+        }
+
+        if (_selectedExporter?.Metadata.IsDirectory == true)
+        {
+            richTextBox1.Text =
+                $"已写入微信输入法，共 {_convertedCount} 条。原词库已备份到同级目录，重启输入法后生效。";
+            ShowStatusMessage("已写入微信输入法", false);
+            return;
         }
 
         if (!mergeTo1File)

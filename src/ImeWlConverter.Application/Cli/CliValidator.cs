@@ -23,14 +23,29 @@ public static class CliValidator
         if (inputFiles.Count == 0)
             return new CliError(CliError.MissingOption, "未指定输入文件");
 
-        var missingFile = inputFiles.FirstOrDefault(f => !File.Exists(f));
-        if (missingFile is not null)
-            return new CliError(CliError.InputNotFound, $"输入文件不存在: {missingFile}");
+        var importer = importers.FirstOrDefault(i => i.Metadata.Id == inputFormat);
+        var exporter = exporters.FirstOrDefault(e => e.Metadata.Id == outputFormat);
+
+        if (importer?.Metadata.IsDirectory == true)
+        {
+            var missingDirectory = inputFiles.FirstOrDefault(f => !Directory.Exists(f));
+            if (missingDirectory is not null)
+                return new CliError(CliError.InputNotFound, $"输入目录不存在: {missingDirectory}");
+        }
+        else
+        {
+            var missingFile = inputFiles.FirstOrDefault(f => !File.Exists(f));
+            if (missingFile is not null)
+                return new CliError(CliError.InputNotFound, $"输入文件不存在: {missingFile}");
+        }
 
         if (importers.All(i => i.Metadata.Id != inputFormat))
             return new CliError(CliError.UnknownFormat, $"未知的输入格式: {inputFormat}", "--input-format");
         if (exporters.All(e => e.Metadata.Id != outputFormat))
             return new CliError(CliError.UnknownFormat, $"未知的输出格式: {outputFormat}", "--output-format");
+
+        if (exporter?.Metadata.IsDirectory == true && !Directory.Exists(outputPath))
+            return new CliError(CliError.InputNotFound, $"输出目录不存在: {outputPath}", "--output");
 
         return null;
     }

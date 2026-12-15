@@ -54,11 +54,19 @@ public static class ConversionRequestFactory
                 "（由 -t/--code-type 或输出格式推断）。请改用 -t pinyin 或去掉 --shuangpin。");
         }
 
-        // 输出路径以 / 结尾时按目录处理：每个输入文件单独导出到该目录
-        var outputDirectory = options.OutputPath is { } path &&
+        // 输出路径以 / 结尾时按目录处理：每个输入文件单独导出到该目录。
+        // 目录型格式（如微信输入法）本身就是目录，不能走逐文件模式。
+        var outputExporter = exporters.FirstOrDefault(e => e.Metadata.Id == options.OutputFormatId);
+        var isDirectoryFormat = outputExporter?.Metadata.IsDirectory == true;
+        var outputDirectory = !isDirectoryFormat &&
+            options.OutputPath is { } path &&
             (path.EndsWith('/') || path.EndsWith(Path.DirectorySeparatorChar))
             ? path
             : null;
+
+        if (!TryParseExistingDataMode(options.WeTypeMode, out var existingDataMode))
+            return Result<ConversionRequest>.Failure(
+                $"--wetype-mode 只接受 merge 或 replace，实际为：{options.WeTypeMode}");
 
         return Result<ConversionRequest>.Success(new ConversionRequest
         {
@@ -82,7 +90,9 @@ public static class ConversionRequestFactory
                     DictionaryId = options.DictId,
                     DictionaryName = options.DictName,
                     DictionaryCategory = options.DictCategory,
-                    DictionaryDescription = options.DictDescription
+                    DictionaryDescription = options.DictDescription,
+                    ExistingDataMode = existingDataMode,
+                    AllowProcessTermination = options.KillIme
                 },
                 ShuangpinScheme = options.Shuangpin
             }
@@ -107,5 +117,25 @@ public static class ConversionRequestFactory
         exporter.ShowPinyin = spec.ShowPinyin;
         exporter.ShowWord = spec.ShowWord;
         exporter.ShowRank = spec.ShowRank;
+    }
+
+    private static bool TryParseExistingDataMode(string? value, out ExistingDataMode mode)
+    {
+        mode = ExistingDataMode.Merge;
+        if (string.IsNullOrWhiteSpace(value))
+            return true;
+
+        switch (value.Trim().ToLowerInvariant())
+        {
+            case "merge":
+                mode = ExistingDataMode.Merge;
+                return true;
+            case "replace":
+            case "overwrite":
+                mode = ExistingDataMode.Replace;
+                return true;
+            default:
+                return false;
+        }
     }
 }
