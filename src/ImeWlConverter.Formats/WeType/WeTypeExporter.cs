@@ -103,9 +103,16 @@ public sealed partial class WeTypeExporter : IDirectoryFormatExporter
             var pinyin = NormalizePinyin(entry.Code?.GetPrimaryCode(",") ?? "");
             var count = (uint)Math.Max(entry.Rank, 0);
 
-            if (pinyin.Length == 0 || word.All(c => c < 128))
+            if (word.All(c => c < 128))
             {
                 AddEnglish(operations, database, word, count, timestamp, mode);
+                continue;
+            }
+
+            if (pinyin.Length == 0)
+            {
+                // 无拼音的中文词条无法归属到 v2u/u_d_v_p，跳过而不是污染英文词库
+                skipped++;
                 continue;
             }
 

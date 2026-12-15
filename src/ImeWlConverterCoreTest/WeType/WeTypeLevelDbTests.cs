@@ -44,6 +44,22 @@ public class WeTypeLevelDbTests : IDisposable
     }
 
     [Fact]
+    public void AppendLog_WritesRecordHeaderIdenticalToLevelDb()
+    {
+        var log = Path.Combine(_dir, "000001.log");
+        File.WriteAllBytes(log, []);
+        var key = Encoding.ASCII.GetBytes("!v2u!a");
+        LevelDbWriter.AppendLog(log, LevelDbWriter.EncodeBatch(5, [(key, new byte[] { 1, 2, 3 })]));
+
+        var bytes = File.ReadAllBytes(log);
+
+        // 期望头由独立 CRC32C 实现算出：CRC 覆盖 FULL(0x01) + 24 字节 payload，
+        // 不含物理记录头里的长度字段。断言逐字节可防住 CRC 覆盖范围回归。
+        Assert.Equal(new byte[] { 0xFA, 0xE4, 0x12, 0xA9, 0x18, 0x00, 0x01 }, bytes[..7]);
+        Assert.Equal(31, bytes.Length);
+    }
+
+    [Fact]
     public void ReadDatabase_LatestSequenceWins_AndDeletionRemovesKey()
     {
         var log = Path.Combine(_dir, "000001.log");

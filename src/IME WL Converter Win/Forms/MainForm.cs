@@ -355,6 +355,7 @@ public partial class MainForm : Form
         var isDirectoryOutput = _selectedExporter?.Metadata.IsDirectory == true;
         var existingMode = ExistingDataMode.Merge;
         var allowKillIme = false;
+        string? directoryOutputPath = null;
 
         if (isDirectoryOutput)
         {
@@ -369,6 +370,18 @@ public partial class MainForm : Form
             allowKillIme = MessageBox.Show(
                 "写入前可能需要退出微信输入法。是否允许自动结束其进程？",
                 "微信输入法", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+
+            // 输入不是目录型格式时，需要一个独立的 wetype 目标目录
+            if (_selectedImporter?.Metadata.IsDirectory != true)
+            {
+                if (folderBrowserDialog1.ShowDialog() == DialogResult.OK)
+                    directoryOutputPath = folderBrowserDialog1.SelectedPath;
+                else
+                {
+                    ShowStatusMessage("请选择微信输入法词库目录，否则将无法导出", true);
+                    return;
+                }
+            }
         }
 
         if (streamExport && !isDirectoryOutput)
@@ -408,7 +421,9 @@ public partial class MainForm : Form
             ? CodeTypeInference.InferFromOutputFormat(_selectedExporter!.Metadata.Id)
             : _selectedCodeType;
 
-        var inputPaths = FileOperationHelper.GetFilesPath(txbWLPath.Text).ToList();
+        var inputPaths = _selectedImporter?.Metadata.IsDirectory == true
+            ? txbWLPath.Text.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList()
+            : FileOperationHelper.GetFilesPath(txbWLPath.Text).ToList();
 
         var request = new ConversionRequest
         {
@@ -416,7 +431,7 @@ public partial class MainForm : Form
             OutputFormatId = _selectedExporter!.Metadata.Id,
             InputPaths = inputPaths,
             OutputPath = isDirectoryOutput
-                ? inputPaths.FirstOrDefault()
+                ? directoryOutputPath ?? inputPaths.FirstOrDefault()
                 : (streamExport ? exportPath : null),
             OutputStream = outputStream,
             MergeToOneFile = isDirectoryOutput || mergeTo1File,

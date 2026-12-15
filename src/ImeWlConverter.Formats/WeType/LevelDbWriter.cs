@@ -51,7 +51,6 @@ internal static class LevelDbWriter
         var position = stream.Length;
         var remaining = payload.AsSpan();
         var first = true;
-        var header = new byte[7];
         var written = new byte[7];
 
         while (first || remaining.Length > 0)
@@ -78,10 +77,9 @@ internal static class LevelDbWriter
             else
                 recordType = TypeLast;
 
-            Array.Clear(header);
-            BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4, 2), (ushort)chunk.Length);
-            header[6] = recordType;
-            var crc = Crc32C.Mask(Crc32C.Compute(Concat(header, chunk)));
+            // LevelDB 的 CRC 只覆盖「记录类型字节 + payload」，不含长度字段
+            // （见 db/log_writer.cc EmitPhysicalRecord：Extend(type_crc_[t], ptr, length)）。
+            var crc = Crc32C.Mask(Crc32C.Compute(Concat(new[] { recordType }, chunk)));
 
             BinaryPrimitives.WriteUInt32LittleEndian(written, crc);
             BinaryPrimitives.WriteUInt16LittleEndian(written.AsSpan(4, 2), (ushort)chunk.Length);

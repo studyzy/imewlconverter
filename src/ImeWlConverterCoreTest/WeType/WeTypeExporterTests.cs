@@ -128,6 +128,24 @@ public class WeTypeExporterTests : IDisposable
     }
 
     [Fact]
+    public async Task Export_ChineseWithoutPinyin_IsSkipped_InsteadOfWrittenAsEnglish()
+    {
+        var dbDir = CreateDatabase(Path.Combine(_root, "userDict", "v5", "1"));
+
+        var result = await Export(dbDir, new WordEntry
+        {
+            Word = "你好",
+            CodeType = CodeType.NoCode,
+            Rank = 5,
+        });
+
+        Assert.Equal(0, result.EntryCount);
+        Assert.Equal(1, result.ErrorCount);
+        var db = LevelDbReader.ReadDatabase(dbDir);
+        Assert.DoesNotContain(db.Keys, k => k.StartsWith("!en_fe!", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Export_CreatesBackupDirectory()
     {
         var dbDir = CreateDatabase(Path.Combine(_root, "userDict", "v5", "1"));
