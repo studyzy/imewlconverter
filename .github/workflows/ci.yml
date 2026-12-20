@@ -115,7 +115,7 @@ jobs:
   # Windows 平台构建 (CLI + Windows GUI)
   build-windows:
     name: Build Windows (${{ matrix.arch }})
-    runs-on: windows-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     needs: build-and-test
     
@@ -125,8 +125,13 @@ jobs:
         include:
           - arch: x64
             runtime: win-x64
+            os: windows-latest
           - arch: x86
             runtime: win-x86
+            os: windows-latest
+          - arch: arm64
+            runtime: win-arm64
+            os: windows-11-arm
     
     steps:
       - name: Checkout code
@@ -143,7 +148,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-nuget-${{ hashFiles('**/*.csproj') }}
           restore-keys: |
             ${{ runner.os }}-nuget-
 
