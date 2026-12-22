@@ -6,7 +6,7 @@
 ![Actions Check](https://github.com/studyzy/imewlconverter/actions/workflows/ci.yml/badge.svg)
 [![License](https://img.shields.io/badge/license-GPLNC--1.0%20(No%20Claude)-blue)](LICENSE)
 ![Repo size](https://img.shields.io/github/repo-size/studyzy/imewlconverter)
-[![Code Count](https://tokei.rs/b1/github/studyzy/imewlconverter)](https://github.com/studyzy/imewlconverter)
+![Developed by dsh + DeepSeek](https://img.shields.io/badge/developed%20by-dsh%20%2B%20DeepSeek-blue)
 
 [![Join the chat](https://badges.gitter.im/studyzy/imewlconverter.svg)](https://gitter.im/studyzy/imewlconverter?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge)
 [![Release](https://badgen.net/github/release/studyzy/imewlconverter)](https://github.com/studyzy/imewlconverter/releases)
