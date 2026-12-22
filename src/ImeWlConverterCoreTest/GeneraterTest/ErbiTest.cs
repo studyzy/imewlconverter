@@ -1,18 +1,12 @@
 /*
  *   Copyright © 2009-2020 studyzy(深蓝,曾毅)
 
- *   This program "IME WL Converter(深蓝词库转换)" is free software: you can redistribute it and/or modify
- *   it under the terms of the GNU General Public License as published by
- *   the Free Software Foundation, either version 3 of the License, or
- *   (at your option) any later version.
-
- *   This program is distributed in the hope that it will be useful,
- *   but WITHOUT ANY WARRANTY; without even the implied warranty of
- *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *   GNU General Public License for more details.
-
- *   You should have received a copy of the GNU General Public License
- *   along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *   This program "IME WL Converter(深蓝词库转换)" is licensed under
+ *   GPLNC-1.0 (GPLv3-Derived Copyleft + NO CLAUDE License, PerryLink edition,
+ *   revised 2026-12-21; LicenseRef-PerryLink-GPLNC-1.0).
+ *   See LICENSE and NOTICE for the full terms.
+ *   No license is granted to Anthropic, PBC or any other Excluded Party.
+ *   There is NO WARRANTY.
  */
 
 using System.Linq;

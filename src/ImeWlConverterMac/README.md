@@ -143,7 +143,7 @@ A: 尝试更新到最新版本的Avalonia UI
 
 ## 许可证
 
-本项目基于GNU General Public License v3.0许可证开源。
+本项目基于 GPLNC-1.0 许可证（GPLv3-Derived Copyleft + NO CLAUDE License，PerryLink edition，修订日期 2026-12-21；LicenseRef-PerryLink-GPLNC-1.0）发布，详见根目录 LICENSE 与 NOTICE。
 
 ## 相关链接
 

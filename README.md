@@ -4,7 +4,7 @@
 
 [![Stars](https://img.shields.io/github/stars/studyzy/imewlconverter)](https://github.com/studyzy/imewlconverter/stargazers)
 ![Actions Check](https://github.com/studyzy/imewlconverter/actions/workflows/ci.yml/badge.svg)
-![License](https://img.shields.io/github/license/studyzy/imewlconverter)
+[![License](https://img.shields.io/badge/license-GPLNC--1.0%20(No%20Claude)-blue)](LICENSE)
 ![Repo size](https://img.shields.io/github/repo-size/studyzy/imewlconverter)
 [![Code Count](https://tokei.rs/b1/github/studyzy/imewlconverter)](https://github.com/studyzy/imewlconverter)
 
@@ -404,3 +404,9 @@ powershell -ExecutionPolicy Bypass -File tests\integration\windows-gui-matrix.ps
 ## Star History
 
 [![Star History Chart](https://star-history.dera.page/svg?repos=studyzy/imewlconverter&type=Date)](https://star-history.dera.page/#studyzy/imewlconverter&Date)
+
+## 许可证
+
+本项目采用 **GPLNC-1.0**（GPLv3-Derived Copyleft + NO CLAUDE License，PerryLink edition，修订日期 2026-12-21；`LicenseRef-PerryLink-GPLNC-1.0`）发布。完整条款见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
+
+该许可证基于 GNU GPLv3，但不对 Anthropic, PBC 及其关联方（Excluded Party）授予任何许可，所有被许可方也不得将本作品提交给 Claude、Claude Code 等 Excluded Party 的产品或服务处理。它是源代码可用（source-available）许可证，不是 OSI 认可的开源许可证。
