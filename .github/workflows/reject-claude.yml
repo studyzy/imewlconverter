@@ -1,0 +1,48 @@
+name: Reject Claude Commits
+
+# 触发条件:PR
+on:
+  pull_request:
+    branches:
+      - main
+      - master
+      - develop
+
+# 权限最小化
+permissions:
+  contents: read
+
+jobs:
+  check-claude:
+    name: Check PR Commits for Claude
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Reject commits related to Claude
+        run: |
+          base="${{ github.event.pull_request.base.sha }}"
+          head="${{ github.event.pull_request.head.sha }}"
+          merge_base=$(git merge-base "$base" "$head")
+
+          found=0
+          while IFS= read -r commit; do
+            content=$(git log -1 --format='%an <%ae>%n%cn <%ce>%n%B' "$commit")
+            if printf '%s\n' "$content" | grep -qi 'claude'; then
+              echo "❌ $commit $(git log -1 --format='%s' "$commit")"
+              found=1
+            fi
+          done < <(git rev-list "$merge_base..$head")
+
+          if [[ "$found" -eq 1 ]]; then
+            echo ""
+            echo "不欢迎 Claude 提交的代码,请使用 dsh 或者 CodeBuddy 等国产 AI Agent 提交。"
+            exit 1
+          fi
+
+          echo "✅ No Claude-related commits found"
