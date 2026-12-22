@@ -26,6 +26,9 @@ public enum CodeType
     /// <summary>Terra Pinyin (地球拼音).</summary>
     TerraPinyin,
 
+    /// <summary>Wanxiang Pinyin (万象拼音，带声调符号的拼音).</summary>
+    WanxiangPinyin,
+
     /// <summary>Bopomofo/Zhuyin encoding.</summary>
     Zhuyin,
 

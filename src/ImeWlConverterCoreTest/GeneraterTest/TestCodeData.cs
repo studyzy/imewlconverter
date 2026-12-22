@@ -22,6 +22,8 @@ internal static class TestCodeData
 
     internal static TerraPinyinCodeGenerator CreateTerraGenerator() => new(CreatePinyinGenerator(), Pinyin);
 
+    internal static WanxiangPinyinCodeGenerator CreateWanxiangGenerator() => new(CreatePinyinGenerator(), Pinyin);
+
     internal static ZhuyinCodeGenerator CreateZhuyinGenerator() => new(CreateTerraGenerator(), Zhuyin);
 
     internal static ChaoyinCodeGenerator CreateChaoyinGenerator() => new(CreatePinyinGenerator(), Chaoyin);

@@ -22,7 +22,7 @@
 
 ## 项目一句话描述
 
-深蓝词库转换（IME WL Converter）是一个跨平台的输入法词库格式转换工具，支持 58 种词库格式（56 种可导入、49 种可导出）之间的相互转换。
+深蓝词库转换（IME WL Converter）是一个跨平台的输入法词库格式转换工具，支持 60 种词库格式（58 种可导入、51 种可导出）之间的相互转换。
 
 - **语言**: C# / .NET 10.0
 - **测试框架**: xUnit 2.9.3
@@ -49,7 +49,7 @@ src/
 ├── ImeWlConverter.Abstractions/     # 接口层（零依赖）
 ├── ImeWlConverter.CodeData/         # 码表数据叶子（零依赖，只读线程安全表服务）
 ├── ImeWlConverter.Core/             # 业务服务层（转换管道、编码生成、过滤、简繁转换）
-├── ImeWlConverter.Formats/          # 格式实现层（105 个格式插件类，58 种格式代码）
+├── ImeWlConverter.Formats/          # 格式实现层（109 个格式插件类，60 种格式代码）
 ├── ImeWlConverter.Application/      # 三端共享应用层（参数映射、请求工厂、CLI 前端、引导）
 ├── ImeWlConverter.SourceGenerators/ # Source Generator（编译时格式注册）
 ├── ImeWlConverterCmd/               # CLI 薄入口（逻辑在 Application/Cli）

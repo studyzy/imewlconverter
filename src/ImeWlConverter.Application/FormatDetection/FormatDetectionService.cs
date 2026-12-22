@@ -44,10 +44,13 @@ public sealed class FormatDetectionService
             && _importers.Any(i => i.Metadata.Id == aliasId))
             return aliasId;
 
-        // ② 导出元数据扩展名兜底
+        // ② 导出元数据扩展名兜底（支持 .dict.yaml 这类复合扩展名，取最长匹配）
+        var fileName = Path.GetFileName(filePath);
         return _importers
-            .FirstOrDefault(i => string.Equals(i.Metadata.FileExtension, ext, StringComparison.OrdinalIgnoreCase))
-            ?.Metadata.Id;
+            .Where(i => !string.IsNullOrEmpty(i.Metadata.FileExtension)
+                && fileName.EndsWith(i.Metadata.FileExtension, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(i => i.Metadata.FileExtension.Length)
+            .FirstOrDefault()?.Metadata.Id;
     }
 
     /// <summary>

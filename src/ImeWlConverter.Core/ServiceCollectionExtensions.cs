@@ -49,8 +49,10 @@ public static class ServiceCollectionExtensions
         // 依赖链：Zhuyin/Chaoyin → TerraPinyin → Pinyin，因此具体类型需单独注册供注入
         services.AddSingleton<PinyinCodeGenerator>();
         services.AddSingleton<TerraPinyinCodeGenerator>();
+        services.AddSingleton<WanxiangPinyinCodeGenerator>();
         services.AddSingleton<ICodeGenerator>(sp => sp.GetRequiredService<PinyinCodeGenerator>());
         services.AddSingleton<ICodeGenerator>(sp => sp.GetRequiredService<TerraPinyinCodeGenerator>());
+        services.AddSingleton<ICodeGenerator>(sp => sp.GetRequiredService<WanxiangPinyinCodeGenerator>());
         services.AddSingleton<ICodeGenerator, Wubi86CodeGenerator>();
         services.AddSingleton<ICodeGenerator, Wubi98CodeGenerator>();
         services.AddSingleton<ICodeGenerator, WubiNewAgeCodeGenerator>();

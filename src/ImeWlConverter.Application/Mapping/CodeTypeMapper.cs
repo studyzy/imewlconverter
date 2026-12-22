@@ -21,6 +21,7 @@ public static class CodeTypeMapper
             "cangjie" or "cangjie5" => CodeType.Cangjie5,
             "zhuyin" => CodeType.Zhuyin,
             "terra" or "terra_pinyin" => CodeType.TerraPinyin,
+            "wanxiang" or "wanxiang_pinyin" => CodeType.WanxiangPinyin,
             "userdefine" or "user_define" or "custom" => CodeType.UserDefine,
             _ => CodeType.NoCode
         };

@@ -124,6 +124,7 @@ public class MappingParsersTests
         Assert.Equal("bdict", service.DetectByExtension("movie.bdict"));
         Assert.Equal("sgpybin", service.DetectByExtension("备份.bin"));
         Assert.Equal("qqdy", service.DetectByExtension("自定义短语.ini"));
+        Assert.Equal("wanxiang", service.DetectByExtension("万象.dict.yaml"));
         Assert.Null(service.DetectByExtension("unknown.xyz"));
     }
 

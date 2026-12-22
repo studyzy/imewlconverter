@@ -22,6 +22,7 @@ public static class CodeTypeHelper
             CodeType.InnerCode => "内码",
             CodeType.Cangjie5 => "仓颉",
             CodeType.TerraPinyin => "地球拼音",
+            CodeType.WanxiangPinyin => "万象拼音",
             CodeType.Zhuyin => "注音",
             CodeType.Chaoyin => "超音",
             CodeType.ChaoqiangErbi => "超强二笔",

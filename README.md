@@ -12,7 +12,7 @@
 [![Release](https://badgen.net/github/release/studyzy/imewlconverter)](https://github.com/studyzy/imewlconverter/releases)
 ![Downloads](https://badgen.net/github/assets-dl/studyzy/imewlconverter)
 
-一款输入法词库转换软件，支持 58 种词库格式（56 种可导入、49 种可导出）
+一款输入法词库转换软件，支持 60 种词库格式（58 种可导入、51 种可导出）
 
 </div>
 
@@ -161,7 +161,7 @@ imewlconverter -i <输入格式> -o <输出格式> -O <输出文件> <输入文�
 
 ### 格式代码速查表
 
-下表列出当前代码注册的全部 58 个格式代码（56 个可导入、49 个可导出），按格式代码排序：
+下表列出当前代码注册的全部 60 个格式代码（58 个可导入、51 个可导出），按格式代码排序：
 
 | 格式代码 | 说明 | 文件扩展名 | 支持导入 | 支持导出 |
 |---------|------|-----------|:-------:|:-------:|
@@ -211,6 +211,7 @@ imewlconverter -i <输入格式> -o <输出格式> -O <输出文件> <输入文�
 | `sspy` | 水杉输入法全拼词库（设置 → 词库 → 全拼 → 批量导入） | .txt | ✅ | ✅ |
 | `sxpy` | 手心输入法 | .txt | ✅ | ✅ |
 | `uwl` | 紫光拼音分类词库 uwl | .uwl | ✅ | ❌ |
+| `wanxiang` | 万象拼音（Rime 词典格式，带声调拼音） | .txt | ✅ | ✅ |
 | `wb86` | 五笔 86 版 | .txt | ✅ | ✅ |
 | `wb98` | 五笔 98 版 | .txt | ✅ | ✅ |
 | `wbnewage` | 五笔新世纪版 | .txt | ✅ | ✅ |
