@@ -6,18 +6,34 @@
 1.1 ~ 3.2 版的历史更新记录可在程序"帮助"窗口中查看（见
 `src/IME WL Converter Win/Forms/HelpForm.cs`）。
 
-## [未发布]
+## [3.8.0] - 2026-12-22
 
 ### 新增
 
+- 新增微信输入法目录格式 `wetype`（导入/导出）：识别 macOS / Windows 的 WeType 个人词库目录，
+  完成 LevelDB / WAL 记录与 `u_d_v_p`、`v2u` 等键值的编解码（CRC32C、Snappy），可导入个人词库；
+  导出支持 `merge`（只增不删、同键词频取大）与 `replace`（覆盖个人词条、保留统计）两种写入模式，
+  CLI 提供 `--wetype-mode` 与 `--kill-ime`，写入前有输入法进程保护与目录锁；CLI 与三端界面均已接入 (#287 #438)
+- 新增目录型词库格式契约（`IDirectoryFormatImporter` / `IDirectoryFormatExporter`）与管道路由，
+  使输入输出可以是目录而非单个文件
+- 新增万象拼音词库格式 `wanxiang`（导入/导出）：Rime 词典结构，行格式「词语<Tab>带声调拼音<Tab>词频」，
+  并新增带声调拼音格式化与万象拼音编码生成 (#442)
 - 新增 QQ 输入法自定义短语格式 `qqdy`（导入/导出）：UTF-16LE 的 `.ini`，行格式「编码=排序位置,词语」
 - 恢复双拼转换（`--shuangpin`），并在 Windows / macOS GUI 中加入双拼方案选择
+- CI 新增 Windows ARM64（`windows-11-arm`）构建与测试，发布产物新增 `win-arm64` 包
+
+### 变更
+
+- 许可证升级为 **GPLNC-1.0（No Claude）**：GPLv3 衍生的 copyleft 加上对特定主体的排除条款，
+  属于源代码可用（source-available）许可证，不是 OSI 认可的开源许可证；完整条款见 `LICENSE` 与 `NOTICE`
+- CI 新增 PR 提交检查，拒绝含 Claude 相关信息的提交
 
 ### 修复
 
 - 修复 `bdict`、`Rime`、用户自定义短语的导入缺陷，以及双拼方案解析与 `--json` 输出边界问题
 - `libime` 权重改为按对数尺度映射，避免正整数词频抢占词序 (#436)
 - `gboardbin` 导入把 `ve` 还原为 `ue`；`sgpybin` 导出把 `lue` / `nue` 写为 `lve` / `nve`
+- `scel` 与 Win10 微软拼音自学习导出把 `lve` / `nve` 映射为 `lue` / `nue`
 - `-O` 指向目录时改为每个输入文件单独导出
 - 用户自定义短语格式 `dy` 的显示名改为「搜狗用户自定义短语」
 
