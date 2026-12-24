@@ -7,6 +7,11 @@
 /output.txt
 /output2.txt
 
+# 遗留 .NET 构建产物与知识图谱工具产物
+/src/
+/publish/
+/graphify-out/
+
 # 环境变量
 .env*
 
