@@ -76,7 +76,7 @@ fn decode_full_pinyin(data: &[u8]) -> Option<String> {
         return None;
     }
     let mut syllables = Vec::with_capacity(data.len() / 2);
-    for pair in data.chunks_exact(2) {
+    for pair in data.as_chunks::<2>().0 {
         let syllable = decode_syllable(pair[0], pair[1])?;
         if syllable.is_empty() {
             return None;
@@ -381,8 +381,8 @@ impl CedarBuilder {
         self.tail0.clear();
         self.array_resize(256);
         self.array[0] = ArrayNode { base: 0, check: -1 };
-        for i in 1..256 {
-            self.array[i] = ArrayNode {
+        for (i, node) in self.array.iter_mut().enumerate().take(256).skip(1) {
+            *node = ArrayNode {
                 base: if i == 1 { -255 } else { -(i as i32 - 1) },
                 check: if i == 255 { -1 } else { -(i as i32 + 1) },
             };
@@ -694,9 +694,15 @@ impl CedarBuilder {
         self.block[size >> 8].ehead = size as i32;
         self.array[size].base = -((size + 255) as i32);
         self.array[size].check = -((size + 1) as i32);
-        for i in (size + 1)..(size + 255) {
-            self.array[i].base = -(i as i32 - 1);
-            self.array[i].check = -(i as i32 + 1);
+        for (i, node) in self
+            .array
+            .iter_mut()
+            .enumerate()
+            .take(size + 255)
+            .skip(size + 1)
+        {
+            node.base = -(i as i32 - 1);
+            node.check = -(i as i32 + 1);
         }
         self.array[size + 255].base = -((size + 254) as i32);
         self.array[size + 255].check = -(size as i32);

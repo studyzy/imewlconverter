@@ -98,8 +98,10 @@ fn utf16le_encode(text: &str) -> Vec<u8> {
 
 fn utf16le_decode(bytes: &[u8]) -> String {
     let units: Vec<u16> = bytes
-        .chunks_exact(2)
-        .map(|chunk| u16::from_le_bytes([chunk[0], chunk[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|chunk| u16::from_le_bytes(*chunk))
         .collect();
     char::decode_utf16(units)
         .map(|r| r.unwrap_or('\u{FFFD}'))

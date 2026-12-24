@@ -213,7 +213,7 @@ fn bdpy_decode(line: &[u8]) -> Option<Vec<u8>> {
         .map(|&byte| bdpy_index(byte))
         .collect();
     let mut out = Vec::with_capacity(values.len() / 4 * 3);
-    for chunk in values.chunks_exact(4) {
+    for chunk in values.as_chunks::<4>().0 {
         let high = chunk[3];
         out.push(chunk[0] | ((high & 0b11_0000) << 2));
         out.push(chunk[1] | ((high & 0b1100) << 4));

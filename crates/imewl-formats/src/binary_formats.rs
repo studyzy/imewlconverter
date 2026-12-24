@@ -339,8 +339,8 @@ fn read_word_group(
     }
     let pinyin_bytes = reader.take(pinyin_len)?.to_vec();
     let mut codes = Vec::with_capacity(pinyin_len / 2);
-    for pair in pinyin_bytes.chunks_exact(2) {
-        let key = u16::from_le_bytes([pair[0], pair[1]]);
+    for pair in pinyin_bytes.as_chunks::<2>().0 {
+        let key = u16::from_le_bytes(*pair);
         codes.push(pinyin_from_index(table, table_len, key));
     }
     let mut words = Vec::with_capacity(same_count as usize);
@@ -651,10 +651,10 @@ pub fn sougou_checksum(data: &[u8]) -> [u32; 4] {
     message.extend_from_slice(&((data.len() as u64) * 8).to_le_bytes());
 
     let mut state = [0x6745_2301u32, 0xEFCD_AB89, 0x98BA_DCFE, 0x1032_5476];
-    for block in message.chunks_exact(64) {
+    for block in message.as_chunks::<64>().0 {
         let mut x = [0u32; 16];
-        for (index, chunk) in block.chunks_exact(4).enumerate() {
-            x[index] = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+        for (index, chunk) in block.as_chunks::<4>().0.iter().enumerate() {
+            x[index] = u32::from_le_bytes(*chunk);
         }
         let mut s = state;
         for (round, round_constants) in K.iter().enumerate() {
@@ -1035,7 +1035,9 @@ fn bdict_word(reader: &mut Reader<'_>, data_end: usize) -> Result<Option<WordEnt
     }
     let code_bytes = reader.take(py_len * 2)?;
     let mut codes: Vec<String> = code_bytes
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| baidu_syllable(pair[0], pair[1]))
         .collect();
     let word_bytes = reader.take(py_len * 2)?;
@@ -1098,7 +1100,9 @@ impl FormatImporter for BcdImporter {
             reader.skip(2)?;
             let code_bytes = reader.take(len * 2)?;
             let mut codes: Vec<String> = code_bytes
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|pair| baidu_syllable(pair[0], pair[1]))
                 .collect();
             let word_bytes = reader.take(len * 2)?;

@@ -150,7 +150,7 @@ fn utf16_without_bom(input: &[u8]) -> Option<TextEncoding> {
     let pairs = input.len() / 2;
     let mut odd_zero = 0usize;
     let mut even_zero = 0usize;
-    for pair in input.chunks_exact(2) {
+    for pair in input.as_chunks::<2>().0 {
         if pair[0] == 0 {
             even_zero += 1;
         }

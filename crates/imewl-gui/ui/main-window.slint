@@ -1413,7 +1413,7 @@ export component MainWindow inherits Window {
         && root.export-index > 0
         && root.file-paths != "";
 
-    // ---- 顶部菜单栏（对应 C# MenuStrip，y=0 高 24px）----
+    // ---- 顶部菜单栏（对应 C# MenuStrip；固定高度不随窗口缩放）----
     Rectangle {
         x: 0px;
         y: 0px;
@@ -1447,177 +1447,193 @@ export component MainWindow inherits Window {
         }
     }
 
-    // ---- 第 1 行：路径文本框（约 527 宽）+ “...” 按钮（44x29）----
-    WinTextBox {
-        x: 16px;
-        y: 34px;
-        width: root.width - 16px - 16px - 44px - 8px;
-        height: 24px;
-        text: root.file-paths;
-        placeholder: "选择或拖入词库文件";
-        read-only: true;
-    }
-    WinButton {
-        x: root.width - 16px - 44px;
-        y: 31px;
-        width: 44px;
-        height: 29px;
-        text: "...";
-        font-size: 14px;
-        clicked => { root.choose-files(); }
-    }
+    // ---- 主内容区：采用流式弹性布局（窗口缩放时控件随宽度拉伸，不产生错位）----
+    VerticalBox {
+        x: 0px;
+        y: 24px;
+        width: 100%;
+        height: root.height - 24px - 28px;
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 8px;
 
-    // ---- 第 2 行：源格式 ComboBox（260 宽）+ “-->>” + 目标格式 ComboBox（260 宽）----
-    WinComboBox {
-        x: 16px;
-        y: 72px;
-        width: 260px;
-        model: root.import-model;
-        current-index <=> root.import-index;
-        selected(index) => { root.import-index-changed(index); }
-    }
-    Text {
-        x: 293px;
-        y: 76px;
-        width: 39px;
-        text: "-->>";
-        font-family: Theme.ui-font;
-        font-size: 13px;
-        color: Theme.text;
-        vertical-alignment: center;
-        horizontal-alignment: center;
-    }
-    WinComboBox {
-        x: 335px;
-        y: 72px;
-        width: 260px;
-        model: root.export-model;
-        current-index <=> root.export-index;
-        selected(index) => { root.export-index-changed(index); }
-    }
+        // 第 1-2 行：左侧路径/格式，右侧“转 换”大按钮（跨两行）
+        HorizontalBox {
+            padding: 0px;
+            spacing: 10px;
 
-    // ---- 双拼方案行（仅拼音编码相关，C# 版在拼音配置表单中）----
-    Text {
-        x: 16px;
-        y: 106px;
-        width: 60px;
-        height: 22px;
-        text: "双拼方案";
-        font-family: Theme.ui-font;
-        font-size: 13px;
-        color: Theme.text;
-        vertical-alignment: center;
-        horizontal-alignment: left;
-    }
-    WinComboBox {
-        x: 80px;
-        y: 105px;
-        width: 160px;
-        height: 24px;
-        model: root.shuangpin-model;
-        current-index <=> root.shuangpin-index;
-        selected(index) => { root.shuangpin-index-changed(index); }
-    }
+            VerticalBox {
+                padding: 0px;
+                horizontal-stretch: 1;
+                spacing: 8px;
 
-    // ---- 微信输入法覆盖选项（仅目标为目录型 wetype 时显示）----
-    if root.show-wetype-options : HorizontalBox {
-        x: 250px;
-        y: 106px;
-        width: root.width - 250px - 16px;
-        height: 24px;
-        padding: 0px;
-        spacing: 6px;
-        WinCheckBox {
-            text: "覆盖个人词条（默认合并、只增不删）";
-            checked <=> root.overwrite-wetype;
-        }
-    }
+                // 第 1 行：路径文本框 + “...” 按钮
+                HorizontalBox {
+                    padding: 0px;
+                    spacing: 6px;
+                    height: 24px;
 
-    // ---- 右上角大按钮“转 换”（对应 C# btnConvert 620,34 100x64）----
-    WinButton {
-        x: root.width - 16px - 100px;
-        y: 34px;
-        width: 100px;
-        height: 64px;
-        text: root.converting ? "取消" : "转 换";
-        font-size: 15px;
-        font-weight: 500;
-        enabled: root.converting || root.can-convert;
-        clicked => {
-            if root.converting {
-                root.cancel-requested();
-            } else {
-                root.convert-requested();
+                    WinTextBox {
+                        horizontal-stretch: 1;
+                        height: 24px;
+                        text: root.file-paths;
+                        placeholder: "选择或拖入词库文件";
+                        read-only: true;
+                    }
+                    WinButton {
+                        width: 44px;
+                        height: 26px;
+                        text: "...";
+                        font-size: 14px;
+                        clicked => { root.choose-files(); }
+                    }
+                }
+
+                // 第 2 行：源格式 ComboBox -->> 目标格式 ComboBox
+                HorizontalBox {
+                    padding: 0px;
+                    spacing: 8px;
+                    height: 24px;
+
+                    WinComboBox {
+                        horizontal-stretch: 1;
+                        height: 23px;
+                        model: root.import-model;
+                        current-index <=> root.import-index;
+                        selected(index) => { root.import-index-changed(index); }
+                    }
+                    Text {
+                        width: 39px;
+                        text: "-->>";
+                        font-family: Theme.ui-font;
+                        font-size: 13px;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                        horizontal-alignment: center;
+                    }
+                    WinComboBox {
+                        horizontal-stretch: 1;
+                        height: 23px;
+                        model: root.export-model;
+                        current-index <=> root.export-index;
+                        selected(index) => { root.export-index-changed(index); }
+                    }
+                }
+            }
+
+            // 右上角大按钮“转 换”（90x66，垂直居中覆盖路径+格式两行）
+            WinButton {
+                width: 96px;
+                height: 60px;
+                text: root.converting ? "取消" : "转 换";
+                font-size: 15px;
+                font-weight: 500;
+                enabled: root.converting || root.can-convert;
+                clicked => {
+                    if root.converting {
+                        root.cancel-requested();
+                    } else {
+                        root.convert-requested();
+                    }
+                }
             }
         }
-    }
 
-    // ---- 结果预览区（对应 C# richTextBox1，占满剩余空间）----
-    Rectangle {
-        x: 16px;
-        y: 136px;
-        width: root.width - 32px;
-        height: root.height - 136px - 28px - 8px;
-        background: Theme.field-bg;
-        border-width: 1px;
-        border-color: Theme.field-border;
-        clip: true;
+        // 第 3 行：选项区（双拼方案 + 微信覆盖）
+        HorizontalBox {
+            padding: 0px;
+            spacing: 8px;
+            height: 24px;
 
-        // DropArea 覆盖预览区，拖入文件时高亮
-        drop := DropArea {
-            x: 0px;
-            y: 0px;
-            width: 100%;
-            height: 100%;
-            can-drop(event) => {
-                return DragAction.copy;
+            Text {
+                width: 60px;
+                text: "双拼方案";
+                font-family: Theme.ui-font;
+                font-size: 13px;
+                color: Theme.text;
+                vertical-alignment: center;
+                horizontal-alignment: left;
             }
-            dropped(event) => {
-                root.files-dropped(event.data);
-                return event.proposed-action;
+            WinComboBox {
+                width: 160px;
+                height: 24px;
+                model: root.shuangpin-model;
+                current-index <=> root.shuangpin-index;
+                selected(index) => { root.shuangpin-index-changed(index); }
             }
+            if root.show-wetype-options : WinCheckBox {
+                horizontal-stretch: 1;
+                height: 24px;
+                text: "覆盖个人词条（默认合并、只增不删）";
+                checked <=> root.overwrite-wetype;
+            }
+        }
 
-            if drop.has-drag : Rectangle {
+        // 结果预览区（垂直拉伸，占满剩余空间）
+        Rectangle {
+            vertical-stretch: 1;
+            background: Theme.field-bg;
+            border-width: 1px;
+            border-color: Theme.field-border;
+            clip: true;
+
+            drop := DropArea {
                 x: 0px;
                 y: 0px;
                 width: 100%;
                 height: 100%;
-                background: #e5f3ffcc;
+                can-drop(event) => {
+                    return DragAction.copy;
+                }
+                dropped(event) => {
+                    root.files-dropped(event.data);
+                    return event.proposed-action;
+                }
+
+                if drop.has-drag : Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: 100%;
+                    height: 100%;
+                    background: #e5f3ffcc;
+                }
             }
-        }
 
-        if root.preview-text == "" : Text {
-            x: 0px;
-            y: 0px;
-            width: 100%;
-            height: 100%;
-            text: "将词库文件拖拽到此处，或点击“...”选择文件";
-            font-family: Theme.ui-font;
-            font-size: 13px;
-            color: #9a9a9a;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
+            if root.preview-text == "" : Text {
+                x: 0px;
+                y: 0px;
+                width: 100%;
+                height: 100%;
+                text: "将词库文件拖拽到此处，或点击“...”选择文件";
+                font-family: Theme.ui-font;
+                font-size: 13px;
+                color: #9a9a9a;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
 
-        if root.preview-text != "" : ScrollView {
-            x: 1px;
-            y: 1px;
-            width: parent.width - 2px;
-            height: parent.height - 2px;
-            vertical-scrollbar-policy: as-needed;
-            horizontal-scrollbar-policy: always-off;
+            if root.preview-text != "" : ScrollView {
+                x: 1px;
+                y: 1px;
+                width: parent.width - 2px;
+                height: parent.height - 2px;
+                vertical-scrollbar-policy: as-needed;
+                horizontal-scrollbar-policy: always-off;
 
-            VerticalBox {
-                padding: 6px;
-                spacing: 0px;
-                alignment: start;
-                Text {
-                    text: root.preview-text;
-                    font-family: Theme.ui-font;
-                    font-size: 13px;
-                    color: Theme.text;
-                    wrap: word-wrap;
-                    horizontal-alignment: left;
+                VerticalBox {
+                    padding: 6px;
+                    spacing: 0px;
+                    alignment: start;
+                    Text {
+                        text: root.preview-text;
+                        font-family: Theme.ui-font;
+                        font-size: 13px;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                        horizontal-alignment: left;
+                    }
                 }
             }
         }

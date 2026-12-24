@@ -1221,13 +1221,9 @@ fn is_content_line(spec: &TextFormat, line: &str) -> bool {
     }
     match spec.id {
         "rime" | "wanxiang" => {
-            if matches!(trimmed, "---" | "...")
+            !(matches!(trimmed, "---" | "...")
                 || trimmed.starts_with("- ")
-                || is_yaml_key_line(trimmed)
-            {
-                return false;
-            }
-            true
+                || is_yaml_key_line(trimmed))
         }
         "yahoo" => line.split('\t').count() == 4,
         "xiaoxiao" => {
