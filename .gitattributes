@@ -20,3 +20,6 @@
 *.PDF	 diff=astextplain
 *.rtf	 diff=astextplain
 *.RTF	 diff=astextplain
+
+# 契约金样为逐字节产物，禁止换行归一化
+tests/golden/** -text
