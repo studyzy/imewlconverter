@@ -196,7 +196,91 @@ fn run_gui() {
         });
     }
 
+    // 菜单动作与弹窗文本
+    {
+        let weak = window.as_weak();
+        let state = Arc::clone(&state);
+        window.on_menu_action(move |action: slint::SharedString| {
+            let id = action.as_str().to_string();
+            let mut open = None;
+            match id.as_str() {
+                "show-less" => { state.lock().unwrap().show_less = !state.lock().unwrap().show_less; }
+                "direct-export" => { state.lock().unwrap().direct_export = !state.lock().unwrap().direct_export; }
+                "stream-export" => { state.lock().unwrap().stream_export = !state.lock().unwrap().stream_export; }
+                "merge-output" => { state.lock().unwrap().merge_output = !state.lock().unwrap().merge_output; }
+                "about" => {
+                    open = Some((about::about_text(), Dialog::About));
+                }
+                "help" => {
+                    open = Some((about::help_text(), Dialog::Help));
+                }
+                "donate" => {
+                    open = Some((about::DONATE_INFO.to_string(), Dialog::Donate));
+                }
+                "website" => {
+                    let _ = open_url(about::WEBSITE_URL);
+                }
+                "filter-config" | "rank-generate" | "chinese-convert" | "split-file" | "merge-wl" => {
+                    open = Some((format!("「{id}」功能尚未在 GUI 中实现。"), Dialog::Info));
+                }
+                _ => {}
+            }
+            if let Some(window) = weak.upgrade() {
+                ui::push_state(&window, &state.lock().unwrap());
+                if let Some((text, kind)) = open {
+                    match kind {
+                        Dialog::About => { window.set_about_text(text.into()); window.set_about_visible(true); }
+                        Dialog::Help => { window.set_help_text(text.into()); window.set_help_visible(true); }
+                        Dialog::Donate => { window.set_donate_text(text.into()); window.set_donate_visible(true); }
+                        Dialog::Info => { window.set_dialog_title("深蓝词库转换".into()); window.set_dialog_text(text.into()); window.set_dialog_visible(true); }
+                    }
+                }
+            }
+        });
+    }
+
+    // 弹窗关闭
+    {
+        let weak = window.as_weak();
+        window.on_dialog_closed(move || {
+            if let Some(window) = weak.upgrade() {
+                window.set_about_visible(false);
+                window.set_help_visible(false);
+                window.set_donate_visible(false);
+                window.set_dialog_visible(false);
+            }
+        });
+    }
+
+    // 首次填充弹窗文本
+    window.set_about_text(about::about_text().into());
+    window.set_help_text(about::help_text().into());
+    window.set_donate_text(about::DONATE_INFO.into());
+
     window.run().expect("运行主窗口失败");
+}
+
+enum Dialog {
+    About,
+    Help,
+    Donate,
+    Info,
+}
+
+/// 用平台默认方式打开 URL（macOS/Linux/Windows 均支持）。
+fn open_url(url: &str) -> std::io::Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open").arg(url).spawn().map(|_| ())
+    }
+    #[cfg(target_os = "linux")]
+    {
+        std::process::Command::new("xdg-open").arg(url).spawn().map(|_| ())
+    }
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("cmd").args(["/C", "start", url]).spawn().map(|_| ())
+    }
 }
 
 fn detect_first_file(files: &[PathBuf]) -> Option<String> {

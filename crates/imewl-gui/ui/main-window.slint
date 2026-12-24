@@ -1,57 +1,282 @@
-// 深蓝词库转换主窗口（任务 6.1，布局对齐 C# 版 MainForm 并做适度现代化）。
-// 视图只表达交互状态；格式下拉数据、选中索引、路径文本、开关与进度均由
-// `app_state::AppState` 经主线程接线设置，转换/取消/文件选择由回调交给工作线程。
+// 深蓝词库转换主窗口（WinForm 风格重做）。
+// 视觉对齐 C# WinForm MainForm（732x528 默认尺寸）：#f0f0f0 背景、1px 灰边框、
+// 锐角矩形控件、系统字体（macOS 使用 PingFang SC）。视图只表达交互状态；
+// 格式下拉数据、选中索引、路径文本、开关与进度均由 AppState 经主线程接线设置。
 //
 // 布局说明：
-// - 顶层用绝对定位三段：菜单栏 30px / 主体区自适应 / 状态栏 30px；
-// - std-widgets 的 VerticalBox / HorizontalBox 默认带 StyleMetrics.layout-padding
-//   （Fluent 为 8px），子布局一律显式声明 padding。
+// - 窗口主体用绝对定位对齐 WinForm 坐标（设计基准 732x528，窗口可缩放）；
+// - 结果预览区占满剩余空间，带 DropArea 拖放支持；
+// - 自定义下拉组件 drop:，列表状态完全自管，不依赖 PopupWindow 外部窗口。
 
-import {
-    Button, CheckBox, ComboBox, HorizontalBox, ProgressIndicator, ScrollView,
-    VerticalBox,
-} from "std-widgets.slint";
+import { ScrollView, VerticalBox } from "std-widgets.slint";
 
-// 弹出菜单项：label 左对齐，可带勾选标记或作为分隔线。
-component MenuItemRow inherits Rectangle {
-    in property <string> label;
-    in property <bool> checked: false;
-    in property <bool> is-separator: false;
-    in property <int> idx: 0;
+// ---- WinForm 调色板与尺寸常量 ----
+global Theme {
+    out property <color> bg: #f0f0f0;
+    out property <color> field-bg: #ffffff;
+    out property <color> field-border: #7a7a7a;
+    out property <color> control-border: #adb2b8;
+    out property <color> text: #000000;
+    out property <color> text-disabled: #8a8a8a;
+    out property <color> text-secondary: #555555;
+    out property <color> menu-hover: #e5f3ff;
+    out property <color> menu-selected: #cce8ff;
+    out property <color> menu-border: #cfd4da;
+    out property <color> sep: #d9d9d9;
+    out property <color> highlight: #0078d7;
+    out property <color> highlight-text: #ffffff;
+    out property <color> face: #f0f0f0;
+    out property <color> face-hover: #e5f1fb;
+    out property <color> face-pressed: #cce4f7;
+    out property <color> face-border: #adb2b8;
+    out property <color> face-disabled-bg: #f0f0f0;
+    out property <color> face-disabled-border: #c9c9c9;
+    out property <color> face-disabled-text: #9a9a9a;
+    out property <color> progress-track: #e6e6e6;
+    out property <color> progress-fill: #06b025;
+    out property <string> ui-font: "PingFang SC";
+    out property <length> ui-font-size: 13px;
+}
+
+// WinForm 风格按钮：90 年代灰色立体按钮。
+// 替代 std-widgets 的 Button（后者为 Fluent 圆角样式）。通过默认回调参数
+// 让调用方写法与 Button 保持一致：clicked => { ... }
+component WinButton inherits Rectangle {
+    in property <string> text: "";
+    in property <bool> enabled: true;
+    in property <bool> primary: false;
+    in property <length> font-size: 13px;
+    in property <int> font-weight: 400;
     callback clicked();
 
-    height: is-separator ? 9px : 32px;
-    width: 100%;
-    background: !is-separator && touch.has-hover ? #eef2f8 : transparent;
-    border-radius: 4px;
+    width: 75px;
+    height: 23px;
+    background: !root.enabled ? Theme.face-disabled-bg
+        : (touch.pressed ? Theme.face-pressed : (touch.has-hover ? Theme.face-hover : Theme.face));
+    border-width: 1px;
+    border-color: !root.enabled ? Theme.face-disabled-border
+        : (touch.pressed ? Theme.highlight : Theme.face-border);
 
-    if is-separator : Rectangle {
+    Text {
+        text: root.text;
+        font-family: Theme.ui-font;
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        color: !root.enabled ? Theme.face-disabled-text : Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+// WinForm TextBox：白底 1px 深灰边框，可聚焦可编辑，单行横向滚动。
+component WinTextBox inherits Rectangle {
+    in-out property <string> text: "";
+    in property <string> placeholder: "";
+    in property <bool> enabled: true;
+    in property <bool> read-only: false;
+    callback edited(string);
+    callback accepted();
+
+    background: Theme.field-bg;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.highlight : Theme.field-border;
+
+    input := TextInput {
+        x: 4px;
+        y: 1px;
+        width: parent.width - 8px;
+        height: parent.height - 2px;
+        text <=> root.text;
+        enabled: root.enabled;
+        read-only: root.read-only;
+        single-line: true;
+        font-family: Theme.ui-font;
+        font-size: Theme.ui-font-size;
+        color: root.enabled ? Theme.text : Theme.text-disabled;
+        vertical-alignment: center;
+        selection-background-color: Theme.highlight;
+        selection-foreground-color: Theme.highlight-text;
+        text-cursor-width: 1px;
+        edited => { root.edited(root.text); }
+        accepted => { root.accepted(); }
+    }
+
+    Text {
+        x: 5px;
+        y: 1px;
+        height: parent.height - 2px;
+        text: root.placeholder;
+        font-family: Theme.ui-font;
+        font-size: Theme.ui-font-size;
+        color: #9a9a9a;
+        vertical-alignment: center;
+        visible: root.text == "" && root.placeholder != "";
+    }
+}
+
+// WinForm ComboBox（DropDownList 风格）：自管展开列表，不依赖 PopupWindow。
+component WinComboBox inherits Rectangle {
+    in property <[string]> model: [""];
+    in-out property <int> current-index: 0;
+    in property <bool> enabled: true;
+    callback selected(int);
+
+    property <bool> open: false;
+
+    height: 23px;
+    background: !root.enabled ? Theme.bg : Theme.field-bg;
+    border-width: 1px;
+    border-color: root.open ? Theme.highlight : Theme.control-border;
+    clip: false;
+
+    // 显示当前值
+    Text {
+        x: 4px;
+        y: 0px;
+        width: parent.width - 28px;
+        height: parent.height;
+        text: (root.current-index >= 0 && root.current-index < root.model.length)
+            ? root.model[root.current-index] : "";
+        font-family: Theme.ui-font;
+        font-size: Theme.ui-font-size;
+        color: root.enabled ? Theme.text : Theme.text-disabled;
+        vertical-alignment: center;
+        horizontal-alignment: left;
+        overflow: elide;
+    }
+
+    // 右侧下拉箭头槽
+    Rectangle {
+        x: parent.width - 24px;
+        y: 1px;
+        width: 23px;
+        height: parent.height - 2px;
+        background: Theme.bg;
+        border-width: 1px;
+        border-color: Theme.control-border;
+        Text {
+            text: "▾";
+            font-size: 11px;
+            color: Theme.text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.open = !root.open; }
+    }
+
+    // 展开列表：挂在本控件内部，随窗口裁剪；max-height 限制并滚动。
+    if root.open : Rectangle {
+        y: parent.height + 1px;
+        width: parent.width;
+        height: min(root.model.length * 21px + 2px, 200px);
+        background: Theme.field-bg;
+        border-width: 1px;
+        border-color: Theme.control-border;
+        z: 50;
+
+        ScrollView {
+            x: 0px;
+            y: 0px;
+            width: 100%;
+            height: 100%;
+            vertical-scrollbar-policy: as-needed;
+            horizontal-scrollbar-policy: always-off;
+
+            VerticalBox {
+                padding: 0px;
+                spacing: 0px;
+                alignment: start;
+
+                for item[index] in root.model : Rectangle {
+                    height: 21px;
+                    width: 100%;
+                    background: index == root.current-index
+                        ? Theme.highlight
+                        : (item-touch.has-hover ? Theme.menu-hover : Theme.field-bg);
+
+                    Text {
+                        x: 4px;
+                        y: 0px;
+                        width: parent.width - 8px;
+                        height: parent.height;
+                        text: item;
+                        font-family: Theme.ui-font;
+                        font-size: Theme.ui-font-size;
+                        color: index == root.current-index ? Theme.highlight-text : Theme.text;
+                        vertical-alignment: center;
+                        horizontal-alignment: left;
+                        overflow: elide;
+                    }
+
+                    item-touch := TouchArea {
+                        width: 100%;
+                        height: 100%;
+                        clicked => {
+                            root.current-index = index;
+                            root.open = false;
+                            root.selected(index);
+                        }
+                    }
+                }
+            }
+        }
+
+    }
+}
+
+// 菜单项行：普通项高 24px，分隔线高 7px；勾选显示 ✓。
+component MenuItemRow inherits Rectangle {
+    in property <string> label: "";
+    in property <bool> checked: false;
+    in property <bool> is-separator: false;
+    callback clicked();
+
+    height: root.is-separator ? 7px : 24px;
+    width: 100%;
+    background: !root.is-separator && touch.has-hover ? Theme.menu-hover : transparent;
+
+    if root.is-separator : Rectangle {
+        x: 0px;
         y: (parent.height - 1px) / 2;
         width: 100%;
         height: 1px;
-        background: #e3e7ee;
+        background: Theme.sep;
     }
 
-    if !is-separator : HorizontalBox {
-        padding: 0px;
-        padding-left: 10px;
-        padding-right: 10px;
-        spacing: 6px;
-        Text {
-            text: root.checked ? "✓" : "";
-            width: 16px;
-            font-size: 12px;
-            color: #2f6fed;
-            vertical-alignment: center;
-        }
-        Text {
-            text: root.label;
-            font-size: 13px;
-            color: #1f2329;
-            vertical-alignment: center;
-            horizontal-stretch: 1;
-            overflow: elide;
-        }
+    if !root.is-separator : Text {
+        x: 6px;
+        y: 0px;
+        width: 16px;
+        height: parent.height;
+        text: root.checked ? "✓" : "";
+        font-family: Theme.ui-font;
+        font-size: 13px;
+        color: Theme.text;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+    }
+
+    if !root.is-separator : Text {
+        x: 26px;
+        y: 0px;
+        width: parent.width - 32px;
+        height: parent.height;
+        text: root.label;
+        font-family: Theme.ui-font;
+        font-size: 13px;
+        color: Theme.text;
+        vertical-alignment: center;
+        horizontal-alignment: left;
+        overflow: elide;
     }
 
     touch := TouchArea {
@@ -62,21 +287,22 @@ component MenuItemRow inherits Rectangle {
     }
 }
 
-// 菜单栏按钮。
+// 顶级菜单按钮（“高级设置”/“帮助”）：悬停/打开时浅蓝底色。
 component TopMenuItem inherits Rectangle {
-    in property <string> label;
+    in property <string> label: "";
     in property <bool> open: false;
     callback clicked();
 
-    height: 30px;
-    width: 78px;
-    background: root.open ? #dbe6fb : (touch.has-hover ? #eef2f8 : transparent);
-    border-radius: 4px;
+    height: 24px;
+    width: 74px;
+    background: root.open ? Theme.menu-selected
+        : (touch.has-hover ? Theme.menu-hover : transparent);
 
     Text {
         text: root.label;
+        font-family: Theme.ui-font;
         font-size: 13px;
-        color: #1f2329;
+        color: Theme.text;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -88,45 +314,161 @@ component TopMenuItem inherits Rectangle {
     }
 }
 
-// 弹出菜单内容：窗口内绝对定位的浮层（按窗口坐标放到菜单栏下方）。
-// 菜单项数量固定（高级设置 8 项、帮助 6 项），分隔位置由 sep2/sep3/sep4 指定。
+// 菜单浮层：1px 灰边框 + 白底；items 中 "—" 渲染为分隔线。
+// action-ids 与 items 一一对应，点击时回调对应动作 id。
 component MenuPanel inherits Rectangle {
     in property <[string]> items;
-    in property <[bool]> checked;
-    in property <bool> sep2: false;
-    in property <bool> sep3: false;
-    in property <bool> sep4: false;
-    callback activated(int);
+    in property <[bool]> checked: [];
+    in property <[string]> action-ids: [];
+    callback activated(string);
 
-    background: #ffffff;
-    border-radius: 7px;
+    background: Theme.field-bg;
     border-width: 1px;
-    border-color: #d5dbe5;
-    drop-shadow-offset-y: 6px;
-    drop-shadow-blur: 16px;
-    drop-shadow-color: #00000033;
+    border-color: Theme.menu-border;
 
     VerticalBox {
-        padding: 5px;
-        spacing: 1px;
+        padding: 2px;
+        spacing: 0px;
 
         for label[index] in root.items : MenuItemRow {
             label: label;
-            idx: index;
             checked: index < root.checked.length && root.checked[index];
-            is-separator: (root.sep2 && index == 2)
-                || (root.sep3 && index == 3)
-                || (root.sep4 && index == 4);
-            clicked => { root.activated(self.idx); }
+            is-separator: label == "—";
+            clicked => {
+                if index < root.action-ids.length {
+                    root.activated(root.action-ids[index]);
+                }
+            }
+        }
+    }
+}
+
+// 通用对话框浮层：模态遮罩 + 标题 + 内容（可选滚动）+ 确定按钮。
+// scroll-content 为 true 时内容放入 ScrollView（帮助对话框使用）。
+component ModalDialog inherits Rectangle {
+    in property <string> title: "";
+    in property <string> body: "";
+    in property <bool> scroll-content: false;
+    in property <length> dialog-width: 420px;
+    in property <length> dialog-height: 280px;
+    callback dismissed();
+
+    width: 100%;
+    height: 100%;
+    z: 200;
+
+    // 半透明遮罩：阻挡底层交互
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000040;
+    }
+    TouchArea {
+        width: 100%;
+        height: 100%;
+    }
+
+    // 对话框本体：居中
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.dialog-width;
+        height: root.dialog-height;
+        background: Theme.bg;
+        border-width: 1px;
+        border-color: Theme.field-border;
+
+        // 标题栏
+        Rectangle {
+            y: 0px;
+            width: 100%;
+            height: 30px;
+            background: Theme.field-bg;
+            border-width: 1px;
+            border-color: Theme.sep;
+
+            Text {
+                x: 10px;
+                y: 0px;
+                width: parent.width - 20px;
+                height: parent.height;
+                text: root.title;
+                font-family: Theme.ui-font;
+                font-size: 13px;
+                font-weight: 600;
+                color: Theme.text;
+                vertical-alignment: center;
+                horizontal-alignment: left;
+                overflow: elide;
+            }
+        }
+
+        // 内容区
+        if root.scroll-content : Rectangle {
+            x: 10px;
+            y: 40px;
+            width: parent.width - 20px;
+            height: parent.height - 40px - 46px;
+            background: Theme.field-bg;
+            border-width: 1px;
+            border-color: Theme.control-border;
+
+            ScrollView {
+                width: 100%;
+                height: 100%;
+                vertical-scrollbar-policy: as-needed;
+                horizontal-scrollbar-policy: always-off;
+
+                VerticalBox {
+                    padding: 8px;
+                    spacing: 0px;
+                    alignment: start;
+                    Text {
+                        text: root.body;
+                        font-family: Theme.ui-font;
+                        font-size: 13px;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                        horizontal-alignment: left;
+                    }
+                }
+            }
+        }
+
+        if !root.scroll-content : Text {
+            x: 10px;
+            y: 40px;
+            width: parent.width - 20px;
+            height: parent.height - 40px - 46px;
+            text: root.body;
+            font-family: Theme.ui-font;
+            font-size: 13px;
+            color: Theme.text;
+            wrap: word-wrap;
+            vertical-alignment: top;
+            horizontal-alignment: left;
+            overflow: elide;
+        }
+
+        // 底部确定按钮（居中偏右）
+        WinButton {
+            x: (parent.width - 75px) / 2;
+            y: parent.height - 36px;
+            width: 75px;
+            height: 25px;
+            text: "确定";
+            clicked => { root.dismissed(); }
         }
     }
 }
 
 export component MainWindow inherits Window {
     title: "深蓝词库转换";
-    min-width: 760px;
-    min-height: 600px;
-    background: #f5f7fa;
+    min-width: 640px;
+    min-height: 480px;
+    preferred-width: 732px;
+    preferred-height: 528px;
+    background: Theme.bg;
 
     // 格式下拉：index 0 固定为占位项，默认未选择；其后按 sort_order 排列。
     in property <[string]> import-model: ["（请选择）"];
@@ -160,6 +502,22 @@ export component MainWindow inherits Window {
     callback export-index-changed(int);
     callback shuangpin-index-changed(int);
 
+    // 菜单动作回调：参数为动作 id，由 Rust 处理并更新 root 属性。
+    callback menu-action(string);
+    callback settings-changed();
+
+    // 对话框属性：由 Rust 填充文本并控制显隐。
+    in property <string> about-text: "";
+    in property <string> help-text: "";
+    in property <string> donate-text: "";
+    in property <bool> about-visible: false;
+    in property <bool> help-visible: false;
+    in property <bool> donate-visible: false;
+    in property <string> dialog-title: "";
+    in property <string> dialog-text: "";
+    in property <bool> dialog-visible: false;
+    callback dialog-closed();
+
     // 菜单栏与弹出菜单状态；菜单项对应 C# 版 MenuStrip。
     property <bool> advanced-open: false;
     property <bool> help-open: false;
@@ -174,11 +532,22 @@ export component MainWindow inherits Window {
         "合并多词库到一个文件",
         "简繁体转换设置",
     ];
+    property <[string]> advanced-action-ids: [
+        "filter-config",
+        "rank-generate",
+        "",
+        "show-less",
+        "direct-export",
+        "stream-export",
+        "merge-output",
+        "chinese-convert",
+    ];
     property <[bool]> advanced-checked: [
         false, false, false, root.show-less, root.direct-export,
         root.stream-export, root.merge-output, false,
     ];
     property <[string]> help-items: [
+        "捐赠",
         "帮助",
         "关于",
         "查看最新版本",
@@ -186,396 +555,324 @@ export component MainWindow inherits Window {
         "文件分割",
         "词库合并",
     ];
+    property <[string]> help-action-ids: [
+        "donate",
+        "help",
+        "about",
+        "website",
+        "",
+        "split-file",
+        "merge-wl",
+    ];
+
+    property <bool> any-dialog: root.about-visible || root.help-visible
+        || root.donate-visible || root.dialog-visible;
 
     property <bool> can-convert: !root.converting
         && root.import-index > 0
         && root.export-index > 0
         && root.file-paths != "";
 
-    property <length> menu-bar-height: 30px;
-    property <length> status-bar-height: 30px;
-
-    // ---- 顶部菜单栏（对应 C# MenuStrip）----
+    // ---- 顶部菜单栏（对应 C# MenuStrip，y=0 高 24px）----
     Rectangle {
+        x: 0px;
         y: 0px;
-        height: root.menu-bar-height;
         width: 100%;
-        background: #ffffff;
+        height: 24px;
+        background: Theme.face;
 
-        Rectangle {
-            y: parent.height - 1px;
-            width: 100%;
-            height: 1px;
-            background: #e3e7ee;
-        }
-
-        HorizontalBox {
-            padding: 0px;
-            padding-left: 4px;
-            padding-right: 4px;
-            spacing: 2px;
-
-            TopMenuItem {
-                label: "高级设置";
-                open: root.advanced-open;
-                clicked => {
-                    root.help-open = false;
-                    root.advanced-open = !root.advanced-open;
-                }
-            }
-            TopMenuItem {
-                label: "帮助";
-                width: 56px;
-                open: root.help-open;
-                clicked => {
-                    root.advanced-open = false;
-                    root.help-open = !root.help-open;
-                }
-            }
-            Rectangle { horizontal-stretch: 1; }
-        }
-    }
-
-    // ---- 主体内容区 ----
-    VerticalBox {
-        y: root.menu-bar-height;
-        height: root.height - root.menu-bar-height - root.status-bar-height;
-        width: 100%;
-        padding: 12px;
-        spacing: 8px;
-
-        // 路径行 + 格式行 + 右上角“转 换”按钮（对应 C# btnConvert 620,34 100x64）
-        HorizontalBox {
-            padding: 0px;
-            spacing: 8px;
-
-            VerticalBox {
-                padding: 0px;
-                horizontal-stretch: 1;
-                spacing: 8px;
-
-                HorizontalBox {
-                    padding: 0px;
-                    spacing: 8px;
-
-                    Text {
-                        text: "源文件";
-                        width: 52px;
-                        font-size: 13px;
-                        color: #4b5563;
-                        vertical-alignment: center;
-                    }
-                    Rectangle {
-                        horizontal-stretch: 1;
-                        height: 30px;
-                        background: #ffffff;
-                        border-width: 1px;
-                        border-radius: 5px;
-                        border-color: #d5dbe5;
-                        HorizontalBox {
-                            padding: 0px;
-                            padding-left: 8px;
-                            padding-right: 8px;
-                            Text {
-                                text: root.file-paths;
-                                font-size: 13px;
-                                color: #1f2329;
-                                vertical-alignment: center;
-                                overflow: elide;
-                            }
-                        }
-                    }
-                    Button {
-                        text: "...";
-                        width: 44px;
-                        height: 30px;
-                        clicked => { root.choose-files(); }
-                    }
-                }
-
-                // 源/目标格式行（对应 C# cbxFrom -->> cbxTo）
-                HorizontalBox {
-                    padding: 0px;
-                    spacing: 8px;
-
-                    Text {
-                        text: "格式";
-                        width: 52px;
-                        font-size: 13px;
-                        color: #4b5563;
-                        vertical-alignment: center;
-                    }
-                    ComboBox {
-                        horizontal-stretch: 1;
-                        model: root.import-model;
-                        current-index <=> root.import-index;
-                        selected(value) => { root.import-index-changed(root.import-index); }
-                    }
-                    Text {
-                        text: "-->>";
-                        width: 40px;
-                        font-size: 13px;
-                        color: #6b7280;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                    }
-                    ComboBox {
-                        horizontal-stretch: 1;
-                        model: root.export-model;
-                        current-index <=> root.export-index;
-                        selected(value) => { root.export-index-changed(root.export-index); }
-                    }
-                }
-            }
-
-            // 右上角转换/取消按钮组
-            VerticalBox {
-                padding: 0px;
-                width: 100px;
-                spacing: 8px;
-
-                Button {
-                    text: "转 换";
-                    height: 64px;
-                    enabled: root.can-convert;
-                    clicked => { root.convert-requested(); }
-                }
-                Button {
-                    text: "取消";
-                    height: 30px;
-                    enabled: root.converting;
-                    clicked => { root.cancel-requested(); }
-                }
+        TopMenuItem {
+            x: 0px;
+            y: 0px;
+            width: 84px;
+            height: 24px;
+            label: "高级设置";
+            open: root.advanced-open;
+            clicked => {
+                root.help-open = false;
+                root.advanced-open = !root.advanced-open;
             }
         }
-
-        // 选项区：双拼方案一行 + 导出选项两列两行，避免窄窗口下溢出
-        VerticalBox {
-            padding: 0px;
-            spacing: 6px;
-
-            HorizontalBox {
-                padding: 0px;
-                spacing: 8px;
-
-                Text {
-                    text: "双拼方案";
-                    width: 52px;
-                    font-size: 13px;
-                    color: #4b5563;
-                    vertical-alignment: center;
-                }
-                ComboBox {
-                    width: 160px;
-                    model: root.shuangpin-model;
-                    current-index <=> root.shuangpin-index;
-                    selected(value) => { root.shuangpin-index-changed(root.shuangpin-index); }
-                }
-            }
-
-            HorizontalBox {
-                padding: 0px;
-                spacing: 18px;
-
-                CheckBox { text: "合并多词库到一个文件"; checked <=> root.merge-output; }
-                CheckBox { text: "一边读取，一边导出"; checked <=> root.stream-export; }
-            }
-            HorizontalBox {
-                padding: 0px;
-                spacing: 18px;
-
-                CheckBox { text: "不显示结果，直接导出"; checked <=> root.direct-export; }
-                CheckBox { text: "只显示首、末10万字符"; checked <=> root.show-less; }
-            }
-        }
-
-        // 目标为目录型词库（wetype）时显示；切换为其他格式时隐藏。
-        if root.show-wetype-options : HorizontalBox {
-            padding: 0px;
-            spacing: 8px;
-            CheckBox {
-                text: "覆盖个人词条（默认合并、只增不删）";
-                checked <=> root.overwrite-wetype;
-            }
-            Text {
-                text: "写入微信输入法个人词库，原词库将备份到同级目录";
-                font-size: 12px;
-                color: #6b7280;
-                vertical-alignment: center;
-            }
-        }
-
-        // 结果预览区（对应 C# richTextBox1 703x385）
-        Rectangle {
-            vertical-stretch: 1;
-            background: #ffffff;
-            border-width: 1px;
-            border-radius: 6px;
-            border-color: #d5dbe5;
-
-            VerticalBox {
-                padding: 0px;
-                spacing: 0px;
-
-                Rectangle {
-                    height: 28px;
-                    background: #f9fafc;
-                    Rectangle {
-                        y: parent.height - 1px;
-                        width: 100%;
-                        height: 1px;
-                        background: #e3e7ee;
-                    }
-                    HorizontalBox {
-                        padding: 0px;
-                        padding-left: 12px;
-                        Text {
-                            text: "结果预览";
-                            font-size: 12px;
-                            color: #4b5563;
-                            vertical-alignment: center;
-                        }
-                    }
-                }
-
-                // DropArea 覆盖预览区，拖入文件时高亮
-                drop := DropArea {
-                    width: 100%;
-                    height: 100%;
-                    can-drop(event) => {
-                        return DragAction.copy;
-                    }
-                    dropped(event) => {
-                        root.files-dropped(event.data);
-                        return event.proposed-action;
-                    }
-
-                    Rectangle {
-                        width: 100%;
-                        height: 100%;
-                        background: drop.has-drag ? #f0f5ff : transparent;
-
-                        if root.preview-text == "" : Text {
-                            text: "将词库文件拖拽到此处，或点击“...”选择文件";
-                            font-size: 13px;
-                            color: #9aa4b2;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-
-                        if root.preview-text != "" : ScrollView {
-                            width: 100%;
-                            height: 100%;
-                            VerticalBox {
-                                padding: 12px;
-                                Text {
-                                    text: root.preview-text;
-                                    font-size: 13px;
-                                    color: #1f2329;
-                                    wrap: word-wrap;
-                                }
-                            }
-                        }
-                    }
-                }
+        TopMenuItem {
+            x: 84px;
+            y: 0px;
+            width: 64px;
+            height: 24px;
+            label: "帮助";
+            open: root.help-open;
+            clicked => {
+                root.advanced-open = false;
+                root.help-open = !root.help-open;
             }
         }
     }
 
-    // ---- 底部状态栏（对应 C# StatusStrip：进度条 + 状态文本）----
+    // ---- 第 1 行：路径文本框（约 527 宽）+ “...” 按钮（44x29）----
+    WinTextBox {
+        x: 16px;
+        y: 34px;
+        width: root.width - 16px - 16px - 44px - 8px;
+        height: 24px;
+        text: root.file-paths;
+        placeholder: "选择或拖入词库文件";
+        read-only: true;
+    }
+    WinButton {
+        x: root.width - 16px - 44px;
+        y: 31px;
+        width: 44px;
+        height: 29px;
+        text: "...";
+        font-size: 14px;
+        clicked => { root.choose-files(); }
+    }
+
+    // ---- 第 2 行：源格式 ComboBox（260 宽）+ “-->>” + 目标格式 ComboBox（260 宽）----
+    WinComboBox {
+        x: 16px;
+        y: 72px;
+        width: 260px;
+        model: root.import-model;
+        current-index <=> root.import-index;
+        selected(index) => { root.import-index-changed(index); }
+    }
+    Text {
+        x: 293px;
+        y: 76px;
+        width: 39px;
+        text: "-->>";
+        font-family: Theme.ui-font;
+        font-size: 13px;
+        color: Theme.text;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+    }
+    WinComboBox {
+        x: 335px;
+        y: 72px;
+        width: 260px;
+        model: root.export-model;
+        current-index <=> root.export-index;
+        selected(index) => { root.export-index-changed(index); }
+    }
+
+    // ---- 右上角大按钮“转 换”（对应 C# btnConvert 620,34 100x64）----
+    WinButton {
+        x: root.width - 16px - 100px;
+        y: 34px;
+        width: 100px;
+        height: 64px;
+        text: root.converting ? "取消" : "转 换";
+        font-size: 15px;
+        font-weight: 500;
+        enabled: root.converting || root.can-convert;
+        clicked => {
+            if root.converting {
+                root.cancel-requested();
+            } else {
+                root.convert-requested();
+            }
+        }
+    }
+
+    // ---- 结果预览区（对应 C# richTextBox1，占满剩余空间）----
     Rectangle {
-        y: root.height - root.status-bar-height;
-        height: root.status-bar-height;
-        width: 100%;
-        background: #ffffff;
+        x: 16px;
+        y: 109px;
+        width: root.width - 32px;
+        height: root.height - 109px - 28px - 8px;
+        background: Theme.field-bg;
+        border-width: 1px;
+        border-color: Theme.field-border;
+        clip: true;
 
-        Rectangle {
+        // DropArea 覆盖预览区，拖入文件时高亮
+        drop := DropArea {
+            x: 0px;
             y: 0px;
             width: 100%;
-            height: 1px;
-            background: #e3e7ee;
+            height: 100%;
+            can-drop(event) => {
+                return DragAction.copy;
+            }
+            dropped(event) => {
+                root.files-dropped(event.data);
+                return event.proposed-action;
+            }
+
+            if drop.has-drag : Rectangle {
+                x: 0px;
+                y: 0px;
+                width: 100%;
+                height: 100%;
+                background: #e5f3ffcc;
+            }
         }
 
-        HorizontalBox {
-            padding: 0px;
-            padding-left: 12px;
-            padding-right: 12px;
-            spacing: 10px;
+        if root.preview-text == "" : Text {
+            x: 0px;
+            y: 0px;
+            width: 100%;
+            height: 100%;
+            text: "将词库文件拖拽到此处，或点击“...”选择文件";
+            font-family: Theme.ui-font;
+            font-size: 13px;
+            color: #9a9a9a;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+
+        if root.preview-text != "" : ScrollView {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+            vertical-scrollbar-policy: as-needed;
+            horizontal-scrollbar-policy: always-off;
 
             VerticalBox {
-                padding: 0px;
-                width: 120px;
-                alignment: center;
-                ProgressIndicator {
-                    height: 8px;
-                    progress: root.progress;
-                    indeterminate: root.converting && root.progress == 0;
+                padding: 6px;
+                spacing: 0px;
+                alignment: start;
+                Text {
+                    text: root.preview-text;
+                    font-family: Theme.ui-font;
+                    font-size: 13px;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                    horizontal-alignment: left;
                 }
             }
-            Text {
-                text: root.status-text;
-                font-size: 12px;
-                color: #4b5563;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-                overflow: elide;
-            }
         }
     }
 
-    // 弹出菜单：窗口内绝对定位的浮层（位于菜单栏下方 y 30，z 高于主体）。
-    if root.advanced-open : Rectangle {
+    // ---- 底部状态栏（对应 C# StatusStrip）----
+    Rectangle {
         x: 0px;
-        y: root.menu-bar-height;
-        width: 290px;
-        height: root.advanced-items.length * 33px + 14px;
-        z: 10;
+        y: root.height - 28px;
+        width: 100%;
+        height: 28px;
+        background: Theme.face;
+        border-width: 1px;
+        border-color: #d0d0d0;
 
-        MenuPanel {
-            width: 100%;
-            height: 100%;
-            items: root.advanced-items;
-            checked: root.advanced-checked;
-            sep2: true;
-            activated(index) => {
-                root.advanced-open = false;
-                if index == 3 { root.show-less = !root.show-less; }
-                if index == 4 { root.direct-export = !root.direct-export; }
-                if index == 5 { root.stream-export = !root.stream-export; }
-                if index == 6 { root.merge-output = !root.merge-output; }
+        // 进度条（C# toolStripProgressBar1 133x20）
+        Rectangle {
+            x: 4px;
+            y: 4px;
+            width: 133px;
+            height: 20px;
+            background: !root.converting ? Theme.bg : Theme.progress-track;
+            border-width: 1px;
+            border-color: Theme.control-border;
+
+            if root.converting : Rectangle {
+                x: 2px;
+                y: 2px;
+                width: max(0px, (parent.width - 4px) * clamp(root.progress, 0.0, 1.0));
+                height: parent.height - 4px;
+                background: Theme.progress-fill;
             }
         }
-    }
-    // 点击菜单浮层外部关闭（透明遮罩位于菜单下方，z 小于菜单）。
-    if root.advanced-open : TouchArea {
-        z: 9;
-        width: 100%;
-        height: 100%;
-        clicked => { root.advanced-open = false; }
+
+        Text {
+            x: 144px;
+            y: 0px;
+            width: parent.width - 144px - 6px;
+            height: parent.height;
+            text: root.status-text;
+            font-family: Theme.ui-font;
+            font-size: 12px;
+            color: Theme.text;
+            vertical-alignment: center;
+            horizontal-alignment: left;
+            overflow: elide;
+        }
     }
 
-    if root.help-open : Rectangle {
+    // ---- 弹出菜单：锚在菜单按钮下方（y=24）----
+    // 点击外部关闭的透明遮罩
+    if root.advanced-open || root.help-open : TouchArea {
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: 100%;
+        z: 100;
+        clicked => {
+            root.advanced-open = false;
+            root.help-open = false;
+        }
+    }
+
+    if root.advanced-open : MenuPanel {
+        x: 0px;
+        y: 24px;
+        width: 280px;
+        height: 8 * 24px + 3 * 0px + 7px + 4px;
+        z: 110;
+        items: root.advanced-items;
+        checked: root.advanced-checked;
+        action-ids: root.advanced-action-ids;
+        activated(id) => {
+            root.advanced-open = false;
+            root.menu-action(id);
+        }
+    }
+
+    if root.help-open : MenuPanel {
         x: 84px;
-        y: root.menu-bar-height;
-        width: 290px;
-        height: root.help-items.length * 33px + 14px;
-        z: 10;
-
-        MenuPanel {
-            width: 100%;
-            height: 100%;
-            items: root.help-items;
-            checked: [];
-            sep3: true;
-            activated(index) => {
-                root.help-open = false;
-            }
+        y: 24px;
+        width: 190px;
+        height: 7 * 24px - 24px + 7px + 4px;
+        z: 110;
+        items: root.help-items;
+        checked: [];
+        action-ids: root.help-action-ids;
+        activated(id) => {
+            root.help-open = false;
+            root.menu-action(id);
         }
     }
-    if root.help-open : TouchArea {
-        z: 9;
-        width: 100%;
-        height: 100%;
-        clicked => { root.help-open = false; }
+
+    // ---- 模态对话框浮层（z 最高，带遮罩）----
+    if root.about-visible : ModalDialog {
+        title: "关于深蓝词库转换";
+        body: root.about-text;
+        dialog-width: 440px;
+        dialog-height: 300px;
+        dismissed => {
+            root.dialog-closed();
+        }
+    }
+
+    if root.help-visible : ModalDialog {
+        title: "帮助";
+        body: root.help-text;
+        scroll-content: true;
+        dialog-width: 620px;
+        dialog-height: 460px;
+        dismissed => {
+            root.dialog-closed();
+        }
+    }
+
+    if root.donate-visible : ModalDialog {
+        title: "捐赠深蓝词库转换";
+        body: root.donate-text;
+        dialog-width: 440px;
+        dialog-height: 280px;
+        dismissed => {
+            root.dialog-closed();
+        }
+    }
+
+    if root.dialog-visible : ModalDialog {
+        title: root.dialog-title;
+        body: root.dialog-text;
+        dialog-width: 440px;
+        dialog-height: 260px;
+        dismissed => {
+            root.dialog-closed();
+        }
     }
 }
