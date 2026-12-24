@@ -425,8 +425,10 @@ fn bcd_export_import_roundtrip() {
     );
     let name_field = String::from_utf16(
         &exported.bytes[0x90..0x9C]
-            .chunks_exact(2)
-            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| u16::from_le_bytes(*pair))
             .collect::<Vec<_>>(),
     )
     .unwrap();
@@ -550,8 +552,10 @@ fn qj_bcd_metadata_uses_source_file_name() {
     );
     let name = String::from_utf16(
         &bcd[0x90..0x90 + 30]
-            .chunks_exact(2)
-            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| u16::from_le_bytes(*pair))
             .collect::<Vec<_>>(),
     )
     .unwrap();

@@ -126,12 +126,14 @@ impl TextEncoding {
             Self::Utf16Le | Self::Utf16Be => {
                 let le = self == Self::Utf16Le;
                 let units: Vec<u16> = bytes
-                    .chunks_exact(2)
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
                     .map(|c| {
                         if le {
-                            u16::from_le_bytes([c[0], c[1]])
+                            u16::from_le_bytes(*c)
                         } else {
-                            u16::from_be_bytes([c[0], c[1]])
+                            u16::from_be_bytes(*c)
                         }
                     })
                     .collect();
@@ -173,11 +175,11 @@ impl TextEncoding {
             Self::Utf8 | Self::Utf8Bom => String::from_utf8_lossy(bytes).into_owned(),
             Self::Utf16Le | Self::Utf16Be => {
                 let le = self == Self::Utf16Le;
-                let units = bytes.chunks_exact(2).map(|c| {
+                let units = bytes.as_chunks::<2>().0.iter().map(|c| {
                     if le {
-                        u16::from_le_bytes([c[0], c[1]])
+                        u16::from_le_bytes(*c)
                     } else {
-                        u16::from_be_bytes([c[0], c[1]])
+                        u16::from_be_bytes(*c)
                     }
                 });
                 char::decode_utf16(units)

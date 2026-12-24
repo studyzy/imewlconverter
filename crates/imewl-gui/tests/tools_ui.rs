@@ -168,8 +168,10 @@ fn merge_parameters_map_to_shared_service_with_dedup_and_unicode_crlf() {
     );
     let text = String::from_utf16(
         &bytes[2..]
-            .chunks_exact(2)
-            .map(|unit| u16::from_le_bytes([unit[0], unit[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|unit| u16::from_le_bytes(*unit))
             .collect::<Vec<_>>(),
     )
     .unwrap();

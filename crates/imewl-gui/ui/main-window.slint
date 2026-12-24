@@ -1541,29 +1541,13 @@ export component MainWindow inherits Window {
             }
         }
 
-        // 第 3 行：选项区（双拼方案 + 微信覆盖）
-        HorizontalBox {
+        // 第 3 行：微信输入法覆盖选项（仅目标为目录型 wetype 时显示）
+        if root.show-wetype-options : HorizontalBox {
             padding: 0px;
             spacing: 8px;
             height: 24px;
 
-            Text {
-                width: 60px;
-                text: "双拼方案";
-                font-family: Theme.ui-font;
-                font-size: 13px;
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-alignment: left;
-            }
-            WinComboBox {
-                width: 160px;
-                height: 24px;
-                model: root.shuangpin-model;
-                current-index <=> root.shuangpin-index;
-                selected(index) => { root.shuangpin-index-changed(index); }
-            }
-            if root.show-wetype-options : WinCheckBox {
+            WinCheckBox {
                 horizontal-stretch: 1;
                 height: 24px;
                 text: "覆盖个人词条（默认合并、只增不删）";
