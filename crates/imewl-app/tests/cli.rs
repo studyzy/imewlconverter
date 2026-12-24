@@ -216,7 +216,12 @@ fn version_outputs_injected_version_in_golden_shape() {
         match run(&[flag]) {
             CliOutcome::Version(text) => {
                 assert_eq!(text, imewl_core::VERSION);
-                assert_eq!(text, "3.8.0.0", "版本由 build.rs 从 Git tag 注入");
+                assert!(
+                    text == "0.0.0"
+                        || text.split('.').count() == 4
+                        || text.starts_with("0.0.0-dev."),
+                    "版本由 build.rs 注入，应形如 X.Y.Z.0 或 0.0.0-dev.<n>.<sha>，实际 {text}"
+                );
                 assert_eq!(
                     format!("{text}\n").lines().count(),
                     GOLD_VERSION.lines().count()

@@ -378,14 +378,13 @@ cd tests/integration && IMEWL_CLI="$(cd .. && pwd)/target/release/imewlconverter
 - 高级功能测试（过滤、编码、大文件性能）
 - CLI 契约基线测试（退出码、`--json`、旧参数提示、双拼；`tests/integration/cli-baseline.sh`）
 - GUI 功能检查清单（Windows / macOS / Linux，Slint 冒烟脚本 + 人工清单，见 `docs/gui-checklist.md`）
-- 实机端到端测试（Win10 微软拼音候选验证）
 
 详细的测试矩阵与数据来源见 `tests/integration/TEST-MATRIX.md`；码表与夹具清单见 `docs/data-assets.md`。
 
 ### 更多信息
 
 - [集成测试完整文档](tests/integration/README.md)
-- [测试用例配置规范](specs/001-integration-tests/contracts/test-case-schema.yaml)
+- [添加测试用例指南](tests/integration/docs/adding-tests.md)
 - [测试数据来源](tests/integration/test-cases/)
 
 ## Star History

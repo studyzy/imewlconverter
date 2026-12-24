@@ -1,8 +1,6 @@
 //! 参数映射与 `ConversionRequestFactory` 场景测试（不改动 `lib.rs`，以 `#[path]` 引入源码模块）。
 //!
-//! 覆盖 `specs/code-generation/spec.md`（编码类型推断、双拼、自定义格式/码表）、
-//! `specs/conversion-pipeline/spec.md`（词频阶段）、`specs/word-filtering/spec.md`（DSL 委托）
-//! 与 `specs/cli-output-contract/spec.md` 的失败金样。
+//! 覆盖编码类型推断、双拼、自定义格式/码表、词频阶段、过滤 DSL 委托与失败金样。
 
 #[allow(dead_code)]
 #[path = "../src/filter_spec.rs"]

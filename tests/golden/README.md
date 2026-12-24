@@ -43,7 +43,7 @@ T=/code/studyzy/imewlconverter_csharp/src/ImeWlConverterCoreTest/Test  # 仅退�
 | `formats/list-formats.json` | `"$REF" --list-formats --json` | 0 |
 | `formats/list-formats.txt` | `"$REF" --list-formats` | 0 |
 
-JSON 为 `schema=1`、`ok=true`、`importFormats`/`exportFormats` 的 pretty JSON（2 空格、非 ASCII 不转义），每项字段顺序固定为 `id`、`name`、`isBinary`、`extension`、`isDirectory`；数组顺序即 `sortOrder` 升序。实测 `importFormats` 58 项、`exportFormats` 51 项、并集 **60 个 ID**，且 ID 集合与 `openspec/changes/rewrite-in-rust/specs/format-support/spec.md` 中列出的 60 个 ID 完全一致（无缺无多）。人类可读模式以「支持的输入格式：」/「支持的输出格式：」两段开头，每行两个空格 + id 左对齐 15 列 + 显示名。
+JSON 为 `schema=1`、`ok=true`、`importFormats`/`exportFormats` 的 pretty JSON（2 空格、非 ASCII 不转义），每项字段顺序固定为 `id`、`name`、`isBinary`、`extension`、`isDirectory`；数组顺序即 `sortOrder` 升序。实测 `importFormats` 58 项、`exportFormats` 51 项、并集 **60 个 ID**，且 ID 集合与 `crates/imewl-formats/tests/registry.rs` 中列出的 60 个 ID 完全一致（无缺无多）。人类可读模式以「支持的输入格式：」/「支持的输出格式：」两段开头，每行两个空格 + id 左对齐 15 列 + 显示名。
 
 ### `--json` 输出（`json/`）
 

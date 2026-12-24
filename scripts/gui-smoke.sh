@@ -53,7 +53,7 @@
 #   桌面会话（Linux 为 X11/Wayland，见 docs/gui-smoke.md 三平台差异）。
 #
 # 隔离：本脚本位于 scripts/，不被 Makefile、CI workflow、tests/integration
-#   自动调用；与 tools/ 下手动差分工具一样是手动开发工具（design.md §9）。
+#   自动调用；与 tools/ 下手动差分工具一样是手动开发工具。
 #
 # 退出码：0=无 FAIL（允许 SKIP，但不代表冒烟通过）；1=存在 FAIL；2=参数/环境错误。
 # ============================================================================

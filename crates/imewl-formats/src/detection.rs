@@ -1,7 +1,6 @@
 //! 输入格式自动识别：`FormatDetectionService`。
 //!
-//! 识别顺序见 `openspec/changes/rewrite-in-rust/specs/format-support/spec.md`
-//! 「输入格式自动识别」：扩展名别名表 → 元数据扩展名最长匹配 → 前 5 行文本内容嗅探。
+//! 识别顺序：扩展名别名表 → 元数据扩展名最长匹配 → 前 5 行文本内容嗅探。
 //! 无法识别时返回 `None`（空结果），由调用方提示用户手动选择输入格式。
 //! 格式清单与默认扩展名复用 `crate::registry`，不另维护一份格式清单。
 

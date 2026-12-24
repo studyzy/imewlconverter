@@ -12,7 +12,7 @@ const GOLDEN: &str = include_str!(concat!(
     "/../../tests/golden/formats/list-formats.json"
 ));
 
-/// `specs/format-support/spec.md` 「格式清单与参考基线一致」列出的 60 个 ID。
+/// 格式清单与参考基线一致的 60 个 ID。
 const SPEC_IDS: &[&str] = &[
     "bcd",
     "bdict",

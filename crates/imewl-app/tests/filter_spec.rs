@@ -1,7 +1,6 @@
 //! 过滤条件 DSL 解析场景测试（不改动 `lib.rs`，以 `#[path]` 引入源码模块）。
 //!
-//! 覆盖 `specs/word-filtering/spec.md`「过滤条件 DSL 解析」需求与
-//! `specs/cli-output-contract/spec.md`「JSON 失败输出契约」的 invalid-filter 错误码。
+//! 覆盖过滤条件 DSL 解析与 JSON 失败输出契约的 invalid-filter 错误码。
 
 #[allow(dead_code)]
 #[path = "../src/filter_spec.rs"]

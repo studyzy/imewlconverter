@@ -1,13 +1,11 @@
-# GUI 功能检查清单与旧 WinForms 自动化脚本处置方案
+# GUI 功能检查清单
 
-> OpenSpec 变更 `rewrite-in-rust` 任务 1.5 产出；仅文档，不实现 GUI、不写测试代码。
-> 覆盖来源：`openspec/changes/rewrite-in-rust/specs/desktop-gui/spec.md` 与 `specs/llm-configuration-ui/spec.md` 的**全部 Requirement 与 Scenario**。
-> 依据：`design.md`「8. Slint 桌面 GUI」「9. 测试、契约与差分验证」、`tasks.md` 1.5 与 6.1–6.8、`proposal.md`。
+> 覆盖 Slint GUI 与 LLM 配置界面的交互检查项。
 > 目标实现：Windows / macOS / Linux 单一 Slint GUI（`imewlconverter-gui`）+ 共享应用层（`imewl-app`）。
 
 ## 使用说明与图例
 
-- **锚点**：`DG-*` = desktop-gui，`LLM-*` = llm-configuration-ui；`R` = Requirement，`S` = Scenario，编号按 spec 中出现顺序。`DG-R5.a` 形式的子项是把 Requirement 正文的枚举项拆成可勾选条目，仍归属该 Requirement；标注「补充」的条目来自 `design.md` §8，非 spec 锚点。
+- **锚点**：`DG-*` = desktop-gui，`LLM-*` = llm-configuration-ui；`R` = Requirement，`S` = Scenario。`DG-R5.a` 形式的子项是把 Requirement 正文的枚举项拆成可勾选条目，仍归属该 Requirement；标注「补充」的条目为界面交互补充检查项。
 - **验证方式**（每条均标注，可组合）：
   - `人工`：真实桌面会话按步骤操作并观察（文件/保存对话框、拖放、输入法进程询问、备份提示、视觉提示等）；
   - `冒烟脚本`：任务 6.8 的跨平台 Slint 冒烟脚本（启动/关闭、控件存在性、一次转换到保存、CLI 委托；无头 CI 用软件渲染/测试后端）；
@@ -26,7 +24,7 @@
 - [ ] **`DG-R1.e`**（人工 + 冒烟脚本；W/M/L）：可启用流式导出。
 - [ ] **`DG-R1.f`**（人工；W/M/L）：可启用直接导出。
 - [ ] **`DG-R1.g`**（人工；W/M/L）：目标格式为目录型词库时显示微信输入法写入选项（与 `DG-S2` 同项交叉核对）。
-- [ ] **补充**（冒烟脚本；W/M/L）：主窗口含双拼方案、精简显示开关、进度条、结果预览区、状态栏、取消控件（`design.md` §8）。
+- [ ] **补充**（冒烟脚本；W/M/L）：主窗口含双拼方案、精简显示开关、进度条、结果预览区、状态栏、取消控件。
 
 - [ ] **`DG-R1` 统一跨平台主窗口与格式选择（Requirement 汇总）**（人工 + 冒烟脚本 + 共享服务单元测试；W/M/L）：上述 a–g 全部满足，且未选择格式时不触发转换（`DG-S1`）。
 - [ ] **`DG-S1` 主窗口格式列表与排序**（人工 + 冒烟脚本 + 共享服务单元测试；W/M/L）：打开主窗口，导入/导出下拉分别列出所有可导入/可导出格式，顺序与 `--list-formats` 排序一致；默认未选择时不触发转换。
@@ -73,7 +71,7 @@
 
 - [ ] **`LLM-R1` 【MODIFIED】需求：API Key 屏蔽显示**（人工 + 共享服务单元测试；W/M/L）：系统显示 API Key 时以掩码（如星号）隐藏真实内容，防止泄露；任何调试/日志/错误信息也不出现明文 Key。
 - [ ] **`LLM-S1` 场景：查看配置**（人工 + 冒烟脚本；W/M/L）：打开配置窗口查看已保存设置时，API Key 文本框以密码字符显示内容。
-- [ ] **`LLM-R2` 【REMOVED】需求：LLM 参数配置界面 (GUI)（反向核对）**（人工 + 冒烟脚本；W/M/L）：不存在 WinForms / Avalonia 专属的 LLM 参数配置界面；原能力已由 `LLM-R3` 的统一 GUI LLM 配置界面取代，配置迁移到统一用户配置存储（`design.md` §8 的平台配置目录 JSON）。
+- [ ] **`LLM-R2` 【REMOVED】需求：LLM 参数配置界面 (GUI)（反向核对）**（人工 + 冒烟脚本；W/M/L）：不存在 WinForms / Avalonia 专属的 LLM 参数配置界面；原能力已由 `LLM-R3` 的统一 GUI LLM 配置界面取代，配置迁移到统一用户配置存储（平台配置目录 JSON）。
 - [ ] **`LLM-R3.a`**（人工 + 冒烟脚本；W/M/L）：统一 Slint GUI 的词频生成设置中提供 Endpoint、API Key、Model Name 三个控件（三平台同一套界面）。
 - [ ] **`LLM-R3.b`**（共享服务单元测试 + 人工；W/M/L）：配置持久化到用户配置目录（`directories`），JSON 存储。
 - [ ] **`LLM-R3.c`**（人工 + 冒烟脚本；W/M/L）：下次启动加载已保存配置。
@@ -112,7 +110,7 @@
 
 ## 8. 微信输入法写入
 
-> 平台限定：`design.md` §6 的默认数据目录为 Windows `AppData/LocalLow/TENCENT/WeType`、macOS `Library/Application Support/WeType`；Linux 无该目录，故写入成功路径仅 W/M，目录缺失错误路径三平台均可核对。
+> 平台限定：默认数据目录为 Windows `AppData/LocalLow/TENCENT/WeType`、macOS `Library/Application Support/WeType`；Linux 无该目录，故写入成功路径仅 W/M，目录缺失错误路径三平台均可核对。
 
 - [ ] **`DG-R7.a`**（共享服务单元测试 + 人工；W/M；L 仅核对缺失路径）：导出到 wetype 时解析默认数据目录。
 - [ ] **`DG-R7.b`**（人工 + 冒烟脚本；W/M）：目录型输入的输入法进程互斥，读取前询问用户是否允许结束输入法进程。
@@ -141,8 +139,8 @@
 - [ ] **`DG-R9.a`**（冒烟脚本 + 共享服务单元测试；W/M/L）：GUI 二进制收到命令行参数时把参数交由共享 CLI 逻辑（`imewl-app` CLI 运行器）处理。
 - [ ] **`DG-R9.b`**（冒烟脚本；W/M/L）：输出、错误消息与退出码与独立 `imewlconverter` 二进制一致（可对照 `cli-baseline.sh` 与 `docs/MIGRATION.md` 契约）。
 - [ ] **`DG-R9.c`**（冒烟脚本；W/M/L）：无命令行参数时启动 GUI 主窗口。
-- [ ] **`DG-R9.d`**（人工 + 冒烟脚本；W 专有）：Windows 上命令行模式可 `AttachConsole(ATTACH_PARENT_PROCESS)` 附着父进程控制台输出；附着失败时进入 Slint 事件循环（`design.md` §8）。
-- [ ] **`DG-R9` GUI 二进制命令行模式（Requirement 汇总）**（人工 + 冒烟脚本 + 共享服务单元测试；W/M/L，d 仅 W）：a–d 全部满足（任务 6.6）。
+- [ ] **`DG-R9.d`**（人工 + 冒烟脚本；W 专有）：Windows 上命令行模式可 `AttachConsole(ATTACH_PARENT_PROCESS)` 附着父进程控制台输出；附着失败时进入 Slint 事件循环。
+- [ ] **`DG-R9` GUI 二进制命令行模式（Requirement 汇总）**（人工 + 冒烟脚本 + 共享服务单元测试；W/M/L，d 仅 W）：a–d 全部满足。
 
 - [ ] **`DG-S19` GUI 二进制执行命令行转换**（冒烟脚本 + 共享服务单元测试；W/M/L）：以 `imewlconverter-gui.exe -i scel -o self -O out.txt in.scel` 方式运行，按 CLI 契约执行转换并返回对应退出码，不打开主窗口。
 
@@ -204,32 +202,8 @@
 
 ---
 
-## 旧 WinForms 自动化脚本处置方案
+## 替代方案（三层）
 
-### 结论
-
-四个脚本**原样保留、不删除、不修改**，但自 Slint GUI 落地起**不再执行、不作为复用前提、不进入任何构建/测试/CI 依赖**（`design.md` §9 明确「旧 WinForms UIAutomation 脚本不作为复用前提」，任务 6.8 负责替代）。它们仅是历史资产：净室重置（任务 1.2）保留 `tests/integration`，故文件继续留在原路径；本清单在文档层面将其标注为「已失效」，由 7.4 的文档切换统一更新 `README.md` / `tests/integration/README.md` / `TEST-MATRIX.md` 中过时的 GUI 章节（本任务不改动这些文件，也不改动 git 暂存区）。
-
-### 逐脚本失效分析
-
-| 文件 | 机制 / 关键位置 | 因 WinForms 被 Slint 替换而失效的内容 |
-|---|---|---|
-| `tests/integration/lib/gui-automation.ps1` | Windows PowerShell 5.1 + 交互桌面；`Add-Type -AssemblyName UIAutomationClient/UIAutomationTypes/System.Windows.Forms`（:12-15）；`ImeE2E.Native`/`ImeE2E.Helper` 的 `user32.dll` P/Invoke（:21+）；`Select-ComboItemNative`（:221）依赖原生 Combo 句柄与窗口类 `ComboLBox`（:234）、`CB_SHOWDROPDOWN`/`CB_FINDSTRING` 消息；`Wait-ConfigDialogHandled`（:307）、`Wait-SaveDialogHandled`（:372）按 PID + 类名找 Win32 子窗口与「确定」按钮（`FindConfirmButton` :139）；`Find-MainWindow`（:588）按 UIA `ControlType.Window`、`Find-ById`（:600）按 UIA `AutomationIdProperty` | Slint 自绘单一控件树，控件无独立 HWND/UIA `AutomationId`/原生 Combo 句柄，WinForms 模态框与 `ComboLBox` 不存在 → **整库失效**；两个 dot-source 它的脚本随之无法运行 |
-| `tests/integration/windows-gui-matrix.ps1` | `dotnet build` 构建 `src/IME WL Converter Win/IME WL Converter Win.csproj`（:45、:716）；样本目录 `data/fixtures/`（:43，旧 C# 测试样本目录已由任务 1.2 删除，夹具迁入此目录）；`$Cases` 用例表按 `[FormatPlugin]` 显示名选下拉（:95）；`Invoke-MenuItemById`（:297）走 WinForms `MenuStrip`；`Set-ValueById`（:359）/`Set-NumericUpDown`（:367）按 `AutomationId`；`Invoke-ConversionCase`（:578）用 `txbWLPath`/`cbxFrom`/`cbxTo`/`btnConvert`（:594-627）；`Find-ToolWindow`（:231）找帮助菜单下的模态工具窗；真实鼠标键盘、交互桌面会话 | .NET 工程与 C# 源码由任务 1.2 删除（数据夹具已迁入 `data/fixtures/`）；显示名/控件 ID/菜单 ID/工具窗口树全部不再存在；`dotnet build` 与 WinForms exe 路径失效 → **矩阵整体失效**（`-GuiExe`/`-SkipBuild`/`-Only`/`-List` 参数也失去意义） |
-| `tests/integration/windows-ime-e2e.ps1` | 同样 `dotnet build` 与 UIA 控件 ID（:55、:75、:103-130）；替换真实 `%APPDATA%\Microsoft\InputMethod\Chs\ChsPinyinUDP.dat`（:51、:171-174）、重启 `ctfmon`/`ChsIME`（:12）、断言输入法候选窗；退出码 0/1/3 | GUI 驱动部分同上失效；且脚本会临时替换系统词库、需交互桌面，明确「不要在 GitHub 托管 CI 中运行」→ **实机端到端流程不再自动化**。其覆盖的「无拼音纯汉字 → Win10微软拼音 UDP」格式能力改由 CLI 契约/格式 golden 测试与共享服务测试保证 |
-| `tests/integration/lib/take-screenshot.ps1` | `System.Windows.Forms.Screen` + `System.Drawing` `CopyFromScreen`（:2-3）；硬编码输出路径 `C:\Users\Administrator\AppData\Local\Temp\2\ime-gui-shot.png`（:4） | 技术上是 Windows 桌面通用截屏，不依赖 WinForms 控件（故仍可作 Windows 调试工具），但绑定特定管理员用户路径且仅 Windows → **不再作为 GUI 测试体系的组成部分**，由冒烟脚本的平台截图能力替代 |
-
-### 保留的可复用资产（思路层面，不复用代码）
-
-1. **用例矩阵思路**（`windows-gui-matrix.ps1` 的 A/B/C/D/E 组与 `tests/integration/TEST-MATRIX.md` GUI 章节）：A 组真实词库错位转换、B 组脚本内合成小样本（GBK/UTF-16LE/UTF-8 无 BOM 多编码）、C 组二进制样本占位与 SKIP 待准备清单、D 组工具窗口（合并 + 按行/按大小/按长度拆分三模式）、E 组自定义格式默认值回归（issue #421）；「错位导出」轮转同时覆盖多种导出格式。
-2. **执行与校验策略**：GUI 单实例循环 + 崩溃自动重启；文本产物按关键词/最少行数校验并自动识别 UTF-8/UTF-16/GBK，二进制产物按最小大小校验；`-List` 列出用例、`-Only` 跑单条、退出码 0/1 与汇总表；失败截图辅助定位。
-3. **格式行为基线记录**：`TEST-MATRIX.md` 中 bdict 头部 0x44 词条区长度推算、搜狗备份 `.bin` 样本、自定义格式默认配置导出 0 条 Bug 等调试记录，可作为金样/夹具设计的参考（样本文件本身的迁移由任务 1.1/1.2 的数据资产清单处置，不属本清单范围）。
-4. **CLI 侧不受影响**：`run-tests.sh`、`cli-baseline.sh`、4 个套件共 29 个用例与期望文件按 `design.md` §9 保留，仅由任务 5.6 改接新二进制并保留全部断言。
-
-### 替代方案（三层，对应任务 6.8 与 `design.md` §9）
-
-1. **共享应用层无头测试（第一优先）**：`imewl-app`/`imewl-core` 的 `cargo test` 覆盖格式识别（扩展名/内容嗅探）、请求组装与选项映射、预览截断（200000 / 首 100000 / 尾 100000）、拆分合并（ByLine/BySize/ByLength、原名 NN、编码沿用、去重/CRLF/Unicode）、LLM 配置 JSON 读写与掩码、WeType 默认目录解析/锁/备份/进程流程（临时目录模拟）、CLI 运行器与版本常量。旧矩阵中「CLI 无法触及的 GUI 接线」尽量下沉为共享服务测试，避免依赖界面自动化。
-2. **Slint 跨平台冒烟脚本**：覆盖三平台启动/关闭、主窗口与全部对话框可打开、格式下拉与状态模型、一次完整转换到保存对话框、GUI 二进制带参数委托 CLI 的退出码/输出一致性；不依赖 UIA/Win32 消息/真实鼠标键盘，无头 CI 用软件渲染或测试后端；不进入 `make build/test/integration-test` 依赖（沿用任务 1.4 差分脚本「独立开发工具」的定位）。
-3. **本人工清单**：三平台逐项核对 36 个锚点，重点覆盖自动化难以验证的交互（拖放、原生文件/保存对话框、输入法进程询问与锁冲突提示、备份提示、关于/官网/捐赠入口、Key 掩码视觉呈现）；WeType 写入成功路径在 Windows/macOS 手工端到端检查（`design.md` §6 与风险条目）。
-
-补充：任务 1.4 的外部差分校验脚本针对 CLI 契约字节等价，不是 GUI 自动化的替代品，但与第 1 层共同保证「GUI 复用共享逻辑」后的行为等价；`design.md` §9 的「规格场景 ↔ 测试」核对表由本清单的锚点索引表承接，供任务 8.5 最终规格核对使用。
+1. **共享应用层无头测试（第一优先）**：`imewl-app`/`imewl-core` 的 `cargo test` 覆盖格式识别（扩展名/内容嗅探）、请求组装与选项映射、预览截断（200000 / 首 100000 / 尾 100000）、拆分合并（ByLine/BySize/ByLength、原名 NN、编码沿用、去重/CRLF/Unicode）、LLM 配置 JSON 读写与掩码、WeType 默认目录解析/锁/备份/进程流程（临时目录模拟）、CLI 运行器与版本常量。
+2. **Slint 跨平台冒烟脚本**：`scripts/gui-smoke.sh` 覆盖三平台启动/关闭、主窗口与全部对话框可打开、格式下拉与状态模型、一次完整转换到保存对话框、GUI 二进制带参数委托 CLI 的退出码/输出一致性；不依赖 UIA/Win32 消息/真实鼠标键盘，无头 CI 用软件渲染或测试后端；不进入 `make build/test/integration-test` 依赖。
+3. **本人工清单**：三平台逐项核对 36 个锚点，重点覆盖自动化难以验证的交互（拖放、原生文件/保存对话框、输入法进程询问与锁冲突提示、备份提示、关于/官网/捐赠入口、Key 掩码视觉呈现）；WeType 写入成功路径在 Windows/macOS 手工端到端检查。

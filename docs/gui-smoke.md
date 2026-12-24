@@ -1,14 +1,12 @@
-# GUI 跨平台冒烟验证（任务 6.8）
+# GUI 跨平台冒烟验证
 
-> OpenSpec 变更 `rewrite-in-rust` 任务 6.8 产出；替代旧 WinForms UIAutomation 冒烟脚本的执行职责。
-> 依据：`design.md`「9. 测试、契约与差分验证」（GUI 验证一节）、`tasks.md` 1.5/6.8、
-> `docs/gui-checklist.md`（95 条人工/冒烟检查项、36 锚点索引）、`docs/platform-build-spike.md`、
-> `openspec/changes/rewrite-in-rust/specs/desktop-gui/spec.md`（DG-R9/DG-R10）。
-> 相关文件：`scripts/gui-smoke.sh`（唯一执行入口）、`docs/gui-checklist.md`（人工清单）。
+> 替代旧 WinForms UIAutomation 冒烟脚本的执行职责。
+> 相关文档：`docs/gui-checklist.md`（人工检查清单）、`docs/platform-build-spike.md`（平台构建方案）。
+> 相关文件：`scripts/gui-smoke.sh`（唯一执行入口）。
 
 ## 1. 定位
 
-GUI 验证采用 `design.md` §9 与 `docs/gui-checklist.md`「替代方案」的三层结构：
+GUI 验证采用 `docs/gui-checklist.md` 的三层结构：
 
 | 层 | 承担者 | 内容 |
 |---|---|---|
@@ -116,15 +114,9 @@ SMOKE_EXIT=0
 4. 清单「替代方案」第 1 层（共享应用层无头测试）由 `make test` 承担；本脚本不重复这些单元测试，
    只在 C4 补 `imewl-gui` 自身的状态模型/UI 桥接检查。
 
-## 7. 旧 WinForms 自动化脚本处置与构建链隔离
 
-四个旧脚本 `tests/integration/windows-gui-matrix.ps1`、`windows-ime-e2e.ps1`、
-`lib/gui-automation.ps1`、`lib/take-screenshot.ps1` **原样保留但不执行、不进入构建/测试/CI 依赖**，
-详细逐脚本失效分析与结论见 `docs/gui-checklist.md`「旧 WinForms 自动化脚本处置方案」（任务 1.5）。
-简要原因：Slint 自绘控件树无 UIA `AutomationId`/原生 Combo 句柄/`ComboLBox`，`dotnet build` 的
-C# 工程与 WinForms 菜单/控件 ID 已随净室重置删除，且 `windows-ime-e2e.ps1` 需交互桌面并替换系统词库。
-原「CLI 无法触及的 GUI 接线」下沉为共享服务无头测试，界面启动/委托由本脚本承接，交互核对由人工清单承接。
+## 7. 构建链隔离
 
-隔离核对（本机 `grep`）：`Makefile`、`.github/workflows/*`、`tests/integration/` 中均无 `gui-smoke` 引用，
-也无上述四个 ps1 脚本的引用；脚本位于 `scripts/` 且需人工显式执行，符合 `design.md` §9
-「冒烟脚本 + 人工清单覆盖三平台、不依赖旧 WinForms 自动化」与任务 1.4 差分脚本的独立工具定位。
+旧 WinForms 自动化脚本已删除；GUI 验证由共享服务无头测试、`scripts/gui-smoke.sh` 与 `docs/gui-checklist.md` 人工清单承担。
+
+隔离核对：`Makefile`、`.github/workflows/*`、`tests/integration/` 中均无 `gui-smoke` 引用；脚本位于 `scripts/` 且需人工显式执行，不进入构建/测试/CI 依赖。

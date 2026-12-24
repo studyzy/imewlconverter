@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
-/// CLI 退出码常量（契约见 `specs/cli-output-contract/spec.md`）。
+/// CLI 退出码常量（契约见 `docs/MIGRATION.md`）。
 pub struct ExitCodes;
 
 impl ExitCodes {
