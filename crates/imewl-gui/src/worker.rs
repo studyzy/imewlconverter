@@ -432,6 +432,11 @@ impl Worker {
         &self.events
     }
 
+    /// 交出事件接收端，供接线层交给 spawn_event_dispatch。
+    pub fn take_events(&mut self) -> Option<Receiver<WorkerEvent>> {
+        Some(std::mem::replace(&mut self.events, mpsc::channel().1))
+    }
+
     /// 等待工作线程结束（接线层退出时调用）。
     pub fn join(&mut self) {
         if let Some(handle) = self.handle.take() {

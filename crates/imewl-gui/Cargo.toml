@@ -10,11 +10,13 @@ path = "src/bin/imewlconverter-gui.rs"
 [dependencies]
 imewl-app.workspace = true
 imewl-core.workspace = true
+imewl-formats.workspace = true
 slint.workspace = true
 i-slint-common.workspace = true
 rfd.workspace = true
 directories.workspace = true
 tokio.workspace = true
+tokio-util.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

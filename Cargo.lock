@@ -2703,12 +2703,14 @@ dependencies = [
  "i-slint-common",
  "imewl-app",
  "imewl-core",
+ "imewl-formats",
  "rfd",
  "serde",
  "serde_json",
  "slint",
  "slint-build",
  "tokio",
+ "tokio-util",
  "windows-sys 0.61.2",
 ]
 

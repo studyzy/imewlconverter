@@ -1,16 +1,132 @@
-// 深蓝词库转换主窗口（任务 6.1）。
+// 深蓝词库转换主窗口（任务 6.1，布局对齐 C# 版 MainForm 并做适度现代化）。
 // 视图只表达交互状态；格式下拉数据、选中索引、路径文本、开关与进度均由
 // `app_state::AppState` 经主线程接线设置，转换/取消/文件选择由回调交给工作线程。
+//
+// 布局说明：
+// - 顶层用绝对定位三段：菜单栏 30px / 主体区自适应 / 状态栏 30px；
+// - std-widgets 的 VerticalBox / HorizontalBox 默认带 StyleMetrics.layout-padding
+//   （Fluent 为 8px），子布局一律显式声明 padding。
 
 import {
-    Button, CheckBox, ComboBox, HorizontalBox,
-    ProgressIndicator, ScrollView, VerticalBox,
+    Button, CheckBox, ComboBox, HorizontalBox, ProgressIndicator, ScrollView,
+    VerticalBox,
 } from "std-widgets.slint";
+
+// 弹出菜单项：label 左对齐，可带勾选标记或作为分隔线。
+component MenuItemRow inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked: false;
+    in property <bool> is-separator: false;
+    in property <int> idx: 0;
+    callback clicked();
+
+    height: is-separator ? 9px : 32px;
+    width: 100%;
+    background: !is-separator && touch.has-hover ? #eef2f8 : transparent;
+    border-radius: 4px;
+
+    if is-separator : Rectangle {
+        y: (parent.height - 1px) / 2;
+        width: 100%;
+        height: 1px;
+        background: #e3e7ee;
+    }
+
+    if !is-separator : HorizontalBox {
+        padding: 0px;
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        Text {
+            text: root.checked ? "✓" : "";
+            width: 16px;
+            font-size: 12px;
+            color: #2f6fed;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.label;
+            font-size: 13px;
+            color: #1f2329;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: !root.is-separator;
+        width: 100%;
+        height: 100%;
+        clicked => { root.clicked(); }
+    }
+}
+
+// 菜单栏按钮。
+component TopMenuItem inherits Rectangle {
+    in property <string> label;
+    in property <bool> open: false;
+    callback clicked();
+
+    height: 30px;
+    width: 78px;
+    background: root.open ? #dbe6fb : (touch.has-hover ? #eef2f8 : transparent);
+    border-radius: 4px;
+
+    Text {
+        text: root.label;
+        font-size: 13px;
+        color: #1f2329;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        width: 100%;
+        height: 100%;
+        clicked => { root.clicked(); }
+    }
+}
+
+// 弹出菜单内容：窗口内绝对定位的浮层（按窗口坐标放到菜单栏下方）。
+// 菜单项数量固定（高级设置 8 项、帮助 6 项），分隔位置由 sep2/sep3/sep4 指定。
+component MenuPanel inherits Rectangle {
+    in property <[string]> items;
+    in property <[bool]> checked;
+    in property <bool> sep2: false;
+    in property <bool> sep3: false;
+    in property <bool> sep4: false;
+    callback activated(int);
+
+    background: #ffffff;
+    border-radius: 7px;
+    border-width: 1px;
+    border-color: #d5dbe5;
+    drop-shadow-offset-y: 6px;
+    drop-shadow-blur: 16px;
+    drop-shadow-color: #00000033;
+
+    VerticalBox {
+        padding: 5px;
+        spacing: 1px;
+
+        for label[index] in root.items : MenuItemRow {
+            label: label;
+            idx: index;
+            checked: index < root.checked.length && root.checked[index];
+            is-separator: (root.sep2 && index == 2)
+                || (root.sep3 && index == 3)
+                || (root.sep4 && index == 4);
+            clicked => { root.activated(self.idx); }
+        }
+    }
+}
 
 export component MainWindow inherits Window {
     title: "深蓝词库转换";
     min-width: 760px;
     min-height: 600px;
+    background: #f5f7fa;
 
     // 格式下拉：index 0 固定为占位项，默认未选择；其后按 sort_order 排列。
     in property <[string]> import-model: ["（请选择）"];
@@ -44,107 +160,422 @@ export component MainWindow inherits Window {
     callback export-index-changed(int);
     callback shuangpin-index-changed(int);
 
-    drop := DropArea {
-        can-drop(event) => {
-            return DragAction.copy;
-        }
-        dropped(event) => {
-            root.files-dropped(event.data);
-            return event.proposed-action;
-        }
+    // 菜单栏与弹出菜单状态；菜单项对应 C# 版 MenuStrip。
+    property <bool> advanced-open: false;
+    property <bool> help-open: false;
 
-        VerticalBox {
+    property <[string]> advanced-items: [
+        "词条过滤设置",
+        "词频生成设置",
+        "—",
+        "结果只显示首、末10万字符",
+        "不显示结果，直接导出",
+        "一边读取，一边导出",
+        "合并多词库到一个文件",
+        "简繁体转换设置",
+    ];
+    property <[bool]> advanced-checked: [
+        false, false, false, root.show-less, root.direct-export,
+        root.stream-export, root.merge-output, false,
+    ];
+    property <[string]> help-items: [
+        "帮助",
+        "关于",
+        "查看最新版本",
+        "—",
+        "文件分割",
+        "词库合并",
+    ];
+
+    property <bool> can-convert: !root.converting
+        && root.import-index > 0
+        && root.export-index > 0
+        && root.file-paths != "";
+
+    property <length> menu-bar-height: 30px;
+    property <length> status-bar-height: 30px;
+
+    // ---- 顶部菜单栏（对应 C# MenuStrip）----
+    Rectangle {
+        y: 0px;
+        height: root.menu-bar-height;
+        width: 100%;
+        background: #ffffff;
+
+        Rectangle {
+            y: parent.height - 1px;
             width: 100%;
-            height: 100%;
-            spacing: 8px;
-            padding: 12px;
+            height: 1px;
+            background: #e3e7ee;
+        }
 
-            HorizontalBox {
-                Text { text: "输入格式"; vertical-alignment: center; }
-                ComboBox {
-                    model: root.import-model;
-                    current-index <=> root.import-index;
-                    selected(value) => { root.import-index-changed(root.import-index); }
+        HorizontalBox {
+            padding: 0px;
+            padding-left: 4px;
+            padding-right: 4px;
+            spacing: 2px;
+
+            TopMenuItem {
+                label: "高级设置";
+                open: root.advanced-open;
+                clicked => {
+                    root.help-open = false;
+                    root.advanced-open = !root.advanced-open;
                 }
-                Text { text: "输出格式"; vertical-alignment: center; }
-                ComboBox {
-                    model: root.export-model;
-                    current-index <=> root.export-index;
-                    selected(value) => { root.export-index-changed(root.export-index); }
+            }
+            TopMenuItem {
+                label: "帮助";
+                width: 56px;
+                open: root.help-open;
+                clicked => {
+                    root.advanced-open = false;
+                    root.help-open = !root.help-open;
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+    }
+
+    // ---- 主体内容区 ----
+    VerticalBox {
+        y: root.menu-bar-height;
+        height: root.height - root.menu-bar-height - root.status-bar-height;
+        width: 100%;
+        padding: 12px;
+        spacing: 8px;
+
+        // 路径行 + 格式行 + 右上角“转 换”按钮（对应 C# btnConvert 620,34 100x64）
+        HorizontalBox {
+            padding: 0px;
+            spacing: 8px;
+
+            VerticalBox {
+                padding: 0px;
+                horizontal-stretch: 1;
+                spacing: 8px;
+
+                HorizontalBox {
+                    padding: 0px;
+                    spacing: 8px;
+
+                    Text {
+                        text: "源文件";
+                        width: 52px;
+                        font-size: 13px;
+                        color: #4b5563;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: 30px;
+                        background: #ffffff;
+                        border-width: 1px;
+                        border-radius: 5px;
+                        border-color: #d5dbe5;
+                        HorizontalBox {
+                            padding: 0px;
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            Text {
+                                text: root.file-paths;
+                                font-size: 13px;
+                                color: #1f2329;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                    Button {
+                        text: "...";
+                        width: 44px;
+                        height: 30px;
+                        clicked => { root.choose-files(); }
+                    }
+                }
+
+                // 源/目标格式行（对应 C# cbxFrom -->> cbxTo）
+                HorizontalBox {
+                    padding: 0px;
+                    spacing: 8px;
+
+                    Text {
+                        text: "格式";
+                        width: 52px;
+                        font-size: 13px;
+                        color: #4b5563;
+                        vertical-alignment: center;
+                    }
+                    ComboBox {
+                        horizontal-stretch: 1;
+                        model: root.import-model;
+                        current-index <=> root.import-index;
+                        selected(value) => { root.import-index-changed(root.import-index); }
+                    }
+                    Text {
+                        text: "-->>";
+                        width: 40px;
+                        font-size: 13px;
+                        color: #6b7280;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    ComboBox {
+                        horizontal-stretch: 1;
+                        model: root.export-model;
+                        current-index <=> root.export-index;
+                        selected(value) => { root.export-index-changed(root.export-index); }
+                    }
                 }
             }
 
-            HorizontalBox {
-                Text { text: "源文件"; vertical-alignment: center; }
-                input-paths := ScrollView {
-                    height: 32px;
-                    horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
-                    Text { text: root.file-paths; }
+            // 右上角转换/取消按钮组
+            VerticalBox {
+                padding: 0px;
+                width: 100px;
+                spacing: 8px;
+
+                Button {
+                    text: "转 换";
+                    height: 64px;
+                    enabled: root.can-convert;
+                    clicked => { root.convert-requested(); }
                 }
                 Button {
-                    text: "选择文件…";
-                    clicked => { root.choose-files(); }
+                    text: "取消";
+                    height: 30px;
+                    enabled: root.converting;
+                    clicked => { root.cancel-requested(); }
                 }
             }
+        }
+
+        // 选项区：双拼方案一行 + 导出选项两列两行，避免窄窗口下溢出
+        VerticalBox {
+            padding: 0px;
+            spacing: 6px;
 
             HorizontalBox {
-                CheckBox { text: "合并输出"; checked <=> root.merge-output; }
-                CheckBox { text: "启用流式导出"; checked <=> root.stream-export; }
-                CheckBox { text: "直接导出（跳过预览）"; checked <=> root.direct-export; }
-                CheckBox { text: "显示更少"; checked <=> root.show-less; }
-            }
+                padding: 0px;
+                spacing: 8px;
 
-            HorizontalBox {
-                Text { text: "双拼方案"; vertical-alignment: center; }
+                Text {
+                    text: "双拼方案";
+                    width: 52px;
+                    font-size: 13px;
+                    color: #4b5563;
+                    vertical-alignment: center;
+                }
                 ComboBox {
+                    width: 160px;
                     model: root.shuangpin-model;
                     current-index <=> root.shuangpin-index;
                     selected(value) => { root.shuangpin-index-changed(root.shuangpin-index); }
                 }
             }
 
-            // 目标为目录型词库（wetype）时显示；切换为其他格式时隐藏。
-            if root.show-wetype-options : HorizontalBox {
-                CheckBox {
-                    text: "覆盖个人词条（默认合并、只增不删）";
-                    checked <=> root.overwrite-wetype;
+            HorizontalBox {
+                padding: 0px;
+                spacing: 18px;
+
+                CheckBox { text: "合并多词库到一个文件"; checked <=> root.merge-output; }
+                CheckBox { text: "一边读取，一边导出"; checked <=> root.stream-export; }
+            }
+            HorizontalBox {
+                padding: 0px;
+                spacing: 18px;
+
+                CheckBox { text: "不显示结果，直接导出"; checked <=> root.direct-export; }
+                CheckBox { text: "只显示首、末10万字符"; checked <=> root.show-less; }
+            }
+        }
+
+        // 目标为目录型词库（wetype）时显示；切换为其他格式时隐藏。
+        if root.show-wetype-options : HorizontalBox {
+            padding: 0px;
+            spacing: 8px;
+            CheckBox {
+                text: "覆盖个人词条（默认合并、只增不删）";
+                checked <=> root.overwrite-wetype;
+            }
+            Text {
+                text: "写入微信输入法个人词库，原词库将备份到同级目录";
+                font-size: 12px;
+                color: #6b7280;
+                vertical-alignment: center;
+            }
+        }
+
+        // 结果预览区（对应 C# richTextBox1 703x385）
+        Rectangle {
+            vertical-stretch: 1;
+            background: #ffffff;
+            border-width: 1px;
+            border-radius: 6px;
+            border-color: #d5dbe5;
+
+            VerticalBox {
+                padding: 0px;
+                spacing: 0px;
+
+                Rectangle {
+                    height: 28px;
+                    background: #f9fafc;
+                    Rectangle {
+                        y: parent.height - 1px;
+                        width: 100%;
+                        height: 1px;
+                        background: #e3e7ee;
+                    }
+                    HorizontalBox {
+                        padding: 0px;
+                        padding-left: 12px;
+                        Text {
+                            text: "结果预览";
+                            font-size: 12px;
+                            color: #4b5563;
+                            vertical-alignment: center;
+                        }
+                    }
                 }
-                Text {
-                    text: "写入微信输入法个人词库，原词库将备份到同级目录";
-                    vertical-alignment: center;
+
+                // DropArea 覆盖预览区，拖入文件时高亮
+                drop := DropArea {
+                    width: 100%;
+                    height: 100%;
+                    can-drop(event) => {
+                        return DragAction.copy;
+                    }
+                    dropped(event) => {
+                        root.files-dropped(event.data);
+                        return event.proposed-action;
+                    }
+
+                    Rectangle {
+                        width: 100%;
+                        height: 100%;
+                        background: drop.has-drag ? #f0f5ff : transparent;
+
+                        if root.preview-text == "" : Text {
+                            text: "将词库文件拖拽到此处，或点击“...”选择文件";
+                            font-size: 13px;
+                            color: #9aa4b2;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        if root.preview-text != "" : ScrollView {
+                            width: 100%;
+                            height: 100%;
+                            VerticalBox {
+                                padding: 12px;
+                                Text {
+                                    text: root.preview-text;
+                                    font-size: 13px;
+                                    color: #1f2329;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
                 }
             }
+        }
+    }
 
-            HorizontalBox {
+    // ---- 底部状态栏（对应 C# StatusStrip：进度条 + 状态文本）----
+    Rectangle {
+        y: root.height - root.status-bar-height;
+        height: root.status-bar-height;
+        width: 100%;
+        background: #ffffff;
+
+        Rectangle {
+            y: 0px;
+            width: 100%;
+            height: 1px;
+            background: #e3e7ee;
+        }
+
+        HorizontalBox {
+            padding: 0px;
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 10px;
+
+            VerticalBox {
+                padding: 0px;
+                width: 120px;
+                alignment: center;
                 ProgressIndicator {
+                    height: 8px;
                     progress: root.progress;
                     indeterminate: root.converting && root.progress == 0;
                 }
-                Button {
-                    text: "开始转换";
-                    enabled: !root.converting
-                        && root.import-index > 0
-                        && root.export-index > 0
-                        && root.file-paths != "";
-                    clicked => { root.convert-requested(); }
-                }
-                Button {
-                    text: "取消";
-                    enabled: root.converting;
-                    clicked => { root.cancel-requested(); }
-                }
             }
-
-            Text { text: "结果预览"; }
-            ScrollView {
-                vertical-stretch: 1;
-                Text {
-                    text: root.preview-text;
-                    wrap: word-wrap;
-                }
+            Text {
+                text: root.status-text;
+                font-size: 12px;
+                color: #4b5563;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
             }
-
-            Text { text: root.status-text; }
         }
+    }
+
+    // 弹出菜单：窗口内绝对定位的浮层（位于菜单栏下方 y 30，z 高于主体）。
+    if root.advanced-open : Rectangle {
+        x: 0px;
+        y: root.menu-bar-height;
+        width: 290px;
+        height: root.advanced-items.length * 33px + 14px;
+        z: 10;
+
+        MenuPanel {
+            width: 100%;
+            height: 100%;
+            items: root.advanced-items;
+            checked: root.advanced-checked;
+            sep2: true;
+            activated(index) => {
+                root.advanced-open = false;
+                if index == 3 { root.show-less = !root.show-less; }
+                if index == 4 { root.direct-export = !root.direct-export; }
+                if index == 5 { root.stream-export = !root.stream-export; }
+                if index == 6 { root.merge-output = !root.merge-output; }
+            }
+        }
+    }
+    // 点击菜单浮层外部关闭（透明遮罩位于菜单下方，z 小于菜单）。
+    if root.advanced-open : TouchArea {
+        z: 9;
+        width: 100%;
+        height: 100%;
+        clicked => { root.advanced-open = false; }
+    }
+
+    if root.help-open : Rectangle {
+        x: 84px;
+        y: root.menu-bar-height;
+        width: 290px;
+        height: root.help-items.length * 33px + 14px;
+        z: 10;
+
+        MenuPanel {
+            width: 100%;
+            height: 100%;
+            items: root.help-items;
+            checked: [];
+            sep3: true;
+            activated(index) => {
+                root.help-open = false;
+            }
+        }
+    }
+    if root.help-open : TouchArea {
+        z: 9;
+        width: 100%;
+        height: 100%;
+        clicked => { root.help-open = false; }
     }
 }
