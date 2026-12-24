@@ -434,3 +434,16 @@ fn settings_apply_to_conversion_request() {
     );
     assert_eq!(params.llm_key, None);
 }
+
+#[test]
+fn filter_config_round_trips_through_settings() {
+    let dir = TestConfigDir::new("filter");
+    let settings = GuiSettings {
+        filter: fully_enabled_filter(),
+        ..GuiSettings::default()
+    };
+    settings.save_to(dir.path()).expect("保存配置");
+    let loaded = GuiSettings::load_from(dir.path()).expect("加载配置");
+    assert_eq!(loaded.filter, fully_enabled_filter());
+    assert!(loaded.filter.is_noop());
+}

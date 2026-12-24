@@ -8,7 +8,7 @@
 // - 结果预览区占满剩余空间，带 DropArea 拖放支持；
 // - 自定义下拉组件 drop:，列表状态完全自管，不依赖 PopupWindow 外部窗口。
 
-import { ScrollView, VerticalBox } from "std-widgets.slint";
+import { HorizontalBox, ScrollView, VerticalBox } from "std-widgets.slint";
 
 // ---- WinForm 调色板与尺寸常量 ----
 global Theme {
@@ -36,6 +36,10 @@ global Theme {
     out property <color> progress-fill: #06b025;
     out property <string> ui-font: "PingFang SC";
     out property <length> ui-font-size: 13px;
+
+    public function to-int(text: string) -> int {
+        return round(text.to-float());
+    }
 }
 
 // WinForm 风格按钮：90 年代灰色立体按钮。
@@ -345,6 +349,60 @@ component MenuPanel inherits Rectangle {
 
 // 通用对话框浮层：模态遮罩 + 标题 + 内容（可选滚动）+ 确定按钮。
 // scroll-content 为 true 时内容放入 ScrollView（帮助对话框使用）。
+component WinCheckBox inherits Rectangle {
+    in-out property <bool> checked: false;
+    in property <string> text: "";
+    in property <bool> enabled: true;
+    callback toggled();
+
+    height: 22px;
+    width: 100%;
+    background: transparent;
+
+    Rectangle {
+        x: 0px;
+        y: (parent.height - 14px) / 2;
+        width: 14px;
+        height: 14px;
+        background: root.checked ? Theme.highlight : Theme.field-bg;
+        border-width: 1px;
+        border-color: root.enabled ? Theme.field-border : #c9c9c9;
+        Text {
+            visible: root.checked;
+            text: "✓";
+            font-family: Theme.ui-font;
+            font-size: 11px;
+            color: Theme.highlight-text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            width: 100%;
+            height: 100%;
+        }
+    }
+    Text {
+        x: 20px;
+        y: 0px;
+        width: parent.width - 20px;
+        height: parent.height;
+        text: root.text;
+        font-family: Theme.ui-font;
+        font-size: Theme.ui-font-size;
+        color: root.enabled ? Theme.text : Theme.text-disabled;
+        vertical-alignment: center;
+        horizontal-alignment: left;
+        overflow: elide;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        width: 100%;
+        height: 100%;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled();
+        }
+    }
+}
+
 component ModalDialog inherits Rectangle {
     in property <string> title: "";
     in property <string> body: "";
@@ -462,6 +520,353 @@ component ModalDialog inherits Rectangle {
     }
 }
 
+
+// 简繁体转换设置对话框（对齐 C# ChineseConverterSelectForm）。
+component ChineseConversionDialog inherits Rectangle {
+    in-out property <int> index: 0;
+    callback accepted();
+    callback cancelled();
+
+    width: 100%;
+    height: 100%;
+    z: 200;
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000040;
+    }
+    TouchArea {
+        width: 100%;
+        height: 100%;
+    }
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 420px;
+        height: 210px;
+        background: Theme.bg;
+        border-width: 1px;
+        border-color: Theme.field-border;
+
+        Rectangle {
+            y: 0px;
+            width: 100%;
+            height: 30px;
+            background: Theme.field-bg;
+            border-width: 1px;
+            border-color: Theme.sep;
+            Text {
+                x: 10px;
+                y: 0px;
+                width: parent.width - 20px;
+                height: parent.height;
+                text: "简繁体转换设置";
+                font-family: Theme.ui-font;
+                font-size: 13px;
+                font-weight: 600;
+                color: Theme.text;
+                vertical-alignment: center;
+                horizontal-alignment: left;
+            }
+        }
+
+        VerticalBox {
+            x: 20px;
+            y: 46px;
+            width: parent.width - 40px;
+            spacing: 8px;
+
+            WinCheckBox {
+                text: "不转换";
+                checked: root.index == 0;
+                toggled => { root.index = 0; }
+            }
+            WinCheckBox {
+                text: "简体转繁体";
+                checked: root.index == 1;
+                toggled => { root.index = 1; }
+            }
+            WinCheckBox {
+                text: "繁体转简体";
+                checked: root.index == 2;
+                toggled => { root.index = 2; }
+            }
+        }
+
+        WinButton {
+            x: parent.width / 2 - 90px;
+            y: parent.height - 38px;
+            width: 75px;
+            height: 25px;
+            text: "确定";
+            clicked => { root.accepted(); }
+        }
+        WinButton {
+            x: parent.width / 2 + 15px;
+            y: parent.height - 38px;
+            width: 75px;
+            height: 25px;
+            text: "取消";
+            clicked => { root.cancelled(); }
+        }
+    }
+}
+
+// 词条过滤设置对话框（对齐 C# FilterConfigForm）。
+// 字段对应 imewl_core::options::FilterConfig；确认时回调 filter-accepted()，
+// 由 Rust 读取各属性写入 GuiSettings.filter 后 push 回来并落盘。
+component FilterConfigDialog inherits Rectangle {
+    // FilterConfig 字段
+    in-out property <bool> no-filter: false;
+    in-out property <int> word-length-from: 1;
+    in-out property <int> word-length-to: 9999;
+    in-out property <int> word-rank-from: 1;
+    in-out property <int> word-rank-to: 999999;
+    in-out property <int> word-rank-percentage: 100;
+    in-out property <bool> ignore-english: false;
+    in-out property <bool> ignore-number: false;
+    in-out property <bool> ignore-space: false;
+    in-out property <bool> ignore-punctuation: false;
+    in-out property <bool> ignore-no-alphabet-code: false;
+    in-out property <bool> ignore-first-cjk: false;
+    in-out property <bool> replace-english: false;
+    in-out property <bool> replace-number: false;
+    in-out property <bool> replace-space: false;
+    in-out property <bool> replace-punctuation: false;
+
+    callback accepted();
+    callback cancelled();
+
+    width: 100%;
+    height: 100%;
+    z: 200;
+
+    // 半透明遮罩
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000040;
+    }
+    TouchArea {
+        width: 100%;
+        height: 100%;
+    }
+
+    // 对话框本体
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 560px;
+        height: 470px;
+        background: Theme.bg;
+        border-width: 1px;
+        border-color: Theme.field-border;
+
+        // 标题栏
+        Rectangle {
+            y: 0px;
+            width: 100%;
+            height: 30px;
+            background: Theme.field-bg;
+            border-width: 1px;
+            border-color: Theme.sep;
+            Text {
+                x: 10px;
+                y: 0px;
+                width: parent.width - 20px;
+                height: parent.height;
+                text: "词条过滤设置";
+                font-family: Theme.ui-font;
+                font-size: 13px;
+                font-weight: 600;
+                color: Theme.text;
+                vertical-alignment: center;
+                horizontal-alignment: left;
+            }
+        }
+
+        // 内容区（可滚动）
+        Rectangle {
+            x: 10px;
+            y: 38px;
+            width: parent.width - 20px;
+            height: parent.height - 38px - 48px;
+            background: Theme.bg;
+
+            ScrollView {
+                width: 100%;
+                height: 100%;
+                vertical-scrollbar-policy: as-needed;
+                horizontal-scrollbar-policy: always-off;
+
+                VerticalBox {
+                    padding: 8px;
+                    spacing: 6px;
+                    alignment: start;
+
+                    WinCheckBox {
+                        text: "不过滤";
+                        checked <=> root.no-filter;
+                    }
+
+                    // 保留字数 / 词频区间
+                    HorizontalBox {
+                        padding: 0px;
+                        spacing: 8px;
+                        Text {
+                            text: "保留字数： 从";
+                            font-family: Theme.ui-font;
+                            font-size: Theme.ui-font-size;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                        }
+                        WinTextBox {
+                            width: 70px;
+                            height: 24px;
+                            text: root.word-length-from;
+                            edited(t) => { root.word-length-from = Theme.to-int(t); }
+                        }
+                        Text {
+                            text: "到";
+                            font-family: Theme.ui-font;
+                            font-size: Theme.ui-font-size;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                        }
+                        WinTextBox {
+                            width: 70px;
+                            height: 24px;
+                            text: root.word-length-to;
+                            edited(t) => { root.word-length-to = Theme.to-int(t); }
+                        }
+                        Text {
+                            text: "字";
+                            font-family: Theme.ui-font;
+                            font-size: Theme.ui-font-size;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                        }
+                    }
+                    HorizontalBox {
+                        padding: 0px;
+                        spacing: 8px;
+                        Text {
+                            text: "保留词频： 从";
+                            font-family: Theme.ui-font;
+                            font-size: Theme.ui-font-size;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                        }
+                        WinTextBox {
+                            width: 70px;
+                            height: 24px;
+                            text: root.word-rank-from;
+                            edited(t) => { root.word-rank-from = Theme.to-int(t); }
+                        }
+                        Text {
+                            text: "到";
+                            font-family: Theme.ui-font;
+                            font-size: Theme.ui-font-size;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                        }
+                        WinTextBox {
+                            width: 70px;
+                            height: 24px;
+                            text: root.word-rank-to;
+                            edited(t) => { root.word-rank-to = Theme.to-int(t); }
+                        }
+                        Text {
+                            text: "保留高词频：";
+                            font-family: Theme.ui-font;
+                            font-size: Theme.ui-font-size;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                        }
+                        WinTextBox {
+                            width: 50px;
+                            height: 24px;
+                            text: root.word-rank-percentage;
+                            edited(t) => { root.word-rank-percentage = Theme.to-int(t); }
+                        }
+                        Text {
+                            text: "%";
+                            font-family: Theme.ui-font;
+                            font-size: Theme.ui-font-size;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    // 过滤开关
+                    WinCheckBox {
+                        text: "过滤包含英文的词";
+                        checked <=> root.ignore-english;
+                    }
+                    WinCheckBox {
+                        text: "过滤包含数字的词";
+                        checked <=> root.ignore-number;
+                    }
+                    WinCheckBox {
+                        text: "过滤包含空格的词";
+                        checked <=> root.ignore-space;
+                    }
+                    WinCheckBox {
+                        text: "过滤包含标点的词";
+                        checked <=> root.ignore-punctuation;
+                    }
+                    WinCheckBox {
+                        text: "过滤非字母编码的词";
+                        checked <=> root.ignore-no-alphabet-code;
+                    }
+                    WinCheckBox {
+                        text: "过滤首字非中日韩统一表义字符的词";
+                        checked <=> root.ignore-first-cjk;
+                    }
+
+                    // 替换开关
+                    WinCheckBox {
+                        text: "替换英文部分";
+                        checked <=> root.replace-english;
+                    }
+                    WinCheckBox {
+                        text: "替换数字部分";
+                        checked <=> root.replace-number;
+                    }
+                    WinCheckBox {
+                        text: "替换空格部分";
+                        checked <=> root.replace-space;
+                    }
+                    WinCheckBox {
+                        text: "替换标点部分";
+                        checked <=> root.replace-punctuation;
+                    }
+                }
+            }
+        }
+
+        // 底部按钮
+        WinButton {
+            x: parent.width / 2 - 90px;
+            y: parent.height - 38px;
+            width: 75px;
+            height: 25px;
+            text: "确定";
+            clicked => { root.accepted(); }
+        }
+        WinButton {
+            x: parent.width / 2 + 15px;
+            y: parent.height - 38px;
+            width: 75px;
+            height: 25px;
+            text: "取消";
+            clicked => { root.cancelled(); }
+        }
+    }
+}
+
 export component MainWindow inherits Window {
     title: "深蓝词库转换";
     min-width: 640px;
@@ -490,6 +895,31 @@ export component MainWindow inherits Window {
 
     in property <[string]> shuangpin-model: ["不转换（全拼）"];
     in-out property <int> shuangpin-index: 0;
+
+    // 词条过滤设置（FilterConfig）状态，由 AppState 同步。
+    in-out property <bool> no-filter: false;
+    in-out property <int> word-length-from: 1;
+    in-out property <int> word-length-to: 9999;
+    in-out property <int> word-rank-from: 1;
+    in-out property <int> word-rank-to: 999999;
+    in-out property <int> word-rank-percentage: 100;
+    in-out property <bool> ignore-english: false;
+    in-out property <bool> ignore-number: false;
+    in-out property <bool> ignore-space: false;
+    in-out property <bool> ignore-punctuation: false;
+    in-out property <bool> ignore-no-alphabet-code: false;
+    in-out property <bool> ignore-first-cjk: false;
+    in-out property <bool> replace-english: false;
+    in-out property <bool> replace-number: false;
+    in-out property <bool> replace-space: false;
+    in-out property <bool> replace-punctuation: false;
+    in property <bool> filter-visible: false;
+    in-out property <int> chinese-index: 0;
+    in property <bool> chinese-visible: false;
+    callback chinese-accepted();
+    callback chinese-cancelled();
+    callback filter-accepted();
+    callback filter-cancelled();
 
     in property <float> progress: 0;
     in property <bool> converting: false;
@@ -566,7 +996,7 @@ export component MainWindow inherits Window {
     ];
 
     property <bool> any-dialog: root.about-visible || root.help-visible
-        || root.donate-visible || root.dialog-visible;
+        || root.donate-visible || root.dialog-visible || root.filter-visible || root.chinese-visible;
 
     property <bool> can-convert: !root.converting
         && root.import-index > 0
@@ -835,6 +1265,33 @@ export component MainWindow inherits Window {
     }
 
     // ---- 模态对话框浮层（z 最高，带遮罩）----
+    if root.filter-visible : FilterConfigDialog {
+        no-filter <=> root.no-filter;
+        word-length-from <=> root.word-length-from;
+        word-length-to <=> root.word-length-to;
+        word-rank-from <=> root.word-rank-from;
+        word-rank-to <=> root.word-rank-to;
+        word-rank-percentage <=> root.word-rank-percentage;
+        ignore-english <=> root.ignore-english;
+        ignore-number <=> root.ignore-number;
+        ignore-space <=> root.ignore-space;
+        ignore-punctuation <=> root.ignore-punctuation;
+        ignore-no-alphabet-code <=> root.ignore-no-alphabet-code;
+        ignore-first-cjk <=> root.ignore-first-cjk;
+        replace-english <=> root.replace-english;
+        replace-number <=> root.replace-number;
+        replace-space <=> root.replace-space;
+        replace-punctuation <=> root.replace-punctuation;
+        accepted => { root.filter-accepted(); }
+        cancelled => { root.filter-cancelled(); }
+    }
+
+    if root.chinese-visible : ChineseConversionDialog {
+        index <=> root.chinese-index;
+        accepted => { root.chinese-accepted(); }
+        cancelled => { root.chinese-cancelled(); }
+    }
+
     if root.about-visible : ModalDialog {
         title: "关于深蓝词库转换";
         body: root.about-text;
