@@ -1,0 +1,25 @@
+[package]
+name = "imewl-app"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "imewlconverter"
+path = "src/bin/imewlconverter.rs"
+
+[dependencies]
+imewl-core.workspace = true
+imewl-formats.workspace = true
+imewl-codedata.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+regex.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+assert_cmd.workspace = true

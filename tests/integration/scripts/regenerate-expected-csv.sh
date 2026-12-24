@@ -14,13 +14,15 @@ EXPECTED_DIR="${TEST_CASES_DIR}/expected"
 # 213 ,nyyy: 2=词语,1=拼音,3=词频,空格分隔拼音,逗号分隔字段,n=不包含,yyy=都显示
 FORMAT_OPTIONS="213 ,nyyy"
 
-# CLI工具路径
-CLI_DLL="${REPO_ROOT}/src/ImeWlConverterCmd/bin/Release/net10.0/ImeWlConverterCmd.dll"
+# CLI 二进制路径（Rust 原生二进制；由 IMEWL_CLI 指定，默认 release 产物）
+# shellcheck source=../lib/test-helpers.sh
+source "${SCRIPT_DIR}/../lib/test-helpers.sh"
+CLI_BIN="$(resolve_converter_cli)"
 
 # 检查CLI工具是否存在
-if [[ ! -f "${CLI_DLL}" ]]; then
-    echo "错误: CLI工具不存在,请先构建项目"
-    echo "运行: cd ${REPO_ROOT} && dotnet build -c Release"
+if [[ ! -x "${CLI_BIN}" ]]; then
+    echo "错误: CLI工具不存在,请先构建项目: ${CLI_BIN}"
+    echo "运行: cd ${REPO_ROOT} && cargo build --release -p imewl-app（或设置 IMEWL_CLI）"
     exit 1
 fi
 
@@ -48,7 +50,7 @@ declare -a TEST_CASES=(
 for test_case in "${TEST_CASES[@]}"; do
     IFS='|' read -r test_name input_file source_format output_file <<< "${test_case}"
     
-    INPUT_PATH="${REPO_ROOT}/src/ImeWlConverterCoreTest/Test/${input_file}"
+    INPUT_PATH="${REPO_ROOT}/data/fixtures/${input_file}"
     OUTPUT_PATH="${EXPECTED_DIR}/${output_file}"
     
     echo "处理: ${test_name}"
@@ -63,10 +65,9 @@ for test_case in "${TEST_CASES[@]}"; do
     fi
     
     # 运行转换
-    if dotnet "${CLI_DLL}" \
-        -i:"${source_format}" "${INPUT_PATH}" \
-        -o:self "${OUTPUT_PATH}" \
-        "-f:${FORMAT_OPTIONS}" 2>&1 | grep -q "转换完成"; then
+    if "${CLI_BIN}" \
+        -i "${source_format}" -o self -O "${OUTPUT_PATH}" \
+        -F "${FORMAT_OPTIONS}" "${INPUT_PATH}" 2>&1 | grep -q "转换完成"; then
         
         # 统计词条数
         word_count=$(wc -l < "${OUTPUT_PATH}" | tr -d ' ')

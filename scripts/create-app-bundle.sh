@@ -1,53 +1,98 @@
 #!/bin/bash
 
-# 创建 macOS .app 包的脚本
-# 使用方法: ./scripts/create-app-bundle.sh <publish-dir> <app-name>
+# 创建 macOS .app 包（任务 6.7）
+# 使用方法: bash scripts/create-app-bundle.sh <release-dir> <app-name> <output-dir>
+# 例如: bash scripts/create-app-bundle.sh target/aarch64-apple-darwin/release "深蓝词库转换" dist/app
+#
+# <release-dir> 需含 imewlconverter-gui；在 <output-dir> 下生成 <app-name>.app。
+#
+# 环境变量:
+#   IMEWL_VERSION  必需，构建版本（由 package.sh 从 cargo build script 输出取得，
+#                  与 build/version.rs 注入二进制的版本同源，本脚本不计算版本）
+#   IMEWL_APP_ICON 可选，.icns 图标路径；缺省为 <repo>/assets/AppIcon.icns
+#
+# Info.plist 的 CFBundleVersion / CFBundleShortVersionString 由 IMEWL_VERSION 的数值核心
+# 生成（补零到 4 段 / 3 段），与 build/version.rs 的 assembly_version()/short_version() 一致。
 
 set -e
 
-PUBLISH_DIR="$1"
-APP_NAME="$2"
+usage() {
+    echo "使用方法: $0 <release-dir> <app-name> <output-dir>"
+    echo "例如: $0 target/aarch64-apple-darwin/release \"深蓝词库转换\" dist/app"
+    exit 1
+}
+
+[ "$#" -eq 3 ] || usage
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
+RELEASE_DIR="$(cd "$1" && pwd)"
+APP_NAME="$2"
+OUTPUT_DIR="$(mkdir -p "$3" && cd "$3" && pwd)"
 
-if [ -z "$PUBLISH_DIR" ] || [ -z "$APP_NAME" ]; then
-    echo "使用方法: $0 <publish-dir> <app-name>"
-    echo "例如: $0 ./publish/mac-arm64 \"IME WL Converter\""
+if [ -z "${IMEWL_VERSION:-}" ]; then
+    echo "错误: 未设置 IMEWL_VERSION（由 package.sh 传入构建版本）"
     exit 1
 fi
 
-if [ ! -d "$PUBLISH_DIR" ]; then
-    echo "错误: 发布目录 '$PUBLISH_DIR' 不存在"
+GUI="$RELEASE_DIR/imewlconverter-gui"
+if [ ! -f "$GUI" ]; then
+    echo "错误: GUI 可执行文件不存在: $GUI"
     exit 1
 fi
 
-APP_BUNDLE="${APP_NAME}.app"
-CONTENTS_DIR="${APP_BUNDLE}/Contents"
-MACOS_DIR="${CONTENTS_DIR}/MacOS"
-RESOURCES_DIR="${CONTENTS_DIR}/Resources"
+# 取版本数值核心（去掉 -prerelease / -dev 后缀）并补零到指定段数，
+# 规则与 build/version.rs 的 numeric_version() 一致，不引入独立版本算法。
+numeric_version() {
+    local segments="$1"
+    local core="${IMEWL_VERSION%%-*}"
+    local -a parts
+    local out="" part i
+    IFS='.' read -r -a parts <<< "$core"
+    for ((i = 0; i < segments; i++)); do
+        part="${parts[$i]:-0}"
+        [ -n "$part" ] || part="0"
+        if [ -n "$out" ]; then
+            out="$out.$part"
+        else
+            out="$part"
+        fi
+    done
+    printf '%s' "$out"
+}
 
-echo "正在创建 .app 包: $APP_BUNDLE"
+BUNDLE_VERSION="$(numeric_version 4)"
+SHORT_VERSION="$(numeric_version 3)"
 
-# 清理旧的 .app 包
-if [ -d "$APP_BUNDLE" ]; then
-    rm -rf "$APP_BUNDLE"
+APP_BUNDLE="$OUTPUT_DIR/$APP_NAME.app"
+CONTENTS_DIR="$APP_BUNDLE/Contents"
+MACOS_DIR="$CONTENTS_DIR/MacOS"
+RESOURCES_DIR="$CONTENTS_DIR/Resources"
+
+echo "正在创建 .app 包: $APP_BUNDLE (版本 $BUNDLE_VERSION / $SHORT_VERSION)"
+
+rm -rf "$APP_BUNDLE"
+mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
+cp "$GUI" "$MACOS_DIR/imewlconverter-gui"
+chmod +x "$MACOS_DIR/imewlconverter-gui"
+printf 'APPL????' > "$CONTENTS_DIR/PkgInfo"
+
+# 图标：优先使用指定/仓库内图标，缺失时尝试用 create-icon.sh 生成（仅 macOS 有 sips/iconutil）
+ICON_FILE="${IMEWL_APP_ICON:-$PROJECT_ROOT/assets/AppIcon.icns}"
+if [ ! -f "$ICON_FILE" ]; then
+    bash "$SCRIPT_DIR/create-icon.sh" "$ICON_FILE"
 fi
-
-# 创建 .app 目录结构
-mkdir -p "$MACOS_DIR"
-mkdir -p "$RESOURCES_DIR"
-
-# 复制可执行文件和依赖
-echo "复制应用程序文件..."
-cp -r "$PUBLISH_DIR"/* "$MACOS_DIR/"
-
-# 复制 Info.plist
-echo "复制 Info.plist..."
-if [ -f "$PROJECT_ROOT/src/ImeWlConverterMac/Info.plist" ]; then
-    cp "$PROJECT_ROOT/src/ImeWlConverterMac/Info.plist" "$CONTENTS_DIR/"
+ICON_PLIST=""
+if [ -f "$ICON_FILE" ]; then
+    cp "$ICON_FILE" "$RESOURCES_DIR/AppIcon.icns"
+    ICON_PLIST="    <key>CFBundleIconFile</key>
+    <string>AppIcon.icns</string>
+"
 else
-    echo "警告: Info.plist 文件不存在，创建默认文件"
-    cat > "$CONTENTS_DIR/Info.plist" << EOF
+    echo "警告: 未找到应用图标，生成的 .app 不含图标文件"
+fi
+
+cat > "$CONTENTS_DIR/Info.plist" << EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -59,38 +104,19 @@ else
     <key>CFBundleIdentifier</key>
     <string>com.imewlconverter.mac</string>
     <key>CFBundleVersion</key>
-    <string>1.0.0</string>
+    <string>$BUNDLE_VERSION</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>$SHORT_VERSION</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleExecutable</key>
-    <string>ImeWlConverterMac</string>
-    <key>LSMinimumSystemVersion</key>
+    <string>imewlconverter-gui</string>
+${ICON_PLIST}    <key>LSMinimumSystemVersion</key>
     <string>10.15</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>
 </plist>
 EOF
-fi
 
-# 复制应用图标（如果存在）
-if [ -f "$PROJECT_ROOT/src/ImeWlConverterMac/AppIcon.icns" ]; then
-    echo "复制应用图标..."
-    cp "$PROJECT_ROOT/src/ImeWlConverterMac/AppIcon.icns" "$RESOURCES_DIR/"
-fi
-
-# 设置可执行权限
-chmod +x "$MACOS_DIR/ImeWlConverterMac"
-
-# 创建 PkgInfo 文件
-echo -n "APPL????" > "$CONTENTS_DIR/PkgInfo"
-
-echo "✅ 成功创建 macOS 应用包: $APP_BUNDLE"
-echo "📁 应用包位置: $(pwd)/$APP_BUNDLE"
-echo ""
-echo "🚀 您现在可以："
-echo "   1. 双击 $APP_BUNDLE 运行应用"
-echo "   2. 将 $APP_BUNDLE 拖拽到 Applications 文件夹"
-echo "   3. 使用 'open $APP_BUNDLE' 命令运行"
+echo "成功创建 macOS 应用包: $APP_BUNDLE"

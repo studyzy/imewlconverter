@@ -5,19 +5,22 @@
 # Phase 4 计划将退出码从 0/1 细分为 0-4 并新增 --json 输出；
 # 届时此脚本的断言应同步更新，更新前的差异即回归。
 #
-# 用法：./cli-baseline.sh （需先 dotnet build src/ImeWlConverterCmd）
+# 用法：IMEWL_CLI=target/debug/imewlconverter ./cli-baseline.sh （需先 cargo build -p imewl-app）
 
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-CLI_DLL="${REPO_ROOT}/src/ImeWlConverterCmd/bin/Debug/net10.0/ImeWlConverterCmd.dll"
-TEST_DATA="${REPO_ROOT}/src/ImeWlConverterCoreTest/Test/唐诗300首【官方推荐】.scel"
+CLI_BIN="${IMEWL_CLI:-${REPO_ROOT}/target/release/imewlconverter}"
+if [[ "${CLI_BIN}" != /* && ! "${CLI_BIN}" =~ ^[A-Za-z]:[/\\] ]]; then
+    CLI_BIN="${REPO_ROOT}/${CLI_BIN}"
+fi
+TEST_DATA="${REPO_ROOT}/data/fixtures/唐诗300首【官方推荐】.scel"
 TMP_DIR="$(mktemp -d)"
 
-if [[ ! -f "${CLI_DLL}" ]]; then
-    echo "错误: CLI 不存在: ${CLI_DLL}"
-    echo "请先构建: dotnet build src/ImeWlConverterCmd"
+if [[ ! -x "${CLI_BIN}" ]]; then
+    echo "错误: CLI 不存在: ${CLI_BIN}"
+    echo "请先构建: cargo build --release -p imewl-app（或设置 IMEWL_CLI）"
     exit 1
 fi
 
@@ -70,7 +73,7 @@ assert_error_not_contains() {
 }
 
 echo "== CLI 退出码基线测试 =="
-CLI() { dotnet "${CLI_DLL}" "$@"; }
+CLI() { "${CLI_BIN}" "$@"; }
 
 # 1. 成功转换 → exit 0
 assert_exit "正常转换(scel→self)退出码 0" 0 \

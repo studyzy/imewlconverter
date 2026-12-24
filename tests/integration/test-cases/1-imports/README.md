@@ -104,7 +104,7 @@ cd tests/integration
 
 ## 测试数据
 
-所有测试数据直接引用 `src/ImeWlConverterCoreTest/Test/` 目录中的真实测试文件:
+所有测试数据直接引用 `data/fixtures/` 目录中的真实测试文件:
 - ✅ **真实可靠**: 这些文件已在项目中使用多年
 - ✅ **无需维护**: 不需要在测试目录中重复存储
 - ✅ **自动同步**: 单元测试更新时集成测试自动受益
@@ -137,7 +137,7 @@ cd /Users/devinzeng/Code/studyzy/imewlconverter
 
 # 示例: 添加新搜狗词库测试
 dotnet run --project src/ImeWlConverterCmd -- \
-  -i:scel "src/ImeWlConverterCoreTest/Test/新词库.scel" \
+  -i:scel "data/fixtures/新词库.scel" \
   -o:sgpy tests/integration/test-cases/1-imports/expected/t99-new-to-sgpy.expected
 ```
 
@@ -150,7 +150,7 @@ dotnet run --project src/ImeWlConverterCmd -- \
   timeout: 15
   expect_failure: false
   input:
-    file: "../../../../src/ImeWlConverterCoreTest/Test/新词库.scel"
+    file: "../../../../data/fixtures/新词库.scel"
     format: "scel"
     encoding: "UTF-8"
   output:

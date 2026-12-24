@@ -1,0 +1,114 @@
+//! 任务 6.6 单元测试：参数分流、AttachConsole 回退、版本一致性与帮助/关于/官网/捐赠入口。
+//! 本机无显示环境，故只覆盖纯逻辑，不实例化窗口、不启动事件循环。
+
+use std::cell::Cell;
+
+#[path = "../src/about.rs"]
+mod about;
+
+use about::{APP_NAME, DONATE_INFO, DONATE_URL, Entry, HELP_URL, LaunchMode, WEBSITE_URL};
+
+#[test]
+fn no_args_launch_gui_without_attaching_console() {
+    let attached = Cell::new(false);
+    let mode = about::launch_mode(["imewlconverter-gui"], || {
+        attached.set(true);
+        true
+    });
+    assert_eq!(mode, LaunchMode::Gui);
+    assert!(!attached.get(), "无参数时不应尝试附着控制台");
+}
+
+#[test]
+fn args_launch_cli_when_console_attached() {
+    assert_eq!(
+        about::launch_mode(["imewlconverter-gui", "--version"], || true),
+        LaunchMode::Cli
+    );
+    assert_eq!(
+        about::launch_mode(["imewlconverter-gui", "-i", "scel"], || true),
+        LaunchMode::Cli
+    );
+}
+
+#[test]
+fn failed_attach_falls_back_to_gui() {
+    assert_eq!(
+        about::launch_mode(["imewlconverter-gui", "--version"], || false),
+        LaunchMode::Gui
+    );
+}
+
+#[cfg(not(windows))]
+#[test]
+fn non_windows_attach_always_succeeds() {
+    assert!(about::attach_parent_console());
+    assert_eq!(
+        about::launch_mode(
+            ["imewlconverter-gui", "--help"],
+            about::attach_parent_console
+        ),
+        LaunchMode::Cli
+    );
+}
+
+#[test]
+fn about_version_matches_cli_version_and_build_injection() {
+    assert_eq!(about::version(), imewl_core::VERSION);
+    assert_eq!(about::version_text(), imewl_app::cli::version_text());
+    assert_eq!(about::version_text(), imewl_core::VERSION);
+    let text = about::about_text();
+    assert!(text.contains(APP_NAME));
+    assert!(text.contains(imewl_core::VERSION));
+    assert!(text.contains(WEBSITE_URL));
+}
+
+#[test]
+fn help_entry_reuses_cli_help() {
+    assert_eq!(about::help_text(), imewl_app::cli::help_text());
+    assert!(about::help_text().contains("Usage:"));
+    assert_eq!(Entry::Help.content(), imewl_app::cli::help_text());
+}
+
+#[test]
+fn gui_binary_delegates_cli_version_and_exit_code() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_imewlconverter-gui"))
+        .arg("--version")
+        .output()
+        .expect("运行 GUI 二进制失败");
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8(output.stdout).expect("stdout 非 UTF-8"),
+        format!("{}\n", imewl_app::cli::version_text())
+    );
+    assert!(output.stderr.is_empty());
+}
+
+#[test]
+fn gui_binary_delegates_cli_help() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_imewlconverter-gui"))
+        .arg("--help")
+        .output()
+        .expect("运行 GUI 二进制失败");
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(
+        String::from_utf8(output.stdout).expect("stdout 非 UTF-8"),
+        imewl_app::cli::help_text()
+    );
+}
+
+#[test]
+fn entries_have_labels_and_content() {
+    let labels: Vec<_> = [Entry::Help, Entry::About, Entry::Website, Entry::Donate]
+        .iter()
+        .map(|entry| entry.label())
+        .collect();
+    assert_eq!(labels, ["帮助", "关于", "访问官网", "捐赠"]);
+    assert_eq!(Entry::About.content(), about::about_text());
+    assert_eq!(Entry::Website.content(), WEBSITE_URL);
+    assert_eq!(
+        Entry::Donate.content(),
+        format!("{DONATE_URL}\n{DONATE_INFO}")
+    );
+    assert!(about::about_text().contains(HELP_URL));
+}

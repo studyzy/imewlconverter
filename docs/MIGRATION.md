@@ -34,13 +34,13 @@
 
 ## 📝 迁移示例
 
-> 下例中的 `imewlconverter` 表示安装后的 CLI 命令；源码构建出的实际程序名为 `ImeWlConverterCmd`（`ImeWlConverterCmd.dll` / `ImeWlConverterCmd.exe`）。
+> 下例中的 `imewlconverter` 表示加入 `PATH` 后的 CLI 命令；源码构建（`cargo build --release -p imewl-app` 或 `make build-cli-release`）出的原生二进制为 `target/release/imewlconverter`（Windows 为 `target/release/imewlconverter.exe`），也可直接用该完整路径调用。
 
 ### 基本转换
 
 **旧格式：**
 ```bash
-dotnet ImeWlConverterCmd.dll -i:scel input.scel -o:ggpy output.txt
+imewlconverter -i:scel input.scel -o:ggpy output.txt
 ```
 
 **新格式：**
@@ -56,7 +56,7 @@ imewlconverter -i scel -o ggpy -O output.txt input.scel
 
 **旧格式：**
 ```bash
-dotnet ImeWlConverterCmd.dll -i:scel ./test.scel ./a.scel -o:ggpy ./gg.txt
+imewlconverter -i:scel ./test.scel ./a.scel -o:ggpy ./gg.txt
 ```
 
 **新格式：**
@@ -68,7 +68,7 @@ imewlconverter -i scel -o ggpy -O output.txt test.scel a.scel
 
 **旧格式：**
 ```bash
-dotnet ImeWlConverterCmd.dll -i:scel ./test/*.scel -o:ggpy ./temp/*
+imewlconverter -i:scel ./test/*.scel -o:ggpy ./temp/*
 ```
 
 **新格式：**
@@ -96,7 +96,7 @@ imewlconverter -i scel -o ggpy -O ./temp/ *.scel
 
 **旧格式：**
 ```bash
-dotnet ImeWlConverterCmd.dll -i:qpyd ./a.qpyd -o:self ./zy.txt "-f:213, nyyn" -c:./code.txt
+imewlconverter -i:qpyd ./a.qpyd -o:self ./zy.txt "-f:213, nyyn" -c:./code.txt
 ```
 
 **新格式：**
@@ -240,7 +240,7 @@ imewlconverter --list-formats
 ```bash
 #!/bin/bash
 for file in *.scel; do
-    dotnet ImeWlConverterCmd.dll -i:scel "$file" -o:ggpy "${file%.scel}.txt"
+    imewlconverter -i:scel "$file" -o:ggpy "${file%.scel}.txt"
 done
 ```
 
@@ -259,7 +259,7 @@ done
 import subprocess
 
 subprocess.run([
-    "dotnet", "ImeWlConverterCmd.dll",
+    "imewlconverter",
     "-i:scel", "input.scel",
     "-o:ggpy", "output.txt"
 ])
@@ -286,7 +286,7 @@ subprocess.run([
 
 **旧格式：**
 ```bash
-CMD="dotnet ImeWlConverterCmd.dll -i:$INPUT_FORMAT -o:$OUTPUT_FORMAT"
+CMD="imewlconverter -i:$INPUT_FORMAT -o:$OUTPUT_FORMAT"
 ```
 
 **新格式：**

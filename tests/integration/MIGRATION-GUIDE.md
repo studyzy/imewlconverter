@@ -106,7 +106,7 @@ test-cases/
   timeout: 15
   expect_failure: false
   input:
-    file: "../../../../src/ImeWlConverterCoreTest/Test/新文件"
+    file: "../../../../data/fixtures/新文件"
     format: "格式代码"
     encoding: "UTF-8"
   output:

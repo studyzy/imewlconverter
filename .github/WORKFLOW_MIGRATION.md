@@ -120,7 +120,7 @@ matrix:
   arch: [x64, arm64]
 ```
 - 并行构建两个架构
-- 包含 CLI 与 GUI（dotnet publish 输出 gui 目录；.app bundle 仅在 release.yml 中打包）
+- 包含 CLI 与 GUI（Rust `cargo build --release --target <triple> -p imewl-app -p imewl-gui` 生成 CLI/GUI 二进制；发布产物由 `bash scripts/package.sh <triple> <build-dir> <dist-dir>` 打包，macOS `.app` bundle 仅在 release.yml 中打包）
 
 ## 环境变量优化
 

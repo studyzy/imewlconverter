@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "collected_at": "2026-12-24",
+  "source": {
+    "reference_repository": "/code/studyzy/imewlconverter_csharp",
+    "reference_binary": "/code/studyzy/imewlconverter_csharp/src/ImeWlConverterCmd/bin/Debug/net10.0/ImeWlConverterCmd",
+    "reference_binary_note": "bin/Debug/net10.0 预构建产物与参考仓库源码同一时间戳，直接复用未重新构建；参考仓库只读",
+    "dotnet_sdk": "11.0.100",
+    "runtime": "Microsoft.NETCore.App 10.0.15",
+    "env": "DOTNET_ROOT=/data/home/devinyzeng/.dotnet",
+    "working_directory": "/tmp/golden-collect",
+    "method": "stdout/stderr 分别重定向到文件后记录 $?；输出被重定向，故无 ANSI 颜色码",
+    "constraint": "仅数据/文本金样，不含 C# 源码；常规构建/测试不引用参考仓库"
+  },
+  "variables": {
+    "REF": "/code/studyzy/imewlconverter_csharp/src/ImeWlConverterCmd/bin/Debug/net10.0/ImeWlConverterCmd",
+    "SRC": "/code/studyzy/imewlconverter/tests/integration/test-cases/2-exports/source/source-data-csv.txt",
+    "FMT": "213',nyyy",
+    "T": "/code/studyzy/imewlconverter_csharp/src/ImeWlConverterCoreTest/Test"
+  },
+  "samples": [
+    { "file": "formats/list-formats.json", "stream": "stdout", "exit_code": 0, "command": "\"$REF\" --list-formats --json" },
+    { "file": "formats/list-formats.txt", "stream": "stdout", "exit_code": 0, "command": "\"$REF\" --list-formats" },
+    { "file": "json/success.json", "stream": "stdout", "exit_code": 0, "command": "\"$REF\" --json -i self -o sgpy -O /tmp/golden-collect/out-sgpy.txt -F \"$FMT\" \"$SRC\"" },
+    { "file": "json/success-partial.json", "stream": "stdout", "exit_code": 3, "command": "\"$REF\" --json -i scel -o self -O /tmp/golden-collect/partial.csv -F \"213 ,nyyy\" \"$T/唐诗300首【官方推荐】.scel\" /tmp/golden-collect/garbage.bin", "note": "1 文件成功 + 1 文件损坏；errors[] 非空；garbage.bin 为采集时生成的 10 字节损坏文件" },
+    { "file": "json/error-missing-option.json", "stream": "stdout", "exit_code": 1, "command": "\"$REF\" --json" },
+    { "file": "json/error-unknown-format.json", "stream": "stdout", "exit_code": 1, "command": "\"$REF\" --json -i no-such-format -o sgpy -O /tmp/golden-collect/err-out.txt -F \"$FMT\" \"$SRC\"" },
+    { "file": "json/error-invalid-filter.json", "stream": "stdout", "exit_code": 1, "command": "\"$REF\" --json -i self -o sgpy -O /tmp/golden-collect/err-out.txt -F \"$FMT\" -f \"bogus:1\" \"$SRC\"" },
+    { "file": "json/error-invalid-spec.json", "stream": "stdout", "exit_code": 1, "command": "\"$REF\" --json -i self -o sgpy -O /tmp/golden-collect/err-out.txt -F \"abc\" \"$SRC\"" },
+    { "file": "json/error-invalid-rank.json", "stream": "stdout", "exit_code": 1, "command": "\"$REF\" --json -i self -o sgpy -O /tmp/golden-collect/err-out.txt -F \"$FMT\" -r baidu \"$SRC\"" },
+    { "file": "json/error-invalid-shuangpin.json", "stream": "stdout", "exit_code": 1, "command": "\"$REF\" --json -i self -o sgpy -O /tmp/golden-collect/err-out.txt -F \"$FMT\" --shuangpin nosuch \"$SRC\"" },
+    { "file": "json/error-input-not-found.json", "stream": "stdout", "exit_code": 2, "command": "\"$REF\" --json -i self -o sgpy -O /tmp/golden-collect/err-out.txt -F \"$FMT\" /tmp/golden-collect/no-such-file.txt" },
+    { "file": "json/error-conversion-failed.json", "stream": "stdout", "exit_code": 2, "command": "\"$REF\" --json -i wetype -o sgpy -O /tmp/golden-collect/perfile/ -F \"$FMT\" /tmp/golden-collect/wetype-dir", "note": "wetype-dir 为采集时创建的空目录；目录型格式 + 以 / 结尾的 -O 触发逐文件模式错误" },
+    { "file": "json/error-internal-error.json", "stream": "stdout", "exit_code": 4, "command": "\"$REF\" --json -i self -o sgpy -O /tmp/golden-collect/nonexistent-dir-xyz/out.txt -F \"$FMT\" \"$SRC\"", "note": "输出目录不存在，触发未捕获 DirectoryNotFoundException" },
+    { "file": "cli/help.txt", "stream": "stdout", "exit_code": 0, "command": "\"$REF\" --help" },
+    { "file": "cli/version.txt", "stream": "stdout", "exit_code": 0, "command": "\"$REF\" --version", "note": "Git tag/commit 派生值，非确定" },
+    { "file": "cli/success-summary.txt", "stream": "stdout", "exit_code": 0, "command": "\"$REF\" -i self -o sgpy -O /tmp/golden-collect/human-out.txt -F \"$FMT\" \"$SRC\"" },
+    { "file": "cli/error-missing-option.stderr.txt", "stream": "stderr", "exit_code": 1, "command": "\"$REF\"" },
+    { "file": "cli/error-unknown-format.stderr.txt", "stream": "stderr", "exit_code": 1, "command": "\"$REF\" -i no-such-format -o sgpy -O /tmp/golden-collect/x.txt -F \"$FMT\" \"$SRC\"" },
+    { "file": "cli/error-input-not-found.stderr.txt", "stream": "stderr", "exit_code": 2, "command": "\"$REF\" -i self -o sgpy -O /tmp/golden-collect/z.txt -F \"$FMT\" /tmp/golden-collect/nope.txt" },
+    { "file": "cli/legacy-migration.txt", "stream": "stdout", "exit_code": 1, "command": "\"$REF\" -i:scel \"$SRC\"" },
+    { "file": "cli/verbose-progress.stderr.txt", "stream": "stderr", "exit_code": 0, "command": "\"$REF\" --json --verbose -i self -o sgpy -O /tmp/golden-collect/verbose-out.txt -F \"$FMT\" \"$SRC\"" }
+  ],
+  "sample_groups": [
+    {
+      "files": ["shuangpin/full.txt", "shuangpin/xiaohe.txt", "shuangpin/ziranma.txt", "shuangpin/microsoft.txt", "shuangpin/abc.txt", "shuangpin/ziguang.txt", "shuangpin/pyjj.txt", "shuangpin/xingkong.txt", "shuangpin/daniu.txt", "shuangpin/xiaolang.txt"],
+      "stream": "output_file",
+      "exit_code": 0,
+      "command_template": "\"$REF\" --json -i self -o self -O /tmp/golden-collect/sp-<scheme>.txt -F \"$FMT\" --shuangpin <scheme> \"$SRC\"",
+      "schemes": ["full", "xiaohe", "ziranma", "microsoft", "abc", "ziguang", "pyjj", "xingkong", "daniu", "xiaolang"],
+      "note": "保存的是 -O 导出产物；stdout 为 schema=1 成功 JSON（imported=exported=7，filtered=0）"
+    },
+    {
+      "files": ["shuangpin/canonical-xiaohe.txt", "shuangpin/canonical-ziranma.txt", "shuangpin/canonical-abc.txt"],
+      "stream": "output_file",
+      "exit_code": 0,
+      "command_template": "\"$REF\" --json -i self -o self -O /tmp/golden-collect/canon-<scheme>.txt -F \"$FMT\" --shuangpin <scheme> /tmp/golden-collect/shuangpin-input.txt",
+      "schemes": ["xiaohe", "ziranma", "abc"],
+      "input_file": "shuangpin/input.txt",
+      "note": "输入夹具为本次采集手写数据（你好,ni'hao,1 / 中国,zhong'guo,2）"
+    },
+    {
+      "files": ["exports/sgpy.out", "exports/qqpy.out", "exports/rime.out", "exports/ggpy.out", "exports/bdpy.out", "exports/pyjj.out", "exports/zgpy.out", "exports/libpy.out", "exports/fit.out", "exports/plist.out", "exports/word.out", "exports/dy.out", "exports/qqdy.out"],
+      "stream": "output_file",
+      "exit_code": 0,
+      "command_template": "\"$REF\" --json -i self -o <fmt> -O /tmp/golden-collect/exports/<fmt>.out -F \"$FMT\" \"$SRC\"",
+      "formats": ["sgpy", "qqpy", "rime", "ggpy", "bdpy", "pyjj", "zgpy", "libpy", "fit", "plist", "word", "dy", "qqdy"],
+      "note": "前 10 个与 tests/integration/test-cases/2-exports/expected/ 对应期望文件逐字节一致（忽略行尾 CR）；word/dy 无 UTF-8 BOM，qqdy 为 UTF-16LE BOM"
+    }
+  ],
+  "not_collected": [
+    {
+      "item": "mspy 导出金样",
+      "reason": "XML 中 DictionaryGUID 由参考 CLI 随机生成，产物不确定；tests/integration 的 e04-csv-to-mspy.expected 已用 {*} 占位并由 compare_mspy_files 掩码比较"
+    }
+  ],
+  "verification": {
+    "import_formats": 58,
+    "export_formats": 51,
+    "union_ids": 60,
+    "id_set_matches_spec": true,
+    "error_codes_covered": ["missing-option", "unknown-format", "invalid-filter", "invalid-spec", "invalid-rank", "invalid-shuangpin", "input-not-found", "conversion-failed", "internal-error"],
+    "exit_codes_observed": [0, 1, 2, 3, 4]
+  }
+}

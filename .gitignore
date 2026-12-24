@@ -122,3 +122,5 @@ App_Data/*.ldf
 # 临时输出文件
 /output.txt
 /output2.txt
+# Rust 构建产物
+/target/

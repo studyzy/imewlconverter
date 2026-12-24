@@ -1,0 +1,25 @@
+错误: 检测到旧的参数格式
+
+旧格式:
+  imewlconverter -i:scel input.scel -o:ggpy output.txt
+
+新格式:
+  imewlconverter --input-format scel --output-format ggpy --output output.txt input.scel
+  或使用短选项:
+  imewlconverter -i scel -o ggpy -O output.txt input.scel
+
+常用参数对照:
+  -i:<format>  →  --input-format <format>  或  -i <format>
+  -o:<format>  →  --output-format <format> 或  -o <format>
+  -c:<path>    →  --code-file <path>       或  -c <path>
+  -f:<spec>    →  --custom-format <spec>   或  -F <spec>
+  -ft:<filter> →  --filter <filter>        或  -f <filter>
+  -r:<type>    →  --rank-generator <number|llm>  或  -r <number|llm>
+  -ct:<type>   →  --code-type <type>       或  -t <type>
+  -os:<os>     →  --target-os <os>
+  -mc:<rules>  →  --multi-code <rules>     或  -m <rules>
+
+查看完整帮助:
+  imewlconverter --help
+
+详细迁移指南请参阅: MIGRATION.md

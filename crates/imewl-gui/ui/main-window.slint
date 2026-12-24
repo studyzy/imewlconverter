@@ -1,0 +1,150 @@
+// 深蓝词库转换主窗口（任务 6.1）。
+// 视图只表达交互状态；格式下拉数据、选中索引、路径文本、开关与进度均由
+// `app_state::AppState` 经主线程接线设置，转换/取消/文件选择由回调交给工作线程。
+
+import {
+    Button, CheckBox, ComboBox, HorizontalBox,
+    ProgressIndicator, ScrollView, VerticalBox,
+} from "std-widgets.slint";
+
+export component MainWindow inherits Window {
+    title: "深蓝词库转换";
+    min-width: 760px;
+    min-height: 600px;
+
+    // 格式下拉：index 0 固定为占位项，默认未选择；其后按 sort_order 排列。
+    in property <[string]> import-model: ["（请选择）"];
+    in property <[string]> export-model: ["（请选择）"];
+    in-out property <int> import-index: 0;
+    in-out property <int> export-index: 0;
+
+    // 多个文件路径以 " | " 分隔显示。
+    in property <string> file-paths: "";
+    in property <string> status-text: "就绪";
+    in property <string> preview-text: "";
+
+    in-out property <bool> merge-output: true;
+    in-out property <bool> stream-export: false;
+    in-out property <bool> direct-export: false;
+    in-out property <bool> show-less: false;
+    in-out property <bool> overwrite-wetype: false;
+    in property <bool> show-wetype-options: false;
+
+    in property <[string]> shuangpin-model: ["不转换（全拼）"];
+    in-out property <int> shuangpin-index: 0;
+
+    in property <float> progress: 0;
+    in property <bool> converting: false;
+
+    callback choose-files();
+    callback convert-requested();
+    callback cancel-requested();
+    callback files-dropped(data-transfer);
+    callback import-index-changed(int);
+    callback export-index-changed(int);
+    callback shuangpin-index-changed(int);
+
+    drop := DropArea {
+        can-drop(event) => {
+            return DragAction.copy;
+        }
+        dropped(event) => {
+            root.files-dropped(event.data);
+            return event.proposed-action;
+        }
+
+        VerticalBox {
+            width: 100%;
+            height: 100%;
+            spacing: 8px;
+            padding: 12px;
+
+            HorizontalBox {
+                Text { text: "输入格式"; vertical-alignment: center; }
+                ComboBox {
+                    model: root.import-model;
+                    current-index <=> root.import-index;
+                    selected(value) => { root.import-index-changed(root.import-index); }
+                }
+                Text { text: "输出格式"; vertical-alignment: center; }
+                ComboBox {
+                    model: root.export-model;
+                    current-index <=> root.export-index;
+                    selected(value) => { root.export-index-changed(root.export-index); }
+                }
+            }
+
+            HorizontalBox {
+                Text { text: "源文件"; vertical-alignment: center; }
+                input-paths := ScrollView {
+                    height: 32px;
+                    horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                    Text { text: root.file-paths; }
+                }
+                Button {
+                    text: "选择文件…";
+                    clicked => { root.choose-files(); }
+                }
+            }
+
+            HorizontalBox {
+                CheckBox { text: "合并输出"; checked <=> root.merge-output; }
+                CheckBox { text: "启用流式导出"; checked <=> root.stream-export; }
+                CheckBox { text: "直接导出（跳过预览）"; checked <=> root.direct-export; }
+                CheckBox { text: "显示更少"; checked <=> root.show-less; }
+            }
+
+            HorizontalBox {
+                Text { text: "双拼方案"; vertical-alignment: center; }
+                ComboBox {
+                    model: root.shuangpin-model;
+                    current-index <=> root.shuangpin-index;
+                    selected(value) => { root.shuangpin-index-changed(root.shuangpin-index); }
+                }
+            }
+
+            // 目标为目录型词库（wetype）时显示；切换为其他格式时隐藏。
+            if root.show-wetype-options : HorizontalBox {
+                CheckBox {
+                    text: "覆盖个人词条（默认合并、只增不删）";
+                    checked <=> root.overwrite-wetype;
+                }
+                Text {
+                    text: "写入微信输入法个人词库，原词库将备份到同级目录";
+                    vertical-alignment: center;
+                }
+            }
+
+            HorizontalBox {
+                ProgressIndicator {
+                    progress: root.progress;
+                    indeterminate: root.converting && root.progress == 0;
+                }
+                Button {
+                    text: "开始转换";
+                    enabled: !root.converting
+                        && root.import-index > 0
+                        && root.export-index > 0
+                        && root.file-paths != "";
+                    clicked => { root.convert-requested(); }
+                }
+                Button {
+                    text: "取消";
+                    enabled: root.converting;
+                    clicked => { root.cancel-requested(); }
+                }
+            }
+
+            Text { text: "结果预览"; }
+            ScrollView {
+                vertical-stretch: 1;
+                Text {
+                    text: root.preview-text;
+                    wrap: word-wrap;
+                }
+            }
+
+            Text { text: root.status-text; }
+        }
+    }
+}

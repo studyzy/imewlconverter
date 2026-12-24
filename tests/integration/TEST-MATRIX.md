@@ -74,7 +74,7 @@ test-cases/
 
 ## A 组：真实词库（12 条）
 
-源文件均来自 `src/ImeWlConverterCoreTest/Test/`。
+源文件均来自 `data/fixtures/`。
 
 | ID | 导入格式 | 源文件 | 导出格式 | 校验 |
 |----|---------|--------|---------|------|
@@ -122,7 +122,7 @@ test-cases/
 
 ## C 组：二进制格式样本（缺样本自动 SKIP）
 
-全部样本已补齐并启用（C1–C10 及 C7B，共 11 条），样本位于 `src/ImeWlConverterCoreTest/Test/`（导出均为搜狗拼音txt）。
+全部样本已补齐并启用（C1–C10 及 C7B，共 11 条），样本位于 `data/fixtures/`（导出均为搜狗拼音txt）。
 
 | ID | 导入格式 | 样本文件 | 状态 |
 |----|---------|---------|------|

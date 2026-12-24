@@ -9,7 +9,7 @@
 - **易于维护**: Shell脚本简单直观，学习曲线低
 - **跨平台**: 支持 Windows（Git Bash）、Linux、macOS
 - **CI友好**: 生成JUnit XML报告，无缝集成GitHub Actions
-- **真实数据**: 直接使用 `src/ImeWlConverterCoreTest/Test/` 中的真实测试文件
+- **真实数据**: 直接使用 `data/fixtures/` 中的真实测试文件
 
 ## 快速开始
 
@@ -81,7 +81,7 @@ powershell -ExecutionPolicy Bypass -File tests\integration\windows-gui-matrix.ps
 powershell -ExecutionPolicy Bypass -File tests\integration\windows-ime-e2e.ps1
 ```
 
-共享的 UI 自动化辅助函数位于 `lib/gui-automation.ps1`。C 组用例的样本文件缺失时会自动 SKIP 并在汇总末尾列出待准备文件清单（放入 `src/ImeWlConverterCoreTest/Test/` 后自动生效）；当前 C1–C10 及 C7B 样本均已补齐。
+共享的 UI 自动化辅助函数位于 `lib/gui-automation.ps1`。C 组用例的样本文件缺失时会自动 SKIP 并在汇总末尾列出待准备文件清单（放入 `data/fixtures/` 后自动生效）；当前 C1–C10 及 C7B 样本均已补齐。
 
 ## 目录结构
 
@@ -131,7 +131,7 @@ test_cases:
     timeout: 15
     expect_failure: false
     input:
-      file: "../../../../src/ImeWlConverterCoreTest/Test/唐诗300首【官方推荐】.scel"
+      file: "../../../../data/fixtures/唐诗300首【官方推荐】.scel"
       format: "scel"
       encoding: "UTF-8"
     output:
@@ -170,15 +170,15 @@ test_cases:
    ```
 
 2. **使用现有测试文件**（推荐）:
-   - 在 `test-config.yaml` 中使用相对路径引用 `src/ImeWlConverterCoreTest/Test/` 中的文件
-   - 例如：`file: "../../../../src/ImeWlConverterCoreTest/Test/example.scel"`
+   - 在 `test-config.yaml` 中使用相对路径引用 `data/fixtures/` 中的文件
+   - 例如：`file: "../../../../data/fixtures/example.scel"`
 
 3. **生成预期输出**:
    ```bash
    # 在仓库根目录执行
    dotnet run --project src/ImeWlConverterCmd -- \
      -i scel -o ggpy -O tests/integration/test-cases/new-format/example.expected \
-     src/ImeWlConverterCoreTest/Test/example.scel
+     data/fixtures/example.scel
    ```
 
 4. **创建配置文件**:
@@ -327,7 +327,7 @@ diff -u expected.txt actual.txt
 
 ### 数据复用策略
 
-本测试框架直接引用 `src/ImeWlConverterCoreTest/Test/` 中的测试文件，而不是复制到集成测试目录。
+本测试框架直接引用 `data/fixtures/` 中的测试文件，而不是复制到集成测试目录。
 
 **优点**：
 - **单一数据源**: 避免数据不一致
@@ -336,7 +336,7 @@ diff -u expected.txt actual.txt
 - **维护简单**: 只需维护一份测试数据
 
 **实现方式**：
-- 在 `test-config.yaml` 中使用相对路径：`../../../../src/ImeWlConverterCoreTest/Test/文件名`
+- 在 `test-config.yaml` 中使用相对路径：`../../../../data/fixtures/文件名`
 - YAML解析器自动规范化路径为绝对路径
 - 详见各测试套件的 README 了解具体路径配置
 

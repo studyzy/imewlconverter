@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "ok": false,
+  "error": {
+    "code": "conversion-failed",
+    "message": "目录型格式不支持逐文件模式"
+  }
+}

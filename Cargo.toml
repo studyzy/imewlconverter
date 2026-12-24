@@ -1,0 +1,61 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/imewl-core",
+    "crates/imewl-codedata",
+    "crates/imewl-formats",
+    "crates/imewl-app",
+    "crates/imewl-gui",
+]
+
+[workspace.package]
+version = "4.0.0"
+edition = "2024"
+
+[workspace.dependencies]
+# 内部 crate
+imewl-core = { path = "crates/imewl-core" }
+imewl-codedata = { path = "crates/imewl-codedata" }
+imewl-formats = { path = "crates/imewl-formats" }
+imewl-app = { path = "crates/imewl-app" }
+
+# CLI / 异步 / 序列化 / 错误 / 日志
+clap = { version = "4", features = ["derive"] }
+tokio = { version = "1", features = ["rt", "macros", "sync", "fs", "io-util"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+
+# 编码 / 压缩 / XML / 文本
+encoding_rs = "0.8"
+chardetng = "0.1"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+flate2 = "1"
+zstd = "0.13"
+quick-xml = "0.42"
+regex = "1"
+unicode-segmentation = "1"
+
+# WeType 目录型词库
+snap = "1"
+crc32c = "0.6"
+sysinfo = "0.38"
+
+# GUI
+slint = "1"
+# Slint 1.19 的文本栈 fontique 默认链接系统 fontconfig；启用 dlopen 后端避免 C 库链接依赖
+i-slint-common = { version = "1.19", features = ["fontconfig-dlopen"] }
+rfd = "0.16"
+directories = "6"
+
+# 平台与构建
+windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
+winresource = "0.1"
+slint-build = "1"
+
+# 测试
+insta = "1"
+assert_cmd = "2"

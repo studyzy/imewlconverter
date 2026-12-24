@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "ok": false,
+  "error": {
+    "code": "internal-error",
+    "message": "Could not find a part of the path '/tmp/golden-collect/nonexistent-dir-xyz/out.txt'."
+  }
+}

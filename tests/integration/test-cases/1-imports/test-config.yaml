@@ -5,7 +5,7 @@
 # - 统一输出为CSV格式,便于验证和后续处理
 # - CSV格式: 词语,拼音 空格分隔,词频
 # - 覆盖主要输入法格式,每种格式选择代表性测试文件
-# - 直接引用 src/ImeWlConverterCoreTest/Test/ 中的真实测试文件
+# - 直接引用 data/fixtures/ 中的真实测试文件
 
 suite_name: "1-imports"
 description: "导入测试 - 验证各种输入法词库格式能正确转换为CSV格式(词语,拼音,词频)"
@@ -32,7 +32,7 @@ test_cases:
     timeout: 15
     expect_failure: false
     input:
-      file: "../../../../src/ImeWlConverterCoreTest/Test/唐诗300首【官方推荐】.scel"
+      file: "../../../../data/fixtures/唐诗300首【官方推荐】.scel"
       format: "scel"
       encoding: "UTF-8"
     output:
@@ -53,7 +53,7 @@ test_cases:
     timeout: 15
     expect_failure: false
     input:
-      file: "../../../../src/ImeWlConverterCoreTest/Test/成语.qpyd"
+      file: "../../../../data/fixtures/成语.qpyd"
       format: "qpyd"
       encoding: "UTF-8"
     output:
@@ -74,7 +74,7 @@ test_cases:
     timeout: 15
     expect_failure: false
     input:
-      file: "../../../../src/ImeWlConverterCoreTest/Test/星际战甲.qcel"
+      file: "../../../../data/fixtures/星际战甲.qcel"
       format: "qcel"
       encoding: "UTF-8"
     output:
@@ -99,7 +99,7 @@ test_cases:
     timeout: 15
     expect_failure: false
     input:
-      file: "../../../../src/ImeWlConverterCoreTest/Test/QQPinyin.txt"
+      file: "../../../../data/fixtures/QQPinyin.txt"
       format: "qqpy"
       encoding: "UTF-16LE"
     output:
@@ -120,7 +120,7 @@ test_cases:
     timeout: 15
     expect_failure: false
     input:
-      file: "../../../../src/ImeWlConverterCoreTest/Test/luna_pinyin_export.txt"
+      file: "../../../../data/fixtures/luna_pinyin_export.txt"
       format: "rime"
       encoding: "UTF-8"
     output:
@@ -141,7 +141,7 @@ test_cases:
     timeout: 15
     expect_failure: false
     input:
-      file: "../../../../src/ImeWlConverterCoreTest/Test/纯汉字.txt"
+      file: "../../../../data/fixtures/纯汉字.txt"
       format: "word"  # 纯汉字格式
       encoding: "UTF-8"
     output:
@@ -166,7 +166,7 @@ test_cases:
     timeout: 30
     expect_failure: false
     input:
-      file: "../../../../src/ImeWlConverterCoreTest/Test/movie.bdict"
+      file: "../../../../data/fixtures/movie.bdict"
       format: "bdict"
       encoding: "UTF-8"
     output:
@@ -192,7 +192,7 @@ test_cases:
     timeout: 15
     expect_failure: false
     input:
-      file: "../../../../src/ImeWlConverterCoreTest/Test/gbk-word.txt"
+      file: "../../../../data/fixtures/gbk-word.txt"
       format: "word"
       encoding: "GBK"
     output:
@@ -213,7 +213,7 @@ test_cases:
     timeout: 15
     expect_failure: false
     input:
-      file: "../../../../src/ImeWlConverterCoreTest/Test/utf8nobom-word.txt"
+      file: "../../../../data/fixtures/utf8nobom-word.txt"
       format: "word"
       encoding: "UTF-8"
     output:

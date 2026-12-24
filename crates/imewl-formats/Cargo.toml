@@ -1,0 +1,18 @@
+[package]
+name = "imewl-formats"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+imewl-core.workspace = true
+imewl-codedata.workspace = true
+zip.workspace = true
+flate2.workspace = true
+zstd.workspace = true
+quick-xml.workspace = true
+encoding_rs.workspace = true
+chardetng.workspace = true
+regex.workspace = true
+snap.workspace = true
+crc32c.workspace = true
+sysinfo.workspace = true

@@ -15,9 +15,16 @@ TEST_HELPERS_LOADED=true
 # 全局变量
 # ============================================================================
 
-# CLI工具路径（相对于仓库根目录）
-BUILD_CONFIG="${DOTNET_CONFIG:-Debug}"
-readonly CONVERTER_CLI="src/ImeWlConverterCmd/bin/${BUILD_CONFIG}/net10.0/ImeWlConverterCmd.dll"
+# CLI 二进制路径（Rust 原生二进制）
+# 由 IMEWL_CLI 指定（Makefile 的 integration-test 目标传入绝对路径）；
+# 相对路径按仓库根目录解析，默认 release 产物。
+resolve_converter_cli() {
+    local cli_path="${IMEWL_CLI:-target/release/imewlconverter}"
+    if [[ "${cli_path}" != /* && ! "${cli_path}" =~ ^[A-Za-z]:[/\\] ]]; then
+        cli_path="$(get_repo_root)/${cli_path}"
+    fi
+    echo "${cli_path}"
+}
 
 # 超时时间（秒）
 readonly DEFAULT_TIMEOUT=30
@@ -88,14 +95,13 @@ run_converter() {
     local format_options="${6:-}"
     shift 6  # 移除前6个参数，剩下的都是额外参数
     
-    local repo_root
-    repo_root="$(get_repo_root)"
-    local cli_path="${repo_root}/${CONVERTER_CLI}"
+    local cli_path
+    cli_path="$(resolve_converter_cli)"
     
     # 检查CLI工具是否存在
-    if [[ ! -f "${cli_path}" ]]; then
-        echo "错误: CLI工具不存在: ${cli_path}" >&2
-        echo "请先构建项目: dotnet build" >&2
+    if [[ ! -x "${cli_path}" ]]; then
+        echo "错误: CLI工具不存在或不可执行: ${cli_path}" >&2
+        echo "请先构建项目: make build-cli-release（或设置 IMEWL_CLI）" >&2
         return 1
     fi
     
@@ -132,13 +138,13 @@ run_converter() {
     # 注意：macOS和Linux的timeout命令可能不同，需要处理兼容性
     if command -v timeout >/dev/null 2>&1; then
         # Linux/Git Bash有timeout命令
-        timeout "${timeout}s" dotnet "${cli_path}" "${cmd_args[@]}" 2>&1
+        timeout "${timeout}s" "${cli_path}" "${cmd_args[@]}" 2>&1
     elif command -v gtimeout >/dev/null 2>&1; then
         # macOS可能需要安装coreutils: brew install coreutils
-        gtimeout "${timeout}s" dotnet "${cli_path}" "${cmd_args[@]}" 2>&1
+        gtimeout "${timeout}s" "${cli_path}" "${cmd_args[@]}" 2>&1
     else
         # 如果没有timeout命令，直接运行（无超时控制）
-        dotnet "${cli_path}" "${cmd_args[@]}" 2>&1
+        "${cli_path}" "${cmd_args[@]}" 2>&1
     fi
     
     return $?

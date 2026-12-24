@@ -22,7 +22,8 @@
 
 ### 前置要求
 
-- [.NET SDK 10.0+](https://dotnet.microsoft.com/download)（运行 `dotnet --version` 确认已安装）
+- [Rust 工具链](https://rustup.rs/)（stable，支持 Rust 2024 edition；运行 `rustc --version` 与 `cargo --version` 确认已安装）
+- 命令行工具为原生二进制，无运行时依赖；GUI 使用 Slint，各平台构建的依赖说明见 `docs/platform-build-spike.md`
 
 ### 从源码安装
 
@@ -31,35 +32,34 @@
 git clone https://github.com/studyzy/imewlconverter.git
 cd imewlconverter
 
-# 2. 构建命令行工具
-dotnet build src/ImeWlConverterCmd
+# 2. 构建命令行工具（Release）
+cargo build --release -p imewl-app
 
 # 3. 验证安装（查看帮助）
-dotnet src/ImeWlConverterCmd/bin/Debug/net10.0/ImeWlConverterCmd.dll --help
+./target/release/imewlconverter --help
 ```
 
-构建完成后，命令行工具位于 `src/ImeWlConverterCmd/bin/Debug/net10.0/ImeWlConverterCmd.dll`。
-
-通过 `dotnet <dll路径>` 方式运行，也可以使用 `dotnet run` 简化调用：
+构建完成后，命令行工具位于 `target/release/imewlconverter`（Windows 为 `target/release/imewlconverter.exe`）。将其所在目录加入 `PATH` 后即可用 `imewlconverter` 调用，也可直接使用完整路径：
 
 ```bash
-# 方式一：直接运行 DLL
-dotnet src/ImeWlConverterCmd/bin/Debug/net10.0/ImeWlConverterCmd.dll --help
-
-# 方式二：使用 dotnet run（自动构建并运行，注意 -- 分隔符）
-dotnet run --project src/ImeWlConverterCmd -- --help
+./target/release/imewlconverter --list-formats
 ```
 
 ### 使用 Makefile（推荐）
 
-项目提供了 Makefile 简化构建流程：
+项目提供 Makefile 包装 Cargo 命令（`make help` 查看全部目标）：
 
 ```bash
 git clone https://github.com/studyzy/imewlconverter.git
 cd imewlconverter
-make build-cmd                    # Debug 模式构建
-# 或
-DOTNET_CONFIG=Release make build-cmd  # Release 模式构建
+make build               # cargo build --workspace（同 build-all）
+make build-release       # cargo build --workspace --release
+make build-cli-release   # 构建 host 原生 Release CLI（集成测试使用）
+make test                # cargo test --workspace
+make lint                # cargo fmt --all -- --check + cargo clippy --workspace --all-targets -- -D warnings
+make format              # cargo fmt --all
+make integration-test    # 先构建 CLI，再运行 4 套件 29 个用例
+make version             # 运行 CLI --version
 ```
 
 ## 支持列表
@@ -135,27 +135,23 @@ PC 端：
 
 ## 命令行使用
 
-### Windows GUI 程序的命令行模式
+### GUI 程序的命令行模式
 
-Windows 版 `深蓝词库转换.exe` 支持双模式：
+`imewlconverter-gui` 支持双模式：
 
-- **双击运行**（无参数）：打开图形界面
-- **带参数运行**：作为命令行工具使用
+- **双击运行**（无参数）：打开 Slint 图形界面
+- **带参数运行**：委托 `imewl-app` 的 CLI 运行器，输出与退出码和 `imewlconverter` 一致
 
 ```bat
-深蓝词库转换.exe --help
-深蓝词库转换.exe -i scel -o qqpy -O output.txt input.scel
+imewlconverter-gui.exe --help
+imewlconverter-gui.exe -i scel -o qqpy -O output.txt input.scel
 ```
 
-> 注意：GUI 程序为窗口子系统，输出通过附着父控制台实现。交互式命令行（cmd、PowerShell、Windows Terminal）下输出可见，但**不支持输出重定向和管道**（`深蓝词库转换.exe --help > help.txt` 会得到空文件）。需要重定向/管道/脚本调用的场景请使用 `ImeWlConverterCmd.exe`。
+> 注意：Windows 下 GUI 程序为窗口子系统，输出通过附着父控制台（AttachConsole）实现。交互式命令行（cmd、PowerShell、Windows Terminal）下输出可见，但**不支持输出重定向和管道**（`imewlconverter-gui.exe --help > help.txt` 会得到空文件）。需要重定向/管道/脚本调用的场景请使用 `imewlconverter.exe`。
 
 ### 基本语法
 
 ```bash
-# 使用 dotnet 运行（将 <dll路径> 替换为实际的 DLL 路径）
-dotnet <dll路径> -i <输入格式> -o <输出格式> -O <输出文件> <输入文件>
-
-# 如果设置了别名或使用 dotnet run
 imewlconverter -i <输入格式> -o <输出格式> -O <输出文件> <输入文件>
 ```
 
@@ -233,25 +229,25 @@ imewlconverter -i <输入格式> -o <输出格式> -O <输出文件> <输入文�
 **搜狗 scel 细胞词库转搜狗拼音 txt 格式**：
 
 ```bash
-dotnet ImeWlConverterCmd.dll -i scel -o sgpy -O output.txt input.scel
+imewlconverter -i scel -o sgpy -O output.txt input.scel
 ```
 
 **搜狗 scel 细胞词库转谷歌拼音格式**：
 
 ```bash
-dotnet ImeWlConverterCmd.dll -i scel -o ggpy -O output.txt input.scel
+imewlconverter -i scel -o ggpy -O output.txt input.scel
 ```
 
 **搜狗 scel 细胞词库转 Rime 格式**：
 
 ```bash
-dotnet ImeWlConverterCmd.dll -i scel -o rime -O output.yaml input.scel
+imewlconverter -i scel -o rime -O output.yaml input.scel
 ```
 
 **搜狗拼音 txt 转百度手机 bcd 词库**：
 
 ```bash
-dotnet ImeWlConverterCmd.dll -i sgpy -o bcd -O output.bcd input.txt
+imewlconverter -i sgpy -o bcd -O output.bcd input.txt
 ```
 
 > bcd 导出目前写入常规词条区：缺少可映射拼音、含代理对汉字或无法编码符号的词条会被跳过。
@@ -259,25 +255,25 @@ dotnet ImeWlConverterCmd.dll -i sgpy -o bcd -O output.bcd input.txt
 **多文件转换**：
 
 ```bash
-dotnet ImeWlConverterCmd.dll -i scel -o ggpy -O output.txt file1.scel file2.scel file3.scel
+imewlconverter -i scel -o ggpy -O output.txt file1.scel file2.scel file3.scel
 ```
 
 **批量转换到目录**（输出目录以 `/` 结尾）：
 
 ```bash
-dotnet ImeWlConverterCmd.dll -i scel -o ggpy -O ./output/ *.scel
+imewlconverter -i scel -o ggpy -O ./output/ *.scel
 ```
 
 **使用过滤器**：
 
 ```bash
-dotnet ImeWlConverterCmd.dll -i scel -o ggpy -O output.txt -f "len:1-100|rm:eng|rm:num" input.scel
+imewlconverter -i scel -o ggpy -O output.txt -f "len:1-100|rm:eng|rm:num" input.scel
 ```
 
 **自定义 scel 词库元数据**（导出为 scel 格式时，可自定义词库编号、名称、类别和描述）：
 
 ```bash
-dotnet ImeWlConverterCmd.dll -i scel -o scel \
+imewlconverter -i scel -o scel \
   --dict-id 888888 \
   --dict-name "我的词库" \
   --dict-category "IT科技" \
@@ -296,10 +292,10 @@ dotnet ImeWlConverterCmd.dll -i scel -o scel \
 
 ```bash
 # 合并（默认，只增不删、同键词频取大）
-dotnet ImeWlConverterCmd.dll -i wetype -o wetype --output "<微信输入法数据目录>" "<微信输入法数据目录>"
+imewlconverter -i wetype -o wetype --output "<微信输入法数据目录>" "<微信输入法数据目录>"
 
 # 覆盖个人词条（保留 bigram/prefix 等统计）
-dotnet ImeWlConverterCmd.dll -i wetype -o wetype --wetype-mode replace --output "<微信输入法数据目录>" "<微信输入法数据目录>"
+imewlconverter -i wetype -o wetype --wetype-mode replace --output "<微信输入法数据目录>" "<微信输入法数据目录>"
 ```
 
 > 写入前需要退出微信输入法；如确认可自动结束进程，加 `--kill-ime`。工具会在库同级创建 `*_backup_时间戳` 备份，写入失败时自动回滚。
@@ -307,10 +303,10 @@ dotnet ImeWlConverterCmd.dll -i wetype -o wetype --wetype-mode replace --output 
 **输出双拼词库**（`--shuangpin`，在编码生成之后把全拼替换为双拼码）：
 
 ```bash
-dotnet ImeWlConverterCmd.dll -i scel -o gboard --shuangpin xiaohe -O output.txt input.scel
+imewlconverter -i scel -o gboard --shuangpin xiaohe -O output.txt input.scel
 ```
 
-可用方案：`full`（全拼，默认）、`xiaohe`、`ziranma`、`microsoft`/`ms`、`abc`、`ziguang`、`pyjj`、`xingkong`、`daniu`、`xiaolang`，也可直接传 `Shuangpin.txt` 表头的中文名（如 `小鹤双拼`）。Windows GUI 在选择 Gboard / Win10 微软拼音等目标格式时弹出的「编码方案」下拉框、macOS GUI 主窗口的「双拼方案」下拉框等价于该选项。
+可用方案：`full`（全拼，默认）、`xiaohe`、`ziranma`、`microsoft`/`ms`、`abc`、`ziguang`、`pyjj`、`xingkong`、`daniu`、`xiaolang`，也可直接传 `Shuangpin.txt` 表头的中文名（如 `小鹤双拼`）。Slint GUI 主窗口的「双拼方案」下拉框等价于该选项。
 
 `--shuangpin` 只作用于拼音编码；若 `-t/--code-type` 或目标格式推断出五笔/郑码等非拼音编码，命令会直接报错而不是静默忽略。
 
@@ -319,38 +315,36 @@ dotnet ImeWlConverterCmd.dll -i scel -o gboard --shuangpin xiaohe -O output.txt 
 **查看帮助和格式列表**：
 
 ```bash
-dotnet ImeWlConverterCmd.dll --help
-dotnet ImeWlConverterCmd.dll --list-formats
+imewlconverter --help
+imewlconverter --list-formats
 ```
 
 ### 完整使用示例（从安装到转换）
 
-以下示例展示从克隆仓库到完成词库转换的完整流程：
+以下示例展示从克隆仓库到完成词库转换的完整流程（输入文件为仓库自带的 `self` CSV 夹具）：
 
 ```bash
 # 1. 克隆并构建
 git clone https://github.com/studyzy/imewlconverter.git
 cd imewlconverter
-dotnet build src/ImeWlConverterCmd
+cargo build --release -p imewl-app
+CLI=./target/release/imewlconverter
 
-# 2. 将搜狗 scel 词库转为搜狗拼音 txt 格式
-dotnet src/ImeWlConverterCmd/bin/Debug/net10.0/ImeWlConverterCmd.dll \
-  -i scel -o sgpy -O 唐诗300首.txt \
-  "src/ImeWlConverterCoreTest/Test/唐诗300首【官方推荐】.scel"
+# 2. 将 CSV 词库转为搜狗拼音 txt 格式
+$CLI -i self -o sgpy -O 输出.txt \
+  tests/integration/test-cases/2-exports/source/source-data-csv.txt
 
-# 3. 将搜狗 scel 词库转为 Rime 格式
-dotnet src/ImeWlConverterCmd/bin/Debug/net10.0/ImeWlConverterCmd.dll \
-  -i scel -o rime -O 唐诗300首.yaml \
-  "src/ImeWlConverterCoreTest/Test/唐诗300首【官方推荐】.scel"
+# 3. 将同一词库转为 Rime 格式
+$CLI -i self -o rime -O 输出.yaml \
+  tests/integration/test-cases/2-exports/source/source-data-csv.txt
 ```
 
-也可以使用 `dotnet run` 方式运行（无需关心 DLL 路径）：
+也可以使用 `cargo run` 方式运行（无需关心产物路径）：
 
 ```bash
-cd imewlconverter
-dotnet run --project src/ImeWlConverterCmd -- \
-  -i scel -o sgpy -O 唐诗300首.txt \
-  "src/ImeWlConverterCoreTest/Test/唐诗300首【官方推荐】.scel"
+cargo run --release -p imewl-app --bin imewlconverter -- \
+  -i self -o sgpy -O 输出.txt \
+  tests/integration/test-cases/2-exports/source/source-data-csv.txt
 ```
 
 ### 重要说明
@@ -364,43 +358,35 @@ dotnet run --project src/ImeWlConverterCmd -- \
 ### 快速运行测试
 
 ```bash
-# 推荐：Makefile 目标会先构建 CLI，再以同一配置运行集成测试
+# 推荐：目标先构建 host 原生 Release CLI，再以 IMEWL_CLI 指向该二进制运行脚本
 make integration-test
 ```
 
-也可手动执行，注意构建配置与测试脚本必须一致（`run-tests.sh` 通过 `DOTNET_CONFIG` 选择 `bin/<配置>/net10.0/`，默认 `Debug`）：
+也可手动执行（与 Makefile 目标等效）：
 
 ```bash
-# Debug（默认）
-dotnet build src/ImeWlConverterCmd
-cd tests/integration && ./run-tests.sh --all
-
-# Release：构建用 -c Release，测试脚本用 DOTNET_CONFIG=Release 选同一产物
-dotnet build src/ImeWlConverterCmd -c Release
-cd tests/integration && DOTNET_CONFIG=Release ./run-tests.sh --all
+make build-cli-release
+cd tests/integration && IMEWL_CLI="$(cd .. && pwd)/target/release/imewlconverter" bash run-tests.sh --all
 ```
 
 ### 测试覆盖范围
 
-当前已实现：
-- ✅ 导入测试（多种输入格式 → 统一CSV格式）
-- ✅ 导出测试（统一CSV格式 → 多种输出格式）
-- ✅ 高级功能测试（过滤、编码、大文件性能）
-- ✅ GUI 转换矩阵测试（Windows，驱动 WinForms 界面执行 38 条导入→导出转换路径及词库合并、文件分割等工具用例，共 43 个用例，需交互桌面会话）
-- ✅ 实机端到端测试（Win10 微软拼音候选验证）
+集成测试框架覆盖以下方面（4 个套件共 29 个用例：1-imports 9、2-exports 13、3-advanced 3、4-regression 4）：
 
-详细的测试矩阵与数据来源见 `tests/integration/TEST-MATRIX.md`。
+- 导入测试（多种输入格式 → 统一 CSV 格式）
+- 导出测试（统一 CSV 格式 → 多种输出格式）
+- 高级功能测试（过滤、编码、大文件性能）
+- CLI 契约基线测试（退出码、`--json`、旧参数提示、双拼；`tests/integration/cli-baseline.sh`）
+- GUI 功能检查清单（Windows / macOS / Linux，Slint 冒烟脚本 + 人工清单，见 `docs/gui-checklist.md`）
+- 实机端到端测试（Win10 微软拼音候选验证）
 
-```powershell
-# Windows GUI 转换矩阵测试（需交互桌面会话）
-powershell -ExecutionPolicy Bypass -File tests\integration\windows-gui-matrix.ps1
-```
+详细的测试矩阵与数据来源见 `tests/integration/TEST-MATRIX.md`；码表与夹具清单见 `docs/data-assets.md`。
 
 ### 更多信息
 
 - [集成测试完整文档](tests/integration/README.md)
 - [测试用例配置规范](specs/001-integration-tests/contracts/test-case-schema.yaml)
-- [测试数据来源](src/ImeWlConverterCoreTest/Test/)
+- [测试数据来源](tests/integration/test-cases/)
 
 ## Star History
 

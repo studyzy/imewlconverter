@@ -6,9 +6,9 @@
 # 校验每个转换产物。
 #
 # 测试矩阵：
-#   A 组：真实词库（src/ImeWlConverterCoreTest/Test/），10 条路径
+#   A 组：真实词库（data/fixtures/），10 条路径
 #   B 组：脚本内合成的小型文本样本，15 条路径
-#   C 组：缺少样本文件的二进制格式占位，样本放入 Test/ 目录后自动执行
+#   C 组：缺少样本文件的二进制格式占位，样本放入 data/fixtures/ 后自动执行
 #   D 组：工具窗口（词库合并 / 文件分割三种模式），驱动帮助菜单下的模态工具窗
 #
 # 用法（在交互桌面会话中运行）：
@@ -40,7 +40,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib/gui-automation.ps1')
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$TestDir  = Join-Path $RepoRoot 'src/ImeWlConverterCoreTest/Test'
+$TestDir  = Join-Path $RepoRoot 'data/fixtures'
 $WorkDir  = Join-Path $env:TEMP ("ime-gui-matrix-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $GuiProj  = Join-Path $RepoRoot 'src/IME WL Converter Win/IME WL Converter Win.csproj'
 
@@ -125,7 +125,7 @@ $Cases = @(
     @{ Id = 'B14'; Import = '必应输入法';       Synthetic = 'bing';       Export = $BExportRotation[1];  Validate = @{ Type = 'Text'; Keyword = '深蓝词库转换' } }
     @{ Id = 'B15'; Import = 'FIT输入法';        Synthetic = 'fit';        Export = $BExportRotation[2];  Validate = @{ Type = 'Text'; Keyword = '深蓝词库转换' } }
 
-    # ---- C 组：待补样本占位（样本放入 src/ImeWlConverterCoreTest/Test/ 后自动执行） ----
+    # ---- C 组：待补样本占位（样本放入 data/fixtures/ 后自动执行） ----
     # 已补样本并启用：C2(记者必备.bcd) / C4(百度拼音备份.bin) / C6(rime userdb) / C8(自学习) / C9(微软五笔)
     @{ Id = 'C1';  Import = '紫光拼音词库uwl';                 File = '华宇紫光economics.uwl';    Export = '搜狗拼音txt'; Validate = @{ Type = 'Text'; MinLines = 1000 } }
     @{ Id = 'C2';  Import = '百度手机bcd';                     File = '记者必备.bcd';             Export = '搜狗拼音txt'; Validate = @{ Type = 'Text'; MinLines = 500 } }
@@ -822,7 +822,7 @@ Write-Host ("  共 {0} 条: PASS {1} / FAIL {2} / SKIP {3}" -f $results.Count, $
 
 if ($skip -gt 0) {
     Write-Host ""
-    Write-Host "待准备样本文件（放入 src/ImeWlConverterCoreTest/Test/ 后自动执行）:" -ForegroundColor Yellow
+    Write-Host "待准备样本文件（放入 data/fixtures/ 后自动执行）:" -ForegroundColor Yellow
     foreach ($r in $results | Where-Object Status -eq 'SKIP') {
         Write-Host ("    {0}  (用例 {1})" -f $r.Detail.Replace('缺样本: ', ''), $r.Id) -ForegroundColor Yellow
     }

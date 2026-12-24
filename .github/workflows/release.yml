@@ -1,6 +1,6 @@
 name: Release
 
-# 仅在创建 tag 时触发
+# 仅在推送 vX.Y.Z tag 时触发（含 alpha/beta/rc 等预发布标识符）
 on:
   push:
     tags:
@@ -12,10 +12,7 @@ permissions:
   contents: write # 需要创建 release
 
 env:
-  DOTNET_VERSION: '10.0.x'
-  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
-  DOTNET_NOLOGO: true
-  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  CARGO_TERM_COLOR: always
 
 jobs:
   # 生成 changelog
@@ -23,14 +20,13 @@ jobs:
     name: Generate Changelog
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    outputs:
-      changes: ${{ steps.changelog.outputs.changes }}
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          fetch-tags: true
 
       - name: Generate CHANGELOG
         id: changelog
@@ -51,213 +47,184 @@ jobs:
           path: CHANGELOG.txt
           retention-days: 1
 
-  # Windows 平台打包 (CLI + GUI)
+  # Windows 平台打包（x86/x64/arm64）：CLI + GUI，zip 压缩包
   package-windows:
     name: Package Windows (${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
 
     strategy:
+      fail-fast: false
       matrix:
-        arch: [x64, x86, arm64]
         include:
-          - arch: x64
-            runtime: win-x64
-            os: windows-latest
           - arch: x86
-            runtime: win-x86
+            target: i686-pc-windows-msvc
+            os: windows-latest
+          - arch: x64
+            target: x86_64-pc-windows-msvc
             os: windows-latest
           - arch: arm64
-            runtime: win-arm64
+            target: aarch64-pc-windows-msvc
             os: windows-11-arm
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          fetch-tags: true
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          targets: ${{ matrix.target }}
 
-      - name: Cache NuGet packages
-        uses: actions/cache@v6
+      - name: Cache cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
         with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-${{ runner.arch }}-nuget-${{ hashFiles('**/*.csproj') }}
-          restore-keys: |
-            ${{ runner.os }}-nuget-
+          key: ${{ matrix.target }}
 
-      - name: Restore dependencies
-        run: make restore
+      # 版本与 tag 校验都发生在 build.rs：共享的 build/version.rs 从 git tag 计算版本、
+      # 通过 cargo:rustc-env=IMEWL_VERSION 注入，触发 Release 的 tag 格式非法时使构建失败。
+      # workflow 不另写版本算法；Windows PE 版本资源（winresource）尚未接入，属待接项，
+      # 当前版本一致性按 --version 核对（任务 8.4 核对）。
+      - name: Build CLI + GUI
+        shell: bash
+        run: cargo build --release --locked --target ${{ matrix.target }} -p imewl-app -p imewl-gui
 
-      - name: Publish CLI
-        run: |
-          dotnet publish --configuration Release `
-            -p:PublishSingleFile=true `
-            --self-contained false `
-            -r ${{ matrix.runtime }} `
-            --output ./publish/${{ matrix.runtime }}/cli `
-            ./src/ImeWlConverterCmd
+      - name: List build outputs
+        shell: bash
+        run: ls -l "target/${{ matrix.target }}/release/imewlconverter"*
 
-      - name: Publish Windows GUI
-        run: |
-          dotnet publish --configuration Release `
-            -p:PublishSingleFile=true `
-            --self-contained false `
-            -r ${{ matrix.runtime }} `
-            --output ./publish/${{ matrix.runtime }}/gui `
-            "./src/IME WL Converter Win"
-
-      - name: Create archive
-        run: |
-          Compress-Archive -Path publish/${{ matrix.runtime }}/* `
-            -DestinationPath imewlconverter_${{ matrix.runtime }}.zip
+      # 依赖任务 6.7：scripts/package.sh 为预期打包入口（统一 Bash 入口，参数：
+      # <target-triple> <cargo-target-dir>/release <dist-dir>），按 target 生成含 CLI 与
+      # GUI 的 zip 并输出到 dist/；产物命名与压缩包内容由脚本负责，8.4 核对产物清单。
+      # Windows x86 的 Slint 软件渲染由 crate feature 配置处理（见 docs/platform-build-spike.md §2）。
+      - name: Package artifacts
+        shell: bash
+        run: bash scripts/package.sh "${{ matrix.target }}" "target/${{ matrix.target }}/release" dist
 
       - name: Upload package
         uses: actions/upload-artifact@v7
         with:
           name: package-windows-${{ matrix.arch }}
-          path: imewlconverter_${{ matrix.runtime }}.zip
+          path: dist/*
+          if-no-files-found: error
           retention-days: 1
 
-  # Linux 平台打包 (CLI only)
+  # Linux 平台打包（x64/arm64）：CLI + GUI，tar.gz 压缩包
   package-linux:
     name: Package Linux (${{ matrix.arch }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+
     strategy:
+      fail-fast: false
       matrix:
-        arch: [x64, arm64]
         include:
           - arch: x64
-            runtime: linux-x64
+            target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
           - arch: arm64
-            runtime: linux-arm64
-    
+            target: aarch64-unknown-linux-gnu
+            os: ubuntu-24.04-arm # arm64 原生 runner，避免交叉工具链（design 决策 7）
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          fetch-tags: true
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          targets: ${{ matrix.target }}
 
-      - name: Cache NuGet packages
-        uses: actions/cache@v6
+      - name: Cache cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
         with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
-          restore-keys: |
-            ${{ runner.os }}-nuget-
+          key: ${{ matrix.target }}
 
-      - name: Restore dependencies
-        run: make restore
+      - name: Build CLI + GUI
+        shell: bash
+        run: cargo build --release --locked --target ${{ matrix.target }} -p imewl-app -p imewl-gui
 
-      - name: Publish CLI
-        run: |
-          dotnet publish --configuration Release \
-            -p:PublishSingleFile=true \
-            --self-contained false \
-            -r ${{ matrix.runtime }} \
-            --output ./publish/${{ matrix.runtime }} \
-            ./src/ImeWlConverterCmd
+      - name: List build outputs
+        shell: bash
+        run: ls -l "target/${{ matrix.target }}/release/imewlconverter"*
 
-      - name: Create archive
-        run: |
-          tar -czf imewlconverter_${{ matrix.runtime }}.tar.gz \
-            -C publish/${{ matrix.runtime }} .
+      # 依赖任务 6.7：scripts/package.sh 按 target 生成含 CLI 与 GUI 的 tar.gz 到 dist/。
+      - name: Package artifacts
+        shell: bash
+        run: bash scripts/package.sh "${{ matrix.target }}" "target/${{ matrix.target }}/release" dist
 
       - name: Upload package
         uses: actions/upload-artifact@v7
         with:
           name: package-linux-${{ matrix.arch }}
-          path: imewlconverter_${{ matrix.runtime }}.tar.gz
+          path: dist/*
+          if-no-files-found: error
           retention-days: 1
 
-  # macOS 平台打包 (CLI + GUI .app bundles)
+  # macOS 平台打包（x64/arm64）：CLI 压缩包（tar.gz）+ GUI .app 压缩包（zip）
   package-macos:
     name: Package macOS (${{ matrix.arch }})
     runs-on: macos-latest
-    timeout-minutes: 30
-    
+    timeout-minutes: 60
+
     strategy:
+      fail-fast: false
       matrix:
-        arch: [x64, arm64]
         include:
           - arch: x64
-            runtime: osx-x64
+            target: x86_64-apple-darwin
           - arch: arm64
-            runtime: osx-arm64
-    
+            target: aarch64-apple-darwin
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          fetch-tags: true
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          targets: ${{ matrix.target }}
 
-      - name: Cache NuGet packages
-        uses: actions/cache@v6
+      - name: Cache cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
         with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
-          restore-keys: |
-            ${{ runner.os }}-nuget-
+          key: ${{ matrix.target }}
 
-      - name: Restore dependencies
-        run: make restore
+      # 在 macos-latest 上分别构建两个 target（design 决策 7），版本注入同上。
+      - name: Build CLI + GUI
+        shell: bash
+        run: cargo build --release --locked --target ${{ matrix.target }} -p imewl-app -p imewl-gui
 
-      - name: Publish CLI
-        run: |
-          dotnet publish --configuration Release \
-            -p:PublishSingleFile=true \
-            --self-contained false \
-            -r ${{ matrix.runtime }} \
-            --output ./publish/${{ matrix.runtime }}/cli \
-            ./src/ImeWlConverterCmd
+      - name: List build outputs
+        shell: bash
+        run: ls -l "target/${{ matrix.target }}/release/imewlconverter"*
 
-      - name: Build macOS GUI app bundle
-        run: |
-          if [ "${{ matrix.arch }}" = "arm64" ]; then
-            make app-mac-arm64
-          else
-            make app-mac-x64
-          fi
-
-      - name: Create CLI archive
-        run: |
-          tar -czf imewlconverter_${{ matrix.runtime }}_cli.tar.gz \
-            -C publish/${{ matrix.runtime }}/cli .
-
-      - name: Create GUI app archive
-        run: |
-          if [ "${{ matrix.arch }}" = "arm64" ]; then
-            zip -r imewlconverter_macos-arm64.zip "深蓝词库转换-arm64.app"
-          else
-            zip -r imewlconverter_macos-x64.zip "深蓝词库转换-x64.app"
-          fi
+      # 依赖任务 6.7：scripts/package.sh 生成 CLI tar.gz 与 GUI .app zip 到 dist/；
+      # .app 由 6.7 更新的 scripts/create-app-bundle.sh 生成，其 Info.plist 的
+      # CFBundleVersion / CFBundleShortVersionString 由共享版本脚本写入，与 IMEWL_VERSION
+      # 一致（任务 8.4 核对）。
+      - name: Package artifacts
+        shell: bash
+        run: bash scripts/package.sh "${{ matrix.target }}" "target/${{ matrix.target }}/release" dist
 
       - name: Upload packages
         uses: actions/upload-artifact@v7
         with:
           name: package-macos-${{ matrix.arch }}
-          path: |
-            imewlconverter_${{ matrix.runtime }}_cli.tar.gz
-            imewlconverter_macos-*.zip
+          path: dist/*
+          if-no-files-found: error
           retention-days: 1
 
-  # 创建 GitHub Release
+  # 创建 GitHub Release（tag 名含 alpha/beta/rc 时标记为 prerelease）
   create-release:
     name: Create GitHub Release
     runs-on: ubuntu-latest
@@ -267,7 +234,7 @@ jobs:
       - package-windows
       - package-linux
       - package-macos
-    
+
     steps:
       - name: Download all artifacts
         uses: actions/download-artifact@v8
@@ -300,21 +267,3 @@ jobs:
           prerelease: ${{ contains(github.ref_name, 'alpha') || contains(github.ref_name, 'beta') || contains(github.ref_name, 'rc') }}
           allowUpdates: true
           artifactErrorsFailBuild: true
-
-  # 发布到其他平台 (可选,如果需要)
-  # publish-nuget:
-  #   name: Publish to NuGet
-  #   runs-on: ubuntu-latest
-  #   needs: create-release
-  #   if: "!contains(github.ref_name, 'alpha') && !contains(github.ref_name, 'beta')"
-  #   steps:
-  #     - name: Checkout code
-  #       uses: actions/checkout@v7
-  #     - name: Setup .NET
-  #       uses: actions/setup-dotnet@v6
-  #       with:
-  #         dotnet-version: ${{ env.DOTNET_VERSION }}
-  #     - name: Pack and publish
-  #       run: |
-  #         dotnet pack --configuration Release
-  #         dotnet nuget push **/*.nupkg --api-key ${{ secrets.NUGET_API_KEY }}

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "ok": false,
+  "error": {
+    "code": "invalid-spec",
+    "message": "无效的自定义格式: \"abc\"（至少需要 7 个字符，如 \"213 ,nyyy\"）"
+  }
+}

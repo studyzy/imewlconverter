@@ -26,10 +26,8 @@ permissions:
   contents: read
 
 env:
-  DOTNET_VERSION: '10.0.x'
-  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
-  DOTNET_NOLOGO: true
-  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
 
 jobs:
   # 代码质量检查 (最快的任务,快速失败)
@@ -43,45 +41,49 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          fetch-tags: true
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          components: rustfmt, clippy
 
-      - name: Cache NuGet packages
+      - name: Cache cargo registry and target
         uses: actions/cache@v6
         with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-lint-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-nuget-
-
-      - name: Restore dependencies
-        run: make restore
+            ${{ runner.os }}-${{ runner.arch }}-cargo-lint-
+            ${{ runner.os }}-${{ runner.arch }}-cargo-
 
       - name: Check code formatting
-        run: make lint
+        run: cargo fmt --all -- --check
         continue-on-error: false
-        
-      - name: Format check failed
+
+      - name: Run clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Lint check failed
         if: failure()
         run: |
-          echo "❌ Code formatting check failed!"
+          echo "❌ Formatting or clippy check failed!"
           echo ""
-          echo "Please run the following command locally to fix formatting issues:"
-          echo "  make format"
+          echo "Please run the following commands locally to fix issues:"
+          echo "  cargo fmt --all"
+          echo "  cargo clippy --workspace --all-targets -- -D warnings"
           echo ""
-          echo "Then commit the changes:"
-          echo "  git add ."
-          echo "  git commit -m 'style: fix code formatting'"
+          echo "Then commit the changes."
           exit 1
 
   # 构建和测试 (在 Ubuntu 上执行,最快)
   build-and-test:
     name: Build and Test
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     needs: lint
     
     steps:
@@ -89,48 +91,49 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          fetch-tags: true
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
 
-      - name: Cache NuGet packages
+      - name: Cache cargo registry and target
         uses: actions/cache@v6
         with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-test-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-nuget-
+            ${{ runner.os }}-${{ runner.arch }}-cargo-test-
+            ${{ runner.os }}-${{ runner.arch }}-cargo-
 
-      - name: Restore dependencies
-        run: make restore
+      - name: Build workspace (Release)
+        run: cargo build --workspace --release
 
-      - name: Build all projects
-        run: make build-all DOTNET_CONFIG=Release
+      - name: Run unit tests
+        run: cargo test --workspace --release
 
-      - name: Run tests
-        run: make test DOTNET_CONFIG=Release
-
-  # Windows 平台构建 (CLI + Windows GUI)
+  # Windows 平台构建 (CLI + GUI; MSVC 工具集由对应 runner 提供)
   build-windows:
     name: Build Windows (${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     needs: build-and-test
     
     strategy:
+      fail-fast: false
       matrix:
-        arch: [x64, x86]
+        arch: [x64, x86, arm64]
         include:
           - arch: x64
-            runtime: win-x64
+            target: x86_64-pc-windows-msvc
             os: windows-latest
           - arch: x86
-            runtime: win-x86
+            target: i686-pc-windows-msvc
             os: windows-latest
           - arch: arm64
-            runtime: win-arm64
+            target: aarch64-pc-windows-msvc
             os: windows-11-arm
     
     steps:
@@ -138,94 +141,89 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          fetch-tags: true
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+      # targets 参数等价于 rustup target add <triple>（spike §2）
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          targets: ${{ matrix.target }}
 
-      - name: Cache NuGet packages
+      - name: Cache cargo registry and target
         uses: actions/cache@v6
         with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-${{ runner.arch }}-nuget-${{ hashFiles('**/*.csproj') }}
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-${{ matrix.target }}-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-nuget-
+            ${{ runner.os }}-${{ runner.arch }}-cargo-${{ matrix.target }}-
+            ${{ runner.os }}-${{ runner.arch }}-cargo-
 
-      - name: Restore dependencies
-        run: make restore
-
-      - name: Publish CLI
-        run: |
-          dotnet publish --configuration Release `
-            -p:PublishSingleFile=true `
-            --self-contained false `
-            -r ${{ matrix.runtime }} `
-            --output ./publish/${{ matrix.runtime }}/cli `
-            ./src/ImeWlConverterCmd
-
-      - name: Publish Windows GUI
-        run: |
-          dotnet publish --configuration Release `
-            -p:PublishSingleFile=true `
-            --self-contained false `
-            -r ${{ matrix.runtime }} `
-            --output ./publish/${{ matrix.runtime }}/gui `
-            "./src/IME WL Converter Win"
+      # i686 目标采用 Slint 软件渲染后端（design 决策 7 / spike §2）
+      - name: Build CLI and GUI
+        run: cargo build --release --target ${{ matrix.target }} -p imewl-app -p imewl-gui
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
           name: windows-${{ matrix.arch }}
-          path: ./publish/${{ matrix.runtime }}
+          path: |
+            target/${{ matrix.target }}/release/imewlconverter.exe
+            target/${{ matrix.target }}/release/imewlconverter-gui.exe
           retention-days: 7
 
-  # Linux 平台构建 (CLI only)
+  # Linux 平台构建 (CLI + GUI; arm64 用原生 arm64 runner 避免交叉工具链)
   build-linux:
     name: Build Linux (${{ matrix.arch }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     needs: build-and-test
     
     strategy:
+      fail-fast: false
       matrix:
         arch: [x64, arm64]
         include:
           - arch: x64
-            runtime: linux-x64
+            target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
           - arch: arm64
-            runtime: linux-arm64
+            target: aarch64-unknown-linux-gnu
+            os: ubuntu-24.04-arm
     
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          fetch-tags: true
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          targets: ${{ matrix.target }}
 
-      - name: Cache NuGet packages
+      - name: Cache cargo registry and target
         uses: actions/cache@v6
         with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-${{ matrix.target }}-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-nuget-
+            ${{ runner.os }}-${{ runner.arch }}-cargo-${{ matrix.target }}-
+            ${{ runner.os }}-${{ runner.arch }}-cargo-
 
-      - name: Restore dependencies
-        run: make restore
+      - name: Build CLI and GUI
+        run: cargo build --release --target ${{ matrix.target }} -p imewl-app -p imewl-gui
 
-      - name: Publish CLI
-        run: |
-          dotnet publish --configuration Release \
-            -p:PublishSingleFile=true \
-            --self-contained false \
-            -r ${{ matrix.runtime }} \
-            --output ./publish/${{ matrix.runtime }}/cli \
-            ./src/ImeWlConverterCmd
+      # --target 产物在 target/<triple>/release,集成测试使用 host 原生 CLI
+      - name: Build CLI for integration tests
+        if: matrix.arch == 'x64'
+        run: cargo build --release -p imewl-app
 
       - name: Run Linux integration tests
         if: matrix.arch == 'x64'
@@ -243,63 +241,59 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: linux-${{ matrix.arch }}
-          path: ./publish/${{ matrix.runtime }}
+          path: |
+            target/${{ matrix.target }}/release/imewlconverter
+            target/${{ matrix.target }}/release/imewlconverter-gui
           retention-days: 7
 
-  # macOS 平台构建 (CLI + GUI)
+  # macOS 平台构建 (CLI + GUI; 同一 macos-latest 上分别构建两个 target)
   build-macos:
     name: Build macOS (${{ matrix.arch }})
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     needs: build-and-test
     
     strategy:
+      fail-fast: false
       matrix:
         arch: [x64, arm64]
         include:
           - arch: x64
-            runtime: osx-x64
+            target: x86_64-apple-darwin
           - arch: arm64
-            runtime: osx-arm64
+            target: aarch64-apple-darwin
     
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          fetch-tags: true
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          targets: ${{ matrix.target }}
 
-      - name: Cache NuGet packages
+      - name: Cache cargo registry and target
         uses: actions/cache@v6
         with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-${{ matrix.target }}-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-nuget-
+            ${{ runner.os }}-${{ runner.arch }}-cargo-${{ matrix.target }}-
+            ${{ runner.os }}-${{ runner.arch }}-cargo-
 
-      - name: Restore dependencies
-        run: make restore
+      - name: Build CLI and GUI
+        run: cargo build --release --target ${{ matrix.target }} -p imewl-app -p imewl-gui
 
-      - name: Publish CLI
-        run: |
-          dotnet publish --configuration Release \
-            -p:PublishSingleFile=true \
-            --self-contained false \
-            -r ${{ matrix.runtime }} \
-            --output ./publish/${{ matrix.runtime }}/cli \
-            ./src/ImeWlConverterCmd
-
-      - name: Build and publish macOS GUI
-        run: |
-          dotnet publish ./src/ImeWlConverterMac \
-            --configuration Release \
-            --self-contained true \
-            --runtime ${{ matrix.runtime }} \
-            --output ./publish/${{ matrix.runtime }}/gui
+      # arm64 为 runner 原生架构,可直接运行集成测试
+      - name: Build CLI for integration tests
+        if: matrix.arch == 'arm64'
+        run: cargo build --release -p imewl-app
 
       - name: Run macOS integration tests
         if: matrix.arch == 'arm64'
@@ -317,7 +311,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: macos-${{ matrix.arch }}
-          path: ./publish/${{ matrix.runtime }}
+          path: |
+            target/${{ matrix.target }}/release/imewlconverter
+            target/${{ matrix.target }}/release/imewlconverter-gui
           retention-days: 7
 
   # 所有构建完成后的状态检查

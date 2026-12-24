@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "ok": true,
+  "result": {
+    "imported": 3563,
+    "exported": 3563,
+    "filtered": 0,
+    "outputs": [
+      {
+        "path": "/tmp/golden-collect/partial.csv",
+        "entries": 3563
+      }
+    ],
+    "errors": [
+      {
+        "file": "/tmp/golden-collect/garbage.bin",
+        "message": "Unable to read beyond the end of the stream.",
+        "exceptionType": "EndOfStreamException"
+      }
+    ]
+  }
+}

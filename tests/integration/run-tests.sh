@@ -262,7 +262,7 @@ execute_test_case() {
     
     # 构建命令字符串用于显示（不通过 run_converter，避免被捕获）
     local cmd_display=""
-    cmd_display="dotnet ${CONVERTER_CLI} -i ${input_format} -o ${output_format} -O ${output_file}"
+    cmd_display="$(resolve_converter_cli) -i ${input_format} -o ${output_format} -O ${output_file}"
     if [[ -n "${format_opts}" ]]; then
         cmd_display+=" -F ${format_opts}"
     fi

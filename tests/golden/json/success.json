@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "ok": true,
+  "result": {
+    "imported": 7,
+    "exported": 7,
+    "filtered": 0,
+    "outputs": [
+      {
+        "path": "/tmp/golden-collect/out-sgpy.txt",
+        "entries": 7
+      }
+    ],
+    "errors": []
+  }
+}

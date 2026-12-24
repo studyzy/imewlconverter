@@ -5,89 +5,88 @@
 
 | 你想做什么 | 入口文件/目录 |
 |-----------|-------------|
-| 添加新的输入法格式支持 | `src/ImeWlConverter.Formats/{Format}/` → 创建 Importer + Exporter |
-| 修改码表/字典数据（拼音、五笔、注音等） | `src/ImeWlConverter.CodeData/`（接口 + `Resources/` 嵌入码表） |
-| 修改转换管道逻辑 | `src/ImeWlConverter.Core/Pipeline/ConversionPipeline.cs` |
-| 修改 CLI 参数/行为 | `src/ImeWlConverter.Application/Cli/`（命令定义+执行链）与 `Mapping/`（参数解析） |
-| 查询 CLI 机器可读契约（退出码/JSON） | `src/ImeWlConverter.Application/Cli/ExitCodes.cs`、`docs/MIGRATION.md` |
-| 修改编码生成（拼音/五笔等） | `src/ImeWlConverter.Core/CodeGeneration/Generators/` |
-| 修改过滤器 | `src/ImeWlConverter.Core/Filters/` + `src/ImeWlConverter.Core/Pipeline/DefaultFilterModules.cs` |
-| 修改过滤配置 DTO | `src/ImeWlConverter.Abstractions/Options/FilterConfig.cs` |
+| 添加新的输入法格式支持 | `crates/imewl-formats/` → 实现 Importer/Exporter，并在 `src/registry.rs` 的 `declare_formats!` 静态清单登记 |
+| 修改码表/字典数据（拼音、五笔、注音等） | `data/codetables/`（10 个码表）+ `crates/imewl-codedata/`（`include_str!` + `OnceLock` 只读表） |
+| 修改转换管道逻辑 | `crates/imewl-core/`（`ConversionPipeline` 与词条阶段服务） |
+| 修改 CLI 参数/行为 | `crates/imewl-app/src/bin/imewlconverter.rs` 与 `crates/imewl-app/`（clap 定义、参数映射、输出写入器） |
+| 查询 CLI 机器可读契约（退出码/JSON） | `crates/imewl-app/`（退出码与输出写入器）、`docs/MIGRATION.md`、`tests/integration/cli-baseline.sh` |
+| 修改编码生成（拼音/五笔等） | `crates/imewl-core/` 的编码生成器模块（按 `CodeType` 枚举匹配） |
+| 修改过滤器 | `crates/imewl-core/` 的 filters 模块与 `FilterConfig` 装配清单 |
+| 修改过滤配置 DTO | `crates/imewl-core/src/options.rs`（`FilterConfig`） |
+| 修改 Slint GUI | `crates/imewl-gui/`（`.slint` 视图、状态模型、工作线程、设置持久化） |
+| 添加/修改单元、快照与 CLI 契约测试 | 各 crate 的 `src/`（`#[cfg(test)]`）与 `tests/`（`cargo test` + `insta` + `assert_cmd`） |
 | 添加/修改集成测试 | `tests/integration/test-cases/<套件>/test-config.yaml` |
-| 修改 macOS GUI | `src/ImeWlConverterMac/ViewModels/MainWindowViewModel.cs` |
-| 修改 Windows GUI | `src/IME WL Converter Win/Forms/MainForm.cs` |
-| 添加/修改单元测试 | `src/ImeWlConverterCoreTest/` |
 | 修改 CI 流程 | `.github/workflows/ci.yml` |
+| 修改发布流程 | `.github/workflows/release.yml`、`scripts/package.sh` |
+| 修改版本机制 | `build/version.rs` 与各 crate `build.rs`（注入 `IMEWL_VERSION`） |
 | 发布新版本 | `docs/RELEASING.md` |
 
 ## 项目一句话描述
 
 深蓝词库转换（IME WL Converter）是一个跨平台的输入法词库格式转换工具，支持 60 种词库格式（58 种可导入、51 种可导出）之间的相互转换。
 
-- **语言**: C# / .NET 10.0
-- **测试框架**: xUnit 2.9.3
-- **构建系统**: Makefile + dotnet CLI
-- **版本管理**: MinVer（从 Git tag 自动生成）
-- **平台**: Windows / Linux / macOS
+- **语言**: Rust 2024 edition（Cargo workspace，resolver 3，5 个 crate）
+- **测试框架**: `cargo test` + `insta`（快照）+ `assert_cmd`（CLI 进程契约）
+- **构建系统**: Makefile 包装 `cargo build/test/fmt/clippy`
+- **版本管理**: 共享 `build/version.rs` + 各 crate `build.rs` 注入 `IMEWL_VERSION`（从 Git tag 生成）
+- **平台**: Windows / Linux / macOS（7 个目标三元组）
 
 ## 日常命令
 
 ```bash
-make build              # 构建所有项目
-make test               # 运行单元测试 (581 个：578 通过、3 跳过，实际以 dotnet test 输出为准)
-make integration-test   # 运行集成测试 (4 个套件共 29 个用例：1-imports 9、2-exports 13、3-advanced 3、4-regression 4；目标会自动构建 CLI)
-make lint               # 检查代码格式
-make format             # 自动格式化代码
-make run-cmd            # 运行 CLI 工具
-make run-mac            # 运行 macOS GUI
+make build              # cargo build --workspace（同 build-all；构建 5 个 crate 与 CLI/GUI 二进制）
+make build-release      # cargo build --workspace --release
+make build-cli-release  # 构建 host 原生 Release CLI（集成测试使用）
+make test               # cargo test --workspace（单元、快照与 CLI 契约测试）
+make integration-test   # 运行集成测试 (4 个套件共 29 个用例：1-imports 9、2-exports 13、3-advanced 3、4-regression 4；先 build-cli-release，再以 IMEWL_CLI 指向该二进制)
+make lint               # cargo fmt --all -- --check + cargo clippy --workspace --all-targets -- -D warnings
+make format             # cargo fmt --all
+make package            # build-target 后调用 scripts/package.sh 生成发布包
+make run-cmd            # cargo run CLI（参数用 ARGS="..." 传入）
+make run-gui            # cargo run Slint GUI（run-mac 为别名）
+make version            # 运行 CLI --version
+make help               # 查看全部目标
 ```
 
 ## 架构概览
 
 ```
-src/
-├── ImeWlConverter.Abstractions/     # 接口层（零依赖）
-├── ImeWlConverter.CodeData/         # 码表数据叶子（零依赖，只读线程安全表服务）
-├── ImeWlConverter.Core/             # 业务服务层（转换管道、编码生成、过滤、简繁转换）
-├── ImeWlConverter.Formats/          # 格式实现层（109 个格式插件类，60 种格式代码）
-├── ImeWlConverter.Application/      # 三端共享应用层（参数映射、请求工厂、CLI 前端、引导）
-├── ImeWlConverter.SourceGenerators/ # Source Generator（编译时格式注册）
-├── ImeWlConverterCmd/               # CLI 薄入口（逻辑在 Application/Cli）
-├── ImeWlConverterMac/               # macOS GUI (Avalonia 11.2.3)
-├── IME WL Converter Win/            # Windows GUI (WinForms)
-└── ImeWlConverterCoreTest/          # xUnit 单元测试
+crates/
+├── imewl-core/         # 领域模型、选项 DTO、格式 trait、转换管道、过滤、编码生成、简繁转换、词频、错误与版本常量
+├── imewl-codedata/     # 10 个码表/简繁映射（include_str! + OnceLock 只读表，数据零依赖）
+├── imewl-formats/      # 60 种格式的 Importer/Exporter、格式识别与 macro_rules! 静态注册表
+├── imewl-app/          # 共享应用服务 + clap CLI（imewlconverter 二进制）
+└── imewl-gui/          # Slint GUI（imewlconverter-gui 二进制）
+data/codetables/        # 内嵌码表与 S2T/T2S 映射数据文件
+build/version.rs        # 共享版本算法，由各 crate build.rs 注入 IMEWL_VERSION
+tests/integration/      # 保留的集成测试脚本、用例与期望输出
 ```
 
-### 三端统一数据流
+### CLI 与 GUI 统一数据流
 
 ```
-┌─────────────┐   ┌─────────────┐   ┌─────────────┐
-│   CLI       │   │  WinForms   │   │  macOS GUI  │
-│ CommandBuild│   │  MainForm   │   │  ViewModel  │
-└──────┬──────┘   └──────┬──────┘   └──────┬──────┘
-       │                 │                  │
-       └────共享 Application 层────┬─────────┘
+┌───────────────┐   ┌───────────────────┐
+│ imewlconverter│   │imewlconverter-gui │
+│  (clap CLI)   │   │   (Slint GUI)     │
+└───────┬───────┘   └─────────┬─────────┘
+        └──共享 imewl-app 服务──┬────────┘
                     ▼
         ┌───────────────────────┐
-        │  IConversionPipeline  │  (Abstractions 层接口)
-        └───────────┬───────────┘
-                    ▼
-        ┌───────────────────────┐
-        │  ConversionPipeline   │  (Core 层统一实现)
+        │  ConversionPipeline   │  (imewl-core 统一实现)
         │                       │
         │  Import → Filter →    │
         │  ChineseConvert →     │
         │  WordRank → CodeGen → │
+        │  Shuangpin →          │
         │  RemoveEmpty → Export │
         └───────────────────────┘
 ```
 
-**设计原则**：三端（CLI、WinForms、macOS GUI）共用同一个 `ConversionPipeline` 底层转换引擎，只在用户交互层不同。
+**设计原则**：CLI 与 Slint GUI 共用同一个 `ConversionPipeline` 底层转换引擎与 `imewl-app` 共享服务（格式识别、请求组装、预览、拆分合并），只在用户交互层不同；历史说明：旧 WinForms 与 Avalonia 双 GUI 已由单一 Slint GUI 取代。
 
-- CLI 通过 `Application/Cli` 与 `Application/Requests` 解析参数构建 `ConversionRequest`
-- WinForms 通过 `MainForm` 用户操作构建 `ConversionRequest`
-- macOS GUI 通过 `MainWindowViewModel` 构建 `ConversionRequest`
-- 三端共享 `FilterConfig`（`Abstractions/Options/`）、`ConversionOptions`、`IProgress<ProgressInfo>`
+- CLI 通过 clap 解析参数、经请求工厂构建 `ConversionRequest`
+- GUI 通过状态模型与工作线程构建 `ConversionRequest`，进度/取消经通道回报事件循环
+- 两者共享 `FilterConfig`、`ConversionOptions`、错误分类与退出码契约
 
 ---
 
@@ -97,89 +96,56 @@ src/
 
 ### Layer 1: 前端入口
 
-#### CLI (`src/ImeWlConverterCmd/` → `src/ImeWlConverter.Application/Cli/`)
+#### CLI (`crates/imewl-app/`)
 
-| 文件 | 职责 |
+| 文件/模块 | 职责 |
 |------|------|
-| `ImeWlConverterCmd/Program.cs` | 薄入口：注册编码 Provider，调用 `CliApp.Run` |
-| `Application/Cli/CliApp.cs` | CLI 统一入口（旧参数检测 → 命令调用）；Win 内嵌 CLI 共用 |
-| `Application/Cli/CliOptions.cs` | System.CommandLine 选项定义 |
-| `Application/Cli/CliCommandFactory.cs` | 根命令装配与转换执行链（校验→组装→执行→输出） |
-| `Application/Cli/CliValidator.cs` | 必填项/文件存在性/格式 ID 校验（结构化 CliError） |
-| `Application/Cli/Output/*.cs` | 人类输出 / --json 输出 / 格式清单输出 |
-| `Application/Cli/ExitCodes.cs` | 退出码契约（0 成功 / 1 用法 / 2 输入 / 3 部分失败 / 4 内部） |
-| `Application/Mapping/*.cs` | filter/编码类型/自定义格式 spec 解析（Try 模式，可单测） |
-| `Application/Requests/ConversionRequestFactory.cs` | ConversionRequest 组装单一事实来源 |
-| `Application/Bootstrap/ImeWlConverterBootstrapper.cs` | 三端共用 DI 组装 |
+| `src/bin/imewlconverter.rs` | CLI 二进制入口（clap 解析 → 校验 → 组装 → 执行 → 输出） |
+| `src/lib.rs` | 共享应用服务、请求组装、输出写入器与退出码映射 |
+| `src/preview.rs`、`src/split_merge.rs` | 预览截断（200000 阈值、首尾 100000）与拆分/合并服务 |
+| `crates/imewl-core/src/error.rs` | 结构化 `CliError`/错误分类（与退出码 0–4 一一对应） |
 
-#### macOS GUI (`src/ImeWlConverterMac/`)
+#### GUI (`crates/imewl-gui/`)
 
-| 文件 | 职责 |
+| 文件/模块 | 职责 |
 |------|------|
-| `App.axaml.cs` | 应用入口，创建 DI 容器，注入 ViewModel |
-| `ViewModels/MainWindowViewModel.cs` | MVVM ViewModel，构建 `ConversionRequest`，调用 `IConversionPipeline` |
-| `Views/FilterConfigWindow.axaml.cs` | 过滤配置 UI，使用共享 `FilterConfig` DTO |
+| `src/bin/imewlconverter-gui.rs` | GUI 二进制入口；带参数时委托 `imewl-app` 的 CLI 运行器（Windows AttachConsole） |
+| `src/lib.rs` 与 `.slint` 视图 | Slint 主窗口、对话框、状态模型、工作线程调度、设置持久化 |
 
-#### Windows GUI (`src/IME WL Converter Win/`)
+### Layer 2: 转换管道 (`crates/imewl-core/`)
 
-| 文件 | 职责 |
+| 模块 | 职责 |
 |------|------|
-| `Program.cs` | 应用入口，创建 DI 容器 |
-| `Forms/MainForm.cs` | 主窗口，构建 `ConversionRequest`，调用 `IConversionPipeline` |
-| `Forms/FilterConfigForm.cs` | 过滤配置 UI，使用共享 `FilterConfig` DTO |
-
-### Layer 2: 转换管道 (`src/ImeWlConverter.Core/Pipeline/`)
-
-| 文件 | 职责 |
-|------|------|
-| `ConversionPipeline.cs` | 薄编排层：导入 → 委托 EntryTransformationService → 导出；合并/逐文件两种模式 |
-| `EntryTransformationService.cs` | 词条阶段处理（Filter→ChineseConvert→WordRank→CodeGen→Shuangpin（可选）→RemoveEmpty），两条导出路径共用 |
-| `FilterPipelineFactory.cs` + `FilterModules/` + `DefaultFilterModules.cs` | 过滤器装配（模块注册制，开闭原则） |
-| `FilterPipeline.cs` | 过滤执行器（单条过滤 → 变换 → 批量过滤） |
-| `CodePredicates.cs` | 空编码判定谓词（两条路径共用） |
-| `SelfDefiningCodeSource.cs` | 自定义码表加载（ISelfDefiningCodeSource 实现） |
+| 领域模型与选项 | `src/model.rs`、`src/options.rs`、`src/request.rs`（`WordEntry`、`WordCode`、`CodeType`、`FilterConfig`、`ConversionRequest`/`ConversionResult`） |
+| `ConversionPipeline` | 异步编排：导入 → 委托词条阶段服务 → 导出；合并/逐文件/Stream 三种模式 |
+| 词条阶段服务 | Filter → ChineseConvert → WordRank → CodeGen → Shuangpin（可选）→ RemoveEmpty，两条导出路径共用 |
+| 过滤器装配 | 固定模块清单（单条过滤 → 变换 → 批量过滤），`FilterConfig` 驱动 |
+| 错误与取消 | `thiserror` 具名变体 + `Result` 传播；`CancellationToken` 在阶段边界与逐条循环检查 |
 
 `ConversionPipeline` 支持的能力：
-- **合并导出** / **逐文件导出**（`MergeToOneFile` 选项）
-- **文件输出** / **Stream 输出**（GUI 先预览再保存）
-- **从 FilterConfig 经 FilterPipelineFactory 模块化构建 FilterPipeline**
-- **IProgress 细粒度进度报告**
-- **CancellationToken 取消支持**
+- **合并导出** / **逐文件导出** / **Stream 输出**（GUI 先预览再保存）
+- **进度报告**（阶段名与计数，经回调或 `mpsc` 通道）
+- **取消支持**（`tokio_util::sync::CancellationToken`）
 - **逐文件错误捕获与结构化累积**（`ConversionResult.Errors`）
 
-### Layer 3: 格式实现 (`src/ImeWlConverter.Formats/`)
+### Layer 3: 格式实现 (`crates/imewl-formats/`)
 
-每个格式拆分为独立的 Importer 和 Exporter，通过 `[FormatPlugin]` 属性标记，Source Generator 自动注册到 DI。
+60 种格式（58 导入 / 51 导出）的 Importer/Exporter 实现 `imewl-core` 定义的格式 trait；`src/registry.rs` 用 `macro_rules!` 的 `declare_formats!` 集中清单生成编译期静态元数据表（ID、名称、`sort_order`、`is_directory`、各方向的 `is_binary`/`extension`），`src/detection.rs` 负责扩展名别名与前 5 行内容嗅探。无运行时反射、无 DI 容器、无动态插件加载。
 
-| 基类 | 用途 |
+| 类别 | 用途 |
 |------|------|
-| `TextFormatImporter` | 文本格式导入（逐行解析） |
-| `TextFormatExporter` | 文本格式导出（逐行生成） |
-| `BinaryFormatImporter` | 二进制格式导入 |
+| 文本格式 | 逐行解析/生成，显式声明默认编码与 BOM/换行策略 |
+| 二进制/压缩/目录型格式 | scel/qcel zip、qpyd zlib、libimebin zstd、gboard、ld2、WeType 目录型 LevelDB 等 |
 
-### Layer 4: 核心基础设施 (`src/ImeWlConverter.Core/`)
+### Layer 4: 数据与基础设施 (`crates/imewl-codedata/`、`crates/imewl-core/`)
 
 | 目录 | 内容 |
 |------|------|
-| `CodeGeneration/Generators/` | 编码生成器（拼音、五笔86/98/新世纪、郑码、仓颉、注音、超音、二笔x4） |
-| `Filters/` | IWordFilter / IWordTransform / IBatchFilter 实现（12 种） |
-| `Helpers/` | 文件操作、二进制读写、编码/码表类型推断、用户自定义编码解析 |
-| `Language/` | 纯 .NET 简繁转换（基于 OpenCC 映射表） |
-| `WordRank/` | 默认词频生成器 |
+| `data/codetables/` | 10 个码表/简繁映射文件（WordPinyin、Shuangpin、Cangjie5、Zhengma、Erbi、Zhuyin、ChaoyinCodeMapping、ChineseCode、S2T、T2S） |
+| `crates/imewl-codedata/` | `include_str!` + `OnceLock` 编译内嵌只读表（无全局可变状态、无外部文件/网络依赖） |
+| `crates/imewl-core/` 基础设施 | 编码生成器、简繁转换、词频生成（含可选 LLM）、编码检测（`encoding_rs`/`chardetng`）、错误类型与 `VERSION` 常量 |
 
-> 嵌入式码表与简繁映射文件统一放在 `src/ImeWlConverter.CodeData/Resources/`，Core 下没有 `Resources/` 目录，也不要新增。
-
-### Layer 5: 抽象层 (`src/ImeWlConverter.Abstractions/`)
-
-纯接口和 DTO，零依赖。供所有层引用。
-
-| 子目录 | 关键类型 |
-|--------|---------|
-| `Contracts/` | IFormatImporter, IFormatExporter, IConversionPipeline, ICodeGenerator, IWordFilter, IWordTransform, IBatchFilter |
-| `Models/` | WordEntry (sealed record), WordCode, FormatMetadata, ProgressInfo |
-| `Options/` | ConversionOptions, FilterConfig, CodeGenerationOptions, ImportOptions, ExportOptions |
-| `Results/` | Result\<T\>, ImportResult, ExportResult, ConversionError（ConversionRequest / ConversionResult 定义在 `Contracts/IConversionPipeline.cs`） |
-| `Enums/` | CodeType, SortType, PinyinType, ChineseConversionMode |
+> 码表与简繁映射数据统一放在 `data/codetables/`，来源与校验和见 `docs/data-assets.md`；crate 内不新增其他资源目录。
 
 ---
 
@@ -188,66 +154,49 @@ src/
 ### 添加新的输入法格式
 
 ```bash
-# 1. 在 Formats 项目中创建目录和文件
-mkdir src/ImeWlConverter.Formats/MyFormat/
+# 1. 在 crates/imewl-formats/src/ 下新增格式的 Importer/Exporter 实现
 ```
 
-```csharp
-// 2. 创建 Importer（注意：必须是 partial 类，且不要手写 Metadata 属性——由 Source Generator 生成）
-[FormatPlugin("myf", "我的格式", 500)]
-public sealed partial class MyFormatImporter : TextFormatImporter
-{
-    protected override Encoding FileEncoding => new UTF8Encoding(false);
-    protected override bool IsContentLine(string line) =>
-        !string.IsNullOrWhiteSpace(line) && !line.StartsWith("#"); // 可选：跳过注释/空行
-    protected override IEnumerable<WordEntry> ParseLine(string line) { /* 解析逻辑 */ }
-}
+```rust
+// 2. 实现 imewl-core 定义的 Importer / Exporter trait
+//    （文本格式逐行解析/生成，显式声明默认编码与 BOM 行为）
+// 3. 在 crates/imewl-formats/src/registry.rs 的 declare_formats! 集中清单登记一条元数据：
+//    id、名称、sort_order、is_directory、各方向的 is_binary / extension
 ```
 
-```csharp
-// 3. 创建 Exporter（同样不手写 Metadata）
-[FormatPlugin("myf", "我的格式", 500)]
-public sealed partial class MyFormatExporter : TextFormatExporter
-{
-    protected override Encoding FileEncoding => new UTF8Encoding(false);
-    protected override string? FormatEntry(WordEntry entry) { /* 导出逻辑，返回 null 跳过该词条 */ }
-}
-```
+`declare_formats!` 宏生成编译期静态表，完成两件事：
+- 将格式注册进静态注册表（无需手动注册、无运行时反射）
+- 提供稳定的元数据供格式识别与 `--list-formats` 使用（**手写重复 ID 会破坏快照契约**）
 
-Source Generator 会自动完成两件事：
-- 将带 `[FormatPlugin]` 的类注册到 DI 容器（无需手动注册）
-- 为每个类生成 `Metadata` 属性（从 `[FormatPlugin]` 参数与基类链自动推断 `IsBinary` 等，**手写 Metadata 会与生成代码冲突**）
-
-完整真实示例见 `src/ImeWlConverter.Formats/Rime/RimeImporter.cs`。
+注册表快照测试见 `crates/imewl-formats/tests/registry.rs`（断言 ID 唯一、排序稳定并符合契约金样），真实格式实现示例见 `crates/imewl-formats/src/`。
 
 ### 修改过滤逻辑
 
-过滤器位于 `src/ImeWlConverter.Core/Filters/`，实现接口：
+过滤器位于 `crates/imewl-core/` 的 filters 模块，按「单条过滤 → 变换 → 批量过滤」固定顺序装配：
 
-```csharp
-public interface IWordFilter { bool ShouldKeep(WordEntry entry); }
-public interface IWordTransform { WordEntry? Transform(WordEntry entry); }
-public interface IBatchFilter { IReadOnlyList<WordEntry> Filter(IReadOnlyList<WordEntry> entries); }
+```rust
+// 过滤能力由 imewl-core 的 trait/函数表达：
+// should_keep(&WordEntry) -> bool、transform(&WordEntry) -> Option<WordEntry>、批量过滤
 ```
 
-`FilterConfig`（`Abstractions/Options/FilterConfig.cs`）定义了所有过滤选项；由 `Pipeline/FilterPipelineFactory.cs` 的 `Create(FilterConfig?)` 遍历 `DefaultFilterModules.Create()` 注册的 `IFilterModule` 构建 `FilterPipeline`。`ConversionPipeline` 通过构造函数注入 `FilterPipelineFactory`，不再有 `BuildFilterPipeline()` 方法。
+`FilterConfig`（`crates/imewl-core/src/options.rs`）定义所有过滤选项；由装配清单按 `FilterConfig` 构建过滤管道，`ConversionPipeline` 在词条阶段调用，不单独构造。
 
 CLI 通过 `--filter` 参数启用过滤：`-f "len:2-10|rm:eng|rm:num"`
 
 ### 修改编码生成
 
-编码生成器位于 `src/ImeWlConverter.Core/CodeGeneration/Generators/`，实现 `ICodeGenerator` 接口。通过 DI 注册，由 `CodeGenerationService` 根据 `CodeType` 选择对应生成器。
+编码生成器位于 `crates/imewl-core/`（拼音/五笔 86/98/新世纪/郑码/仓颉/注音/超音/二笔等），按 `CodeType` 枚举匹配选择；所需码表从 `imewl-codedata` 的只读表加载。
 
 ### 修改转换管道行为
 
-- **编排与导出**：`src/ImeWlConverter.Core/Pipeline/ConversionPipeline.cs`（薄层）
-- **词条阶段处理**：`EntryTransformationService.cs`，完整流程：
+- **编排与导出**：`crates/imewl-core/` 的 `ConversionPipeline`（薄层）
+- **词条阶段处理**：词条阶段服务，完整流程：
 
-1. **Import** — 逐文件导入，累积所有 WordEntry（ConversionPipeline）
-2. **Filter → ChineseConvert → WordRank → CodeGen → Shuangpin（可选）→ RemoveEmpty** — EntryTransformationService.ApplyAsync（合并模式调一次，逐文件模式每文件一次）
+1. **Import** — 逐文件导入，累积所有 `WordEntry`（ConversionPipeline）
+2. **Filter → ChineseConvert → WordRank → CodeGen → Shuangpin（可选）→ RemoveEmpty** — 合并模式调一次，逐文件模式每文件一次
 3. **Export** — 导出到文件或 Stream（ConversionPipeline）
 
-新增过滤器走注册制：在 `src/ImeWlConverter.Core/Filters/` 实现后，加入 `Pipeline/DefaultFilterModules.cs` 的模块清单（具体模块见 `Pipeline/FilterModules/`），无需改动管道。
+新增过滤器走装配清单：在 `crates/imewl-core/` 的 filters 模块实现后加入固定模块清单，无需改动管道。
 
 ---
 
@@ -255,57 +204,57 @@ CLI 通过 `--filter` 参数启用过滤：`-f "len:2-10|rm:eng|rm:num"`
 
 ### 禁止操作
 
-- **禁止手动修改版本号**（由 MinVer 从 Git tag 生成，配置在 `src/Directory.Build.props`）
-- **禁止使用运行时反射注册格式**（Source Generator 自动注册）
-- **禁止硬编码路径分隔符**（用 `Path.Combine()`）
-- **禁止在 GUI 项目中重复实现转换逻辑**（统一使用 `IConversionPipeline`）
-- **禁止 GUI 内联格式识别/请求组装/预览截断**（统一用 `ImeWlConverter.Application` 的 FormatDetectionService/ConversionRequestFactory/PreviewService——历史上三端各写一份已导致 macOS 识别 Bug）
-- **禁止 CLI 输出契约随意变更**（退出码 0-4 与 --json schema 见 `Application/Cli/ExitCodes.cs` 与 `docs/MIGRATION.md`；变更必须同步基线测试 `tests/integration/cli-baseline.sh`）
+- **禁止手动修改版本号**（由 `build/version.rs` 从 Git tag 计算、各 crate `build.rs` 注入 `IMEWL_VERSION`，`imewl-core::VERSION` 读取同一版本源）
+- **禁止运行时插件/动态库注册格式**（编译期 `macro_rules!` 静态表 `declare_formats!` 自动注册，无 DI 容器与运行时反射）
+- **禁止硬编码路径分隔符**（Rust 用 `Path` / `PathBuf::join()` 组合路径，不拼接 `/` 或 `\` 字面量）
+- **禁止在 GUI 项目中重复实现转换逻辑**（统一使用 `imewl-core` 的 `ConversionPipeline` 与 `imewl-app` 共享服务）
+- **禁止 GUI 内联格式识别/请求组装/预览截断**（统一用 `imewl-app` 的 FormatDetectionService / ConversionRequestFactory / PreviewService——历史上三端各写一份已导致 macOS 识别 Bug）
+- **禁止 CLI 输出契约随意变更**（退出码 0-4 与 --json schema 见 `docs/MIGRATION.md`；变更必须同步基线测试 `tests/integration/cli-baseline.sh`）
+- **禁止新增 `static mut` / 静态可变字典/集合**（码表数据一律走 `imewl-codedata` 的 `OnceLock` 只读表）
 
-### DI 注册模式
+### 依赖与共享方式（替代旧 DI 容器）
 
-三端使用相同的 DI 注册方式：
+Cargo workspace 统一 `resolver = "3"`、Rust 2024 edition 与 `[workspace.dependencies]`，无 DI 容器；依赖方向为 `imewl-codedata` / `imewl-core`（基础）→ `imewl-formats` → `imewl-app` → `imewl-gui`：
 
-```csharp
-var services = new ServiceCollection();
-services.AddAllFormats();           // Source Generator 生成的格式注册
-services.AddImeWlConverterCore();   // 管道、编码生成器、简繁转换、词频生成器
-var sp = services.BuildServiceProvider();
-
-// 获取管道
-var pipeline = sp.GetRequiredService<IConversionPipeline>();
+```toml
+# 各 crate 通过 workspace 依赖引用，编译期静态解析
+[dependencies]
+imewl-core = { workspace = true }
+imewl-codedata = { workspace = true }
 ```
+
+格式注册表由 `declare_formats!` 编译期生成静态表；共享服务通过 `imewl-app` 的普通函数/结构体提供，不做运行时服务定位。
 
 ### 编码处理
 
-项目处理多种字符编码（UTF-8、GBK、GB2312、Big5、Unicode）。.NET 10 已内置 CodePages 支持，但部分旧代码仍调用：
-```csharp
-Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-```
+项目处理多种字符编码（UTF-8、UTF-16、GBK/GB18030、Big5 等）。使用 `encoding_rs` 与 `chardetng`，检测顺序为「BOM/UTF 合法性 → 既有判定规则 → chardetng 兜底」；各 exporter 显式声明默认输出编码与 BOM/换行策略，由期望文件逐字节验证。无需注册 CodePages Provider。
 
 ### 跨平台注意事项
 
-- CLI 工具为 framework-dependent（需 .NET 运行时）
-- macOS app bundle 为 self-contained（包含运行时）
-- Windows GUI 为 WinForms（仅 Windows）
+- CLI 为原生二进制（无 .NET 运行时等依赖）；GUI 为单一 Slint 代码库，三平台通用
+- 发布覆盖 7 个目标三元组：Windows x86/x64/arm64、Linux x64/arm64、macOS x64/arm64（runner/工具链方案见 `docs/platform-build-spike.md`）
+- 打包统一入口 `bash scripts/package.sh <target-triple> <build-dir> <dist-dir>`（Windows zip、Linux tar.gz、macOS `.app` bundle），产物命名由脚本负责
 - 集成测试支持 Linux、macOS、Windows (Git Bash)
+- 外部参考仓库 `/code/studyzy/imewlconverter_csharp` 只读，不进入构建、测试或运行链路；手动差分校验见 `tools/README.md`
 
 ### 测试
 
-- **单元测试**: xUnit 2.9.3，位于 `src/ImeWlConverterCoreTest/`
-- **集成测试**: shell 脚本框架，位于 `tests/integration/`
-- 测试并行执行（`xunit.runner.json` 中 `parallelizeTestCollections: true`；Phase 2 已消灭静态可变状态，码表全部走 `ImeWlConverter.CodeData` 的线程安全只读表）
-- **禁新增 static 可变字典/集合**——需要码表数据时注入 `ICodeTableLibrary`/`IPinyinTable` 等接口（见 `src/ImeWlConverter.CodeData/`）
-- `[Fact(Skip = "...")]` 标记按需运行的慢速测试
+- **单元/快照/契约测试**: `cargo test` + `insta` + `assert_cmd`，位于各 crate 的 `src/`（`#[cfg(test)]`）与 `tests/`
+- **集成测试**: shell 脚本框架，位于 `tests/integration/`（4 套件 29 用例；`cli-baseline.sh` 锁定退出码/消息/JSON/双拼断言）
+- 测试可并行执行（码表全部走 `imewl-codedata` 的 `OnceLock` 只读表，无全局可变状态）
+- **禁新增 `static mut` 或静态可变字典/集合**——需要码表数据时使用 `imewl-codedata` 的只读表
+- GUI 验证：跨平台冒烟脚本 + 人工清单 `docs/gui-checklist.md`
 
 ### CI/CD
 
-GitHub Actions (`.github/workflows/ci.yml`)：
-1. `lint` — 格式检查（`make lint`），快速失败
-2. `build-and-test` — Release 构建 + 单元测试 (`make test`)
-3. `build-windows` / `build-linux` / `build-macos` — 多平台构建（Win x64/x86、Linux x64/arm64、macOS x64/arm64）
-4. 集成测试没有独立 job：内嵌在 `build-linux` 与 `build-macos` 中执行 `make integration-test`，并上传 `tests/integration/reports/test-results.xml`
+GitHub Actions (`.github/workflows/ci.yml`)，使用 Rust 工具链（`dtolnay/rust-toolchain@stable`）与 cargo 缓存：
+1. `lint` — `cargo fmt --all -- --check` + `cargo clippy --workspace --all-targets -- -D warnings`，快速失败
+2. `build-and-test` — `cargo build --workspace --release` + `cargo test --workspace --release`
+3. `build-windows` / `build-linux` / `build-macos` — 7 个目标三元组矩阵构建 CLI+GUI（Win x86/x64/arm64、Linux x64/arm64、macOS x64/arm64）
+4. 集成测试没有独立 job：内嵌在 `build-linux` (x64) 与 `build-macos` (arm64) 中执行 `make integration-test`，并上传 `tests/integration/reports/test-results.xml`
 5. `ci-success` — 汇总以上所有 job 的结果作为最终门禁
+
+Release 由 `.github/workflows/release.yml` 在 `vX.Y.Z` tag 时触发：平台矩阵构建、changelog、GitHub Release（预发布标记），详见 `docs/RELEASING.md`。
 
 ---
 
@@ -313,10 +262,11 @@ GitHub Actions (`.github/workflows/ci.yml`)：
 
 | 决策 | 原因 |
 |------|------|
-| 三端统一使用 ConversionPipeline | 消除重复转换逻辑，保证行为一致 |
-| FilterConfig 放在 Abstractions 层 | 三端共享过滤配置 DTO，避免各端重复定义 |
+| CLI 与 GUI 统一使用 ConversionPipeline 与 imewl-app 共享服务 | 消除重复转换逻辑，保证三平台行为一致（历史：替代旧三端/WinForms+Avalonia 双 GUI） |
+| FilterConfig 定义在 imewl-core | CLI 与 GUI 共享同一过滤配置 DTO，避免各端重复定义（替代旧 Abstractions 层） |
 | ConversionPipeline 支持 Stream 输出 | GUI 需要先预览内容再决定是否保存 |
-| 移除 FormatRegistrar，改用 Source Generator 编译期注册（`AddAllFormats()`） | 消除运行时反射，支持 AOT/Trimming |
-| Source Generator 注册新格式 | 添加格式只需加 `[FormatPlugin]` 属性 |
-| 测试并行执行 | Phase 2 建立码表数据层（CodeData），静态可变字典全部改为 DI 只读表，竞态根因消除 |
-| sealed record 实体 | 不可变性保证，不会意外修改中间状态 |
+| 格式注册改用 `macro_rules!` 编译期静态表（`declare_formats!`） | 历史：替代旧 Source Generator + DI 注册，消除运行时反射，支持静态单二进制发布 |
+| `declare_formats!` 集中清单注册新格式 | 添加格式只需加一条清单项，元数据与实现由注册表快照测试核对 |
+| `cargo test` 并行执行 + `OnceLock` 只读码表 | 无静态可变状态，测试无竞态 |
+| 不可变值类型与 `thiserror`/`Result` 错误传播 | 替代旧 sealed record/异常路径，用户输入路径禁止 `unwrap`/`panic` |
+| 5 crate Cargo workspace（resolver 3、Rust 2024） | 按职责而非旧 .NET 项目布局组织，CLI 与 GUI 共享同一实现 |

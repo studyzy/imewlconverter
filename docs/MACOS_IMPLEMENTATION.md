@@ -1,5 +1,7 @@
 # 深蓝词库转换工具 - macOS版本实现
 
+> **历史文档**：本文记录净室重写前已废弃的 Avalonia/.NET macOS 版本，仅作历史说明。当前实现为 Rust 2024 工作区 + 单一 Slint GUI（`imewl-gui`），见 `AGENTS.md` 与 `docs/platform-build-spike.md`。下文「使用方法」「构建和部署」中的命令已替换为 Rust 等价命令；其余 .NET/Avalonia 目录、技术栈与功能描述均为历史记录，不适用于当前仓库。
+
 ## 项目概述
 
 我已经成功为您创建了一个基于Avalonia UI的macOS版本的深蓝词库转换工具。这个版本完全重新实现了原Windows Forms界面，提供了现代化的跨平台用户体验。
@@ -70,20 +72,18 @@ src/ImeWlConverterMac/
 
 ### 1. 开发环境运行
 ```bash
-cd src/ImeWlConverterMac
-./run-dev.sh
+make run-gui                 # cargo run Slint GUI（imewlconverter-gui）
 ```
 
 ### 2. 构建发布版本
 ```bash
-cd src/ImeWlConverterMac
-./build.sh
+make build-release           # cargo build --workspace --release
+make build-cli-release       # 构建 host 原生 Release CLI（集成测试使用）
 ```
 
 ### 3. 直接运行
 ```bash
-cd src/ImeWlConverterMac
-dotnet run
+make run-gui                 # cargo run Slint GUI（imewlconverter-gui）
 ```
 
 ## 主要特性
@@ -160,23 +160,26 @@ dotnet run
 
 ## 构建和部署
 
-### 开发环境要求
+### 开发环境要求（历史）
 - macOS 10.15+ (Catalina或更高版本)
-- .NET 10.0 SDK
+- .NET 10.0 SDK（历史要求；当前只需 Rust 工具链）
 - 可选：JetBrains Rider
 
 ### 构建命令
 ```bash
 # 开发构建
-dotnet build -c Debug
+cargo build -p imewl-app -p imewl-gui
 
-# 发布构建
-dotnet publish -c Release -r osx-x64 --self-contained
-dotnet publish -c Release -r osx-arm64 --self-contained
+# 发布构建（两个 macOS 目标三元组）
+cargo build --release -p imewl-app -p imewl-gui --target x86_64-apple-darwin
+cargo build --release -p imewl-app -p imewl-gui --target aarch64-apple-darwin
+
+# 打包（含 macOS .app bundle）
+bash scripts/package.sh <triple> <build-dir> <dist-dir>
 ```
 
 ### 创建应用包
-可以使用工具将发布的二进制文件打包成标准的macOS .app包。
+`scripts/package.sh` 调用 `scripts/create-app-bundle.sh` 把发布的二进制打包成标准的 macOS `.app` 包，并写入版本字段。
 
 ## 测试状态
 
@@ -191,8 +194,7 @@ dotnet publish -c Release -r osx-arm64 --self-contained
 由于这是在代码层面的实现，建议您在macOS环境中运行以下命令来查看实际效果：
 
 ```bash
-cd src/ImeWlConverterMac
-dotnet run
+make run-gui                 # cargo run Slint GUI（imewlconverter-gui）
 ```
 
 ## 总结

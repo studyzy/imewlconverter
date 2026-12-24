@@ -158,6 +158,7 @@ context: |
   - **Windows** - WinForm UI 框架
   - **macOS** - Cocoa/AppKit UI 框架
   - **Linux** - 仅命令行，无 GUI 依赖
+skillsScope: project
 
 # 每个工件的规则（可选）
 # 为特定工件添加自定义规则。

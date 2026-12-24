@@ -1,62 +1,57 @@
 #!/bin/bash
 
-# 创建简单的应用图标
-# 这个脚本会创建一个基本的 .icns 图标文件
+# 为 macOS .app 生成应用图标（任务 6.7）
+# 使用方法: bash scripts/create-icon.sh [output-icns-path]
+# 缺省输出到 <repo>/assets/AppIcon.icns；由 create-app-bundle.sh 在图标缺失时调用。
+# 仅在 macOS（sips + iconutil 可用）时生成，其他平台跳过且不使打包失败。
 
-ICON_DIR="src/ImeWlConverterMac"
-ICON_NAME="AppIcon.icns"
+set -e
 
-echo "正在创建应用图标..."
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
+ICON_FILE="${1:-$PROJECT_ROOT/assets/AppIcon.icns}"
 
-# 检查是否有 sips 命令（macOS 内置）
-if ! command -v sips &> /dev/null; then
-    echo "警告: sips 命令不可用，跳过图标创建"
+if ! command -v sips > /dev/null 2>&1 || ! command -v iconutil > /dev/null 2>&1; then
+    echo "警告: sips/iconutil 不可用，跳过图标生成（.app 仍可正常打包）"
     exit 0
 fi
 
-# 创建临时目录
-TEMP_DIR=$(mktemp -d)
+mkdir -p "$(dirname "$ICON_FILE")"
+
+echo "正在创建应用图标: $ICON_FILE"
+
+TEMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TEMP_DIR"' EXIT
 ICONSET_DIR="$TEMP_DIR/AppIcon.iconset"
 mkdir -p "$ICONSET_DIR"
 
-# 创建一个简单的 PNG 图标（使用 sips 创建纯色图标）
-# 这里创建一个蓝色的正方形作为临时图标
-sips -s format png --out "$TEMP_DIR/base.png" -s dpiHeight 72 -s dpiWidth 72 -z 1024 1024 /System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/GenericApplicationIcon.icns 2>/dev/null
+# 用 macOS 系统通用应用图标生成纯色底图，再缩放为 iconset 所需尺寸
+BASE_PNG="$TEMP_DIR/base.png"
+sips -s format png --out "$BASE_PNG" -s dpiHeight 72 -s dpiWidth 72 -z 1024 1024 \
+    /System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/GenericApplicationIcon.icns \
+    > /dev/null 2>&1 || true
 
-if [ ! -f "$TEMP_DIR/base.png" ]; then
-    # 如果上面的方法失败，创建一个简单的图标
-    echo "创建默认图标..."
-    # 使用 iconutil 的默认行为
-    mkdir -p "$ICONSET_DIR"
-    
-    # 创建不同尺寸的图标文件（空文件，iconutil 会处理）
+if [ -f "$BASE_PNG" ]; then
+    sips -z 16 16 "$BASE_PNG" --out "$ICONSET_DIR/icon_16x16.png" > /dev/null
+    sips -z 32 32 "$BASE_PNG" --out "$ICONSET_DIR/icon_16x16@2x.png" > /dev/null
+    sips -z 32 32 "$BASE_PNG" --out "$ICONSET_DIR/icon_32x32.png" > /dev/null
+    sips -z 64 64 "$BASE_PNG" --out "$ICONSET_DIR/icon_32x32@2x.png" > /dev/null
+    sips -z 128 128 "$BASE_PNG" --out "$ICONSET_DIR/icon_128x128.png" > /dev/null
+    sips -z 256 256 "$BASE_PNG" --out "$ICONSET_DIR/icon_128x128@2x.png" > /dev/null
+    sips -z 256 256 "$BASE_PNG" --out "$ICONSET_DIR/icon_256x256.png" > /dev/null
+    sips -z 512 512 "$BASE_PNG" --out "$ICONSET_DIR/icon_256x256@2x.png" > /dev/null
+    sips -z 512 512 "$BASE_PNG" --out "$ICONSET_DIR/icon_512x512.png" > /dev/null
+    sips -z 1024 1024 "$BASE_PNG" --out "$ICONSET_DIR/icon_512x512@2x.png" > /dev/null
+else
+    echo "警告: 无法生成底图，尝试用空 iconset 生成默认图标"
     for size in 16 32 128 256 512; do
         touch "$ICONSET_DIR/icon_${size}x${size}.png"
         touch "$ICONSET_DIR/icon_${size}x${size}@2x.png"
     done
-else
-    # 生成不同尺寸的图标
-    sips -z 16 16 "$TEMP_DIR/base.png" --out "$ICONSET_DIR/icon_16x16.png"
-    sips -z 32 32 "$TEMP_DIR/base.png" --out "$ICONSET_DIR/icon_16x16@2x.png"
-    sips -z 32 32 "$TEMP_DIR/base.png" --out "$ICONSET_DIR/icon_32x32.png"
-    sips -z 64 64 "$TEMP_DIR/base.png" --out "$ICONSET_DIR/icon_32x32@2x.png"
-    sips -z 128 128 "$TEMP_DIR/base.png" --out "$ICONSET_DIR/icon_128x128.png"
-    sips -z 256 256 "$TEMP_DIR/base.png" --out "$ICONSET_DIR/icon_128x128@2x.png"
-    sips -z 256 256 "$TEMP_DIR/base.png" --out "$ICONSET_DIR/icon_256x256.png"
-    sips -z 512 512 "$TEMP_DIR/base.png" --out "$ICONSET_DIR/icon_256x256@2x.png"
-    sips -z 512 512 "$TEMP_DIR/base.png" --out "$ICONSET_DIR/icon_512x512.png"
-    sips -z 1024 1024 "$TEMP_DIR/base.png" --out "$ICONSET_DIR/icon_512x512@2x.png"
 fi
 
-# 创建 .icns 文件
-if command -v iconutil &> /dev/null; then
-    iconutil -c icns "$ICONSET_DIR" -o "$ICON_DIR/$ICON_NAME"
-    echo "✅ 图标已创建: $ICON_DIR/$ICON_NAME"
+if iconutil -c icns "$ICONSET_DIR" -o "$ICON_FILE"; then
+    echo "图标已创建: $ICON_FILE"
 else
-    echo "警告: iconutil 命令不可用，无法创建 .icns 文件"
+    echo "警告: iconutil 生成图标失败，.app 将不含图标文件"
 fi
-
-# 清理临时文件
-rm -rf "$TEMP_DIR"
-
-echo "图标创建完成！"

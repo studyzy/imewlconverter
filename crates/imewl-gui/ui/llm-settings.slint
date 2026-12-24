@@ -1,0 +1,95 @@
+// 词频生成 / LLM 设置对话框（任务 6.3）。
+// 与 main-window.slint 相同，视图只表达交互状态：api-key 由
+// settings::LlmSettings::masked_key() 填入掩码，输入框用 password 类型再次屏蔽显示；
+// 确认时主线程调用 update_api_key_from_dialog 决定保留原 Key 还是录入新 Key，
+// 再由 GuiSettings::save() 持久化到用户配置目录。
+
+import {
+    Button, CheckBox, ComboBox, HorizontalBox, LineEdit, VerticalBox,
+} from "std-widgets.slint";
+
+export component LlmSettingsDialog inherits Window {
+    title: "词频生成设置";
+    min-width: 520px;
+    min-height: 340px;
+
+    in property <[string]> rank-mode-model: ["默认词频", "固定词频（强制覆盖）", "LLM 生成词频"];
+    in-out property <int> rank-mode-index: 0;
+    in-out property <string> fixed-rank: "1";
+    in-out property <bool> force-overwrite: false;
+
+    // LLM 三项控件：Endpoint / API Key / Model Name（三平台同一套界面）。
+    in-out property <string> endpoint: "";
+    in-out property <string> api-key: "";
+    in-out property <string> model: "";
+
+    // 仅在 LLM 模式下启用三项控件；api-key 输入框恒为密码显示。
+    property <bool> llm-enabled: root.rank-mode-index == 2;
+
+    callback accepted();
+    callback rejected();
+
+    VerticalBox {
+        spacing: 8px;
+        padding: 12px;
+
+        HorizontalBox {
+            Text { text: "词频生成模式"; vertical-alignment: center; }
+            ComboBox {
+                model: root.rank-mode-model;
+                current-index <=> root.rank-mode-index;
+            }
+        }
+
+        HorizontalBox {
+            Text { text: "默认词频值"; vertical-alignment: center; }
+            LineEdit {
+                text <=> root.fixed-rank;
+                enabled: root.rank-mode-index == 1;
+            }
+            CheckBox {
+                text: "强制覆盖已有词频";
+                checked <=> root.force-overwrite;
+                enabled: root.rank-mode-index == 1;
+            }
+        }
+
+        HorizontalBox {
+            Text { text: "LLM API 地址"; vertical-alignment: center; }
+            LineEdit {
+                text <=> root.endpoint;
+                enabled: root.llm-enabled;
+                placeholder-text: "https://api.openai.com/v1/chat/completions";
+            }
+        }
+
+        HorizontalBox {
+            Text { text: "API Key"; vertical-alignment: center; }
+            LineEdit {
+                text <=> root.api-key;
+                enabled: root.llm-enabled;
+                input-type: password;
+            }
+        }
+
+        HorizontalBox {
+            Text { text: "模型名称"; vertical-alignment: center; }
+            LineEdit {
+                text <=> root.model;
+                enabled: root.llm-enabled;
+                placeholder-text: "gpt-3.5-turbo";
+            }
+        }
+
+        HorizontalBox {
+            Button {
+                text: "确定";
+                clicked => { root.accepted(); }
+            }
+            Button {
+                text: "取消";
+                clicked => { root.rejected(); }
+            }
+        }
+    }
+}

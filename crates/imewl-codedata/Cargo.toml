@@ -1,0 +1,6 @@
+[package]
+name = "imewl-codedata"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]

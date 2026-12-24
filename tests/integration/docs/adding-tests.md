@@ -19,11 +19,11 @@ mkdir -p test-cases/new-format
 
 ## 2. 准备输入数据
 
-建议复用 `src/ImeWlConverterCoreTest/Test/` 中的真实测试文件，保证数据可靠：
+建议复用 `data/fixtures/` 中的真实测试文件，保证数据可靠：
 
 ```yaml
 input:
-  file: "../../../../src/ImeWlConverterCoreTest/Test/示例词库.scel"
+  file: "../../../../data/fixtures/示例词库.scel"
   format: "sougou"
 ```
 
@@ -33,7 +33,7 @@ input:
 
 ```bash
 dotnet run --project src/ImeWlConverterCmd -- \
-  -i:src/ImeWlConverterCoreTest/Test/示例词库.scel \
+  -i:data/fixtures/示例词库.scel \
   -o:tests/integration/test-cases/new-format/example.expected \
   -f:sougou -t:text
 ```
