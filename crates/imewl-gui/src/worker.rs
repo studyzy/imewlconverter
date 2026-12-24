@@ -87,6 +87,8 @@ pub struct WorkerJob {
     pub fixed_default_name: Option<String>,
     /// 导出方向是否二进制。
     pub is_binary: bool,
+    /// 词频生成器（由 `GuiSettings.rank` 映射，经管道注入）。
+    pub rank_generator: imewl_core::word_rank::RankGenerator,
 }
 
 impl WorkerJob {
@@ -99,6 +101,7 @@ impl WorkerJob {
             extension: None,
             fixed_default_name,
             is_binary: false,
+            rank_generator: imewl_core::word_rank::RankGenerator::Default,
         }
     }
 }

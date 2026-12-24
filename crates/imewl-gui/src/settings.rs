@@ -252,6 +252,24 @@ pub struct GuiSettings {
 }
 
 impl GuiSettings {
+    /// 词频生成设置 → 核心 `RankGenerator`（供管道 `with_rank_generator` 注入）。
+    pub fn rank_generator(&self) -> imewl_core::word_rank::RankGenerator {
+        match self.rank.mode {
+            RankMode::Default => imewl_core::word_rank::RankGenerator::Default,
+            RankMode::Fixed if self.rank.force_overwrite && self.rank.fixed_rank > 0 => {
+                imewl_core::word_rank::RankGenerator::Fixed(self.rank.fixed_rank)
+            }
+            RankMode::Fixed => imewl_core::word_rank::RankGenerator::Default,
+            RankMode::Llm => {
+                imewl_core::word_rank::RankGenerator::Llm(imewl_core::word_rank::LlmConfig {
+                    endpoint: self.llm.endpoint.clone(),
+                    api_key: self.llm.has_api_key().then(|| self.llm.api_key.clone()),
+                    model: self.llm.model.clone(),
+                })
+            }
+        }
+    }
+
     /// 默认平台配置目录；文件不存在时返回默认值（首次启动）。
     pub fn load() -> Result<Self, SettingsError> {
         let dir = config_dir().ok_or(SettingsError::NoConfigDir)?;

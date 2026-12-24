@@ -255,15 +255,21 @@ fn run_gui() {
                 "chinese-convert" => {
                     open = Some(("".to_string(), Dialog::Chinese));
                 }
+                "rank-generate" => {
+                    open = Some(("".to_string(), Dialog::Rank));
+                }
+                "split-file" => {
+                    open = Some(("".to_string(), Dialog::Split));
+                }
+                "merge-wl" => {
+                    open = Some(("".to_string(), Dialog::Merge));
+                }
                 "filter-config" => {
                     let filter = settings.lock().unwrap().filter.clone();
                     if let Some(window) = weak.upgrade() {
                         push_filter(&window, &filter);
                         window.set_filter_visible(true);
                     }
-                }
-                "rank-generate" | "split-file" | "merge-wl" => {
-                    open = Some((format!("「{id}」功能尚未在 GUI 中实现。"), Dialog::Info));
                 }
                 _ => {}
             }
@@ -283,15 +289,20 @@ fn run_gui() {
                             window.set_donate_text(text.into());
                             window.set_donate_visible(true);
                         }
-                        Dialog::Info => {
-                            window.set_dialog_title("深蓝词库转换".into());
-                            window.set_dialog_text(text.into());
-                            window.set_dialog_visible(true);
-                        }
                         Dialog::Chinese => {
                             let index = settings.lock().unwrap().chinese_conversion_index();
                             window.set_chinese_index(index);
                             window.set_chinese_visible(true);
+                        }
+                        Dialog::Rank => {
+                            push_rank(&window, &settings.lock().unwrap());
+                            window.set_rank_visible(true);
+                        }
+                        Dialog::Split => {
+                            window.set_split_visible(true);
+                        }
+                        Dialog::Merge => {
+                            window.set_merge_visible(true);
                         }
                     }
                 }
@@ -309,6 +320,9 @@ fn run_gui() {
                 window.set_donate_visible(false);
                 window.set_dialog_visible(false);
                 window.set_chinese_visible(false);
+                window.set_rank_visible(false);
+                window.set_split_visible(false);
+                window.set_merge_visible(false);
             }
         });
     }
@@ -365,6 +379,155 @@ fn run_gui() {
         });
     }
 
+    // 词频生成设置：确认时写入 GuiSettings.rank/llm 并落盘
+    {
+        let weak = window.as_weak();
+        let settings = Arc::clone(&settings);
+        window.on_rank_accepted(move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            {
+                let mut s = settings.lock().unwrap();
+                s.rank.mode = imewl_gui::settings::RankMode::from_index(window.get_rank_mode());
+                s.rank.fixed_rank = window
+                    .get_fixed_rank()
+                    .to_string()
+                    .trim()
+                    .parse()
+                    .unwrap_or(s.rank.fixed_rank);
+                s.rank.force_overwrite = window.get_force_overwrite();
+                s.llm.endpoint = window.get_llm_endpoint().to_string();
+                s.llm.model = window.get_llm_model().to_string();
+                s.llm
+                    .update_api_key_from_dialog(window.get_llm_api_key().as_str());
+                let _ = s.save();
+            }
+            window.set_rank_visible(false);
+        });
+    }
+    {
+        let weak = window.as_weak();
+        window.on_rank_cancelled(move || {
+            if let Some(window) = weak.upgrade() {
+                window.set_rank_visible(false);
+            }
+        });
+    }
+
+    // 文件分割：选择源文件、执行、关闭
+    let split_source: Arc<Mutex<Option<PathBuf>>> = Arc::new(Mutex::new(None));
+    {
+        let weak = window.as_weak();
+        let split_source = Arc::clone(&split_source);
+        window.on_split_source_chosen(move || {
+            if let Some(file) = rfd::FileDialog::new().pick_file() {
+                *split_source.lock().unwrap() = Some(file);
+                if let Some(window) = weak.upgrade() {
+                    window.set_has_split_source(true);
+                }
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        let state = Arc::clone(&state);
+        let split_source = Arc::clone(&split_source);
+        window.on_split_accepted(move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let source = split_source.lock().unwrap().clone();
+            let kind = window.get_split_kind();
+            let value = window.get_split_value().to_string();
+            let kind = match kind {
+                1 => imewl_gui::tools_ui::SplitKind::BySize,
+                2 => imewl_gui::tools_ui::SplitKind::ByLength,
+                _ => imewl_gui::tools_ui::SplitKind::ByLine,
+            };
+            let mut tool = imewl_gui::tools_ui::SplitToolState::new();
+            if let Some(path) = source {
+                tool.select_source(path);
+            }
+            tool.kind = kind;
+            tool.value = value.trim().parse().unwrap_or(1);
+            let message = match tool.run() {
+                Ok(outcome) => format!("拆分完成，生成 {} 个分片", outcome.shards.len()),
+                Err(error) => error.to_string(),
+            };
+            window.set_split_visible(false);
+            let mut app = state.lock().unwrap();
+            app.status = message;
+            ui::push_state(&window, &app);
+        });
+    }
+    {
+        let weak = window.as_weak();
+        window.on_split_cancelled(move || {
+            if let Some(window) = weak.upgrade() {
+                window.set_split_visible(false);
+            }
+        });
+    }
+
+    // 词库合并：选择主/附加/输出，执行合并
+    let merge_state: Arc<Mutex<imewl_gui::tools_ui::MergeToolState>> =
+        Arc::new(Mutex::new(imewl_gui::tools_ui::MergeToolState::new()));
+    {
+        let merge_state = Arc::clone(&merge_state);
+        window.on_merge_main_chosen(move || {
+            if let Some(file) = rfd::FileDialog::new().pick_file() {
+                merge_state.lock().unwrap().select_main(file);
+            }
+        });
+    }
+    {
+        let merge_state = Arc::clone(&merge_state);
+        window.on_merge_additional_chosen(move || {
+            if let Some(files) = rfd::FileDialog::new().pick_files() {
+                merge_state.lock().unwrap().add_additional(files);
+            }
+        });
+    }
+    {
+        let merge_state = Arc::clone(&merge_state);
+        window.on_merge_output_chosen(move || {
+            if let Some(file) = rfd::FileDialog::new().save_file() {
+                merge_state.lock().unwrap().select_output(file);
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        let state = Arc::clone(&state);
+        let merge_state = Arc::clone(&merge_state);
+        window.on_merge_accepted(move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let message = {
+                let mut tool = merge_state.lock().unwrap();
+                tool.sort_by_code = window.get_merge_sort_by_code();
+                match tool.run() {
+                    Ok(outcome) => format!("合并完成，共 {} 条词条", outcome.entry_count),
+                    Err(error) => error.to_string(),
+                }
+            };
+            window.set_merge_visible(false);
+            let mut app = state.lock().unwrap();
+            app.status = message;
+            ui::push_state(&window, &app);
+        });
+    }
+    {
+        let weak = window.as_weak();
+        window.on_merge_cancelled(move || {
+            if let Some(window) = weak.upgrade() {
+                window.set_merge_visible(false);
+            }
+        });
+    }
+
     // 首次填充弹窗文本
     {
         let filter = settings.lock().unwrap().filter.clone();
@@ -375,6 +538,15 @@ fn run_gui() {
     window.set_donate_text(about::DONATE_INFO.into());
 
     window.run().expect("运行主窗口失败");
+}
+
+fn push_rank(window: &MainWindow, settings: &GuiSettings) {
+    window.set_rank_mode(settings.rank.mode.index());
+    window.set_fixed_rank(settings.rank.fixed_rank.to_string().into());
+    window.set_force_overwrite(settings.rank.force_overwrite);
+    window.set_llm_endpoint(settings.llm.endpoint.clone().into());
+    window.set_llm_model(settings.llm.model.clone().into());
+    window.set_llm_api_key(settings.llm.masked_key().into());
 }
 
 fn push_filter(window: &MainWindow, filter: &imewl_core::options::FilterConfig) {
@@ -421,8 +593,10 @@ enum Dialog {
     About,
     Help,
     Donate,
-    Info,
     Chinese,
+    Rank,
+    Split,
+    Merge,
 }
 
 /// 用平台默认方式打开 URL（macOS/Linux/Windows 均支持）。
@@ -496,9 +670,10 @@ impl ConversionBackend for GuiBackend {
     ) -> ConvertFuture {
         Box::pin(async move {
             let request = job.request;
+            let rank_generator = job.rank_generator.clone();
             let (importer, exporter) = format_instances(&request)?;
             let bindings = build_bindings(importer, exporter, &request);
-            let pipeline = ConversionPipeline::new(bindings);
+            let pipeline = ConversionPipeline::new(bindings).with_rank_generator(rank_generator);
             let token = CancellationToken::new();
             pipeline
                 .execute(&request, Some(progress), token)
@@ -523,6 +698,7 @@ fn build_job(
     let mut job = WorkerJob::new(request);
     job.direct_export = state.direct_export;
     job.show_less = state.show_less;
+    job.rank_generator = settings.rank_generator();
     if let Some(export_id) = state.export_id() {
         if let Some(meta) = registry::find(export_id)
             && let Some(info) = meta.info(Direction::Export)
