@@ -15,10 +15,16 @@ CLI_DLL="${REPO_ROOT}/src/ImeWlConverterCmd/bin/Debug/net10.0/ImeWlConverterCmd.
 TEST_DATA="${REPO_ROOT}/src/ImeWlConverterCoreTest/Test/唐诗300首【官方推荐】.scel"
 TMP_DIR="$(mktemp -d)"
 
-if [[ ! -f "${CLI_DLL}" ]]; then
-    echo "错误: CLI 不存在: ${CLI_DLL}"
-    echo "请先构建: dotnet build src/ImeWlConverterCmd"
-    exit 1
+# IMEWL_CLI 指定时用该二进制跑同一套基线（如 Rust 原生 CLI），否则用 .NET 版。
+if [[ -n "${IMEWL_CLI:-}" ]]; then
+    CLI_RUN=("${IMEWL_CLI}")
+else
+    if [[ ! -f "${CLI_DLL}" ]]; then
+        echo "错误: CLI 不存在: ${CLI_DLL}"
+        echo "请先构建: dotnet build src/ImeWlConverterCmd"
+        exit 1
+    fi
+    CLI_RUN=("dotnet" "${CLI_DLL}")
 fi
 
 PASS=0
@@ -70,7 +76,7 @@ assert_error_not_contains() {
 }
 
 echo "== CLI 退出码基线测试 =="
-CLI() { dotnet "${CLI_DLL}" "$@"; }
+CLI() { "${CLI_RUN[@]}" "$@"; }
 
 # 1. 成功转换 → exit 0
 assert_exit "正常转换(scel→self)退出码 0" 0 \

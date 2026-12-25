@@ -35,7 +35,7 @@
 ```bash
 make build              # 构建所有项目
 make test               # 运行单元测试 (581 个：578 通过、3 跳过，实际以 dotnet test 输出为准)
-make integration-test   # 运行集成测试 (4 个套件共 29 个用例：1-imports 9、2-exports 13、3-advanced 3、4-regression 4；目标会自动构建 CLI)
+make integration-test   # 运行集成测试 (8 个套件共 215 个用例：1-imports 9、2-exports 13、3-advanced 3、4-regression 4、5-imports-all 57、6-exports-all 50、7-options 53、8-cli-contract 26；目标会自动构建 CLI)。覆盖度用 tests/integration/coverage-report.sh 查看；设置 IMEWL_CLI 可对另一实现跑同一套用例
 make lint               # 检查代码格式
 make format             # 自动格式化代码
 make run-cmd            # 运行 CLI 工具

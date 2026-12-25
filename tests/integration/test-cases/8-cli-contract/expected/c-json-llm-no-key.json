@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "ok": false,
+  "error": {
+    "code": "invalid-rank",
+    "target": "--rank-generator",
+    "message": "-r llm 需要 LLM API Key：请通过 --llm-key 或环境变量 IMEWL_LLM_KEY 提供"
+  }
+}

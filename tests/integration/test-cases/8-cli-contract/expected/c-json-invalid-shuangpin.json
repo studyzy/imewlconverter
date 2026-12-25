@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "ok": false,
+  "error": {
+    "code": "invalid-shuangpin",
+    "target": "--shuangpin",
+    "message": "未知双拼方案: \"bogus\"（可用: full, xiaohe, ziranma, microsoft, abc, ziguang, pyjj, xingkong, daniu, xiaolang，或 Shuangpin.txt 表头中文名）"
+  }
+}

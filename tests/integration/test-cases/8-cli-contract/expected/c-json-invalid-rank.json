@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "ok": false,
+  "error": {
+    "code": "invalid-rank",
+    "target": "--rank-generator",
+    "message": "无效的词频生成器: \"baidu\"（当前支持固定词频数字（例如 -r 100）或 llm（LLM 生成词频，需配合 --llm-key））"
+  }
+}

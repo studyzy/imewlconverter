@@ -1,0 +1,662 @@
+suite_name: "6-exports-all"
+description: "导出格式全覆盖 - 统一 CSV 导出为每种支持的格式并逐字节比对金样"
+enabled: true
+format_options: "213 ,nyyy"
+test_cases:
+- name: "X-sgpy-统一CSV导出"
+  description: "统一 CSV → sgpy 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: sgpy
+    expected: "expected/x-sgpy.expected"
+  tags:
+  - export-all
+  - sgpy
+- name: "X-dy-统一CSV导出"
+  description: "统一 CSV → dy 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: dy
+    expected: "expected/x-dy.expected"
+  tags:
+  - export-all
+  - dy
+- name: "X-scel-统一CSV导出"
+  description: "统一 CSV → scel 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  compare_mask: "expected/masks/x-scel.mask"
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: scel
+    expected: "expected/x-scel.expected"
+  tags:
+  - export-all
+  - scel
+  extra_args:
+  - '"--dict-id"'
+  - '"IMEWL01"'
+- name: "X-sgpybin-统一CSV导出"
+  description: "统一 CSV → sgpybin 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: sgpybin
+    expected: "expected/x-sgpybin.expected"
+  tags:
+  - export-all
+  - sgpybin
+- name: "X-qqpy-统一CSV导出"
+  description: "统一 CSV → qqpy 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: qqpy
+    expected: "expected/x-qqpy.expected"
+  tags:
+  - export-all
+  - qqpy
+- name: "X-qqdy-统一CSV导出"
+  description: "统一 CSV → qqdy 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: qqdy
+    expected: "expected/x-qqdy.expected"
+  tags:
+  - export-all
+  - qqdy
+- name: "X-qqwb-统一CSV导出"
+  description: "统一 CSV → qqwb 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: qqwb
+    expected: "expected/x-qqwb.expected"
+  tags:
+  - export-all
+  - qqwb
+- name: "X-qqpye-统一CSV导出"
+  description: "统一 CSV → qqpye 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: qqpye
+    expected: "expected/x-qqpye.expected"
+  tags:
+  - export-all
+  - qqpye
+- name: "X-bdpy-统一CSV导出"
+  description: "统一 CSV → bdpy 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: bdpy
+    expected: "expected/x-bdpy.expected"
+  tags:
+  - export-all
+  - bdpy
+- name: "X-erbi-统一CSV导出"
+  description: "统一 CSV → erbi 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: erbi
+    expected: "expected/x-erbi.expected"
+  tags:
+  - export-all
+  - erbi
+- name: "X-xiaoxiao-统一CSV导出"
+  description: "统一 CSV → xiaoxiao 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: xiaoxiao
+    expected: "expected/x-xiaoxiao.expected"
+  tags:
+  - export-all
+  - xiaoxiao
+- name: "X-ggpy-统一CSV导出"
+  description: "统一 CSV → ggpy 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: ggpy
+    expected: "expected/x-ggpy.expected"
+  tags:
+  - export-all
+  - ggpy
+- name: "X-gboard-统一CSV导出"
+  description: "统一 CSV → gboard 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: gboard
+    expected: "expected/x-gboard.expected"
+  tags:
+  - export-all
+  - gboard
+- name: "X-gboardbin-统一CSV导出"
+  description: "统一 CSV → gboardbin 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: gboardbin
+    expected: "expected/x-gboardbin.expected"
+  tags:
+  - export-all
+  - gboardbin
+- name: "X-pyjj-统一CSV导出"
+  description: "统一 CSV → pyjj 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: pyjj
+    expected: "expected/x-pyjj.expected"
+  tags:
+  - export-all
+  - pyjj
+- name: "X-win10mspy-统一CSV导出"
+  description: "统一 CSV → win10mspy 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  compare_mask: "expected/masks/x-win10mspy.mask"
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: win10mspy
+    expected: "expected/x-win10mspy.expected"
+  tags:
+  - export-all
+  - win10mspy
+- name: "X-win10mspyss-统一CSV导出"
+  description: "统一 CSV → win10mspyss 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  compare_mask: "expected/masks/x-win10mspyss.mask"
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: win10mspyss
+    expected: "expected/x-win10mspyss.expected"
+  tags:
+  - export-all
+  - win10mspyss
+- name: "X-win10mswb-统一CSV导出"
+  description: "统一 CSV → win10mswb 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  compare_mask: "expected/masks/x-win10mswb.mask"
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: win10mswb
+    expected: "expected/x-win10mswb.expected"
+  tags:
+  - export-all
+  - win10mswb
+- name: "X-bing-统一CSV导出"
+  description: "统一 CSV → bing 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: bing
+    expected: "expected/x-bing.expected"
+  tags:
+  - export-all
+  - bing
+- name: "X-mspy-统一CSV导出"
+  description: "统一 CSV → mspy 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: mspy
+    expected: "expected/x-mspy.expected"
+  tags:
+  - export-all
+  - mspy
+- name: "X-fit-统一CSV导出"
+  description: "统一 CSV → fit 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: fit
+    expected: "expected/x-fit.expected"
+  tags:
+  - export-all
+  - fit
+- name: "X-plist-统一CSV导出"
+  description: "统一 CSV → plist 导出格式金样校验"
+  enabled: true
+  timeout: 60
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: plist
+    expected: "expected/x-plist.expected"
+  tags:
+  - export-all
+  - plist
+- name: "X-rime-统一CSV导出"
+  description: "统一 CSV → rime 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: rime
+    expected: "expected/x-rime.expected"
+  tags:
+  - export-all
+  - rime
+- name: "X-wanxiang-统一CSV导出"
+  description: "统一 CSV → wanxiang 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: wanxiang
+    expected: "expected/x-wanxiang.expected"
+  tags:
+  - export-all
+  - wanxiang
+- name: "X-qingjiantsv-统一CSV导出"
+  description: "统一 CSV → qingjiantsv 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: qingjiantsv
+    expected: "expected/x-qingjiantsv.expected"
+  tags:
+  - export-all
+  - qingjiantsv
+- name: "X-qj-统一CSV导出"
+  description: "统一 CSV → qj 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: qj
+    expected: "expected/x-qj.expected"
+  tags:
+  - export-all
+  - qj
+- name: "X-zgpy-统一CSV导出"
+  description: "统一 CSV → zgpy 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: zgpy
+    expected: "expected/x-zgpy.expected"
+  tags:
+  - export-all
+  - zgpy
+- name: "X-libpy-统一CSV导出"
+  description: "统一 CSV → libpy 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: libpy
+    expected: "expected/x-libpy.expected"
+  tags:
+  - export-all
+  - libpy
+- name: "X-pyim-统一CSV导出"
+  description: "统一 CSV → pyim 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: pyim
+    expected: "expected/x-pyim.expected"
+  tags:
+  - export-all
+  - pyim
+- name: "X-sxpy-统一CSV导出"
+  description: "统一 CSV → sxpy 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: sxpy
+    expected: "expected/x-sxpy.expected"
+  tags:
+  - export-all
+  - sxpy
+- name: "X-xlpy-统一CSV导出"
+  description: "统一 CSV → xlpy 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: xlpy
+    expected: "expected/x-xlpy.expected"
+  tags:
+  - export-all
+  - xlpy
+- name: "X-cysl-统一CSV导出"
+  description: "统一 CSV → cysl 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: cysl
+    expected: "expected/x-cysl.expected"
+  tags:
+  - export-all
+  - cysl
+- name: "X-jd-统一CSV导出"
+  description: "统一 CSV → jd 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: jd
+    expected: "expected/x-jd.expected"
+  tags:
+  - export-all
+  - jd
+- name: "X-jdzm-统一CSV导出"
+  description: "统一 CSV → jdzm 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: jdzm
+    expected: "expected/x-jdzm.expected"
+  tags:
+  - export-all
+  - jdzm
+- name: "X-xywb-统一CSV导出"
+  description: "统一 CSV → xywb 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: xywb
+    expected: "expected/x-xywb.expected"
+  tags:
+  - export-all
+  - xywb
+- name: "X-yahoo-统一CSV导出"
+  description: "统一 CSV → yahoo 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: yahoo
+    expected: "expected/x-yahoo.expected"
+  tags:
+  - export-all
+  - yahoo
+- name: "X-wb86-统一CSV导出"
+  description: "统一 CSV → wb86 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: wb86
+    expected: "expected/x-wb86.expected"
+  tags:
+  - export-all
+  - wb86
+- name: "X-wb98-统一CSV导出"
+  description: "统一 CSV → wb98 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: wb98
+    expected: "expected/x-wb98.expected"
+  tags:
+  - export-all
+  - wb98
+- name: "X-wbnewage-统一CSV导出"
+  description: "统一 CSV → wbnewage 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: wbnewage
+    expected: "expected/x-wbnewage.expected"
+  tags:
+  - export-all
+  - wbnewage
+- name: "X-cjpt-统一CSV导出"
+  description: "统一 CSV → cjpt 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: cjpt
+    expected: "expected/x-cjpt.expected"
+  tags:
+  - export-all
+  - cjpt
+- name: "X-libimetxt-统一CSV导出"
+  description: "统一 CSV → libimetxt 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: libimetxt
+    expected: "expected/x-libimetxt.expected"
+  tags:
+  - export-all
+  - libimetxt
+- name: "X-libimebin-统一CSV导出"
+  description: "统一 CSV → libimebin 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: libimebin
+    expected: "expected/x-libimebin.expected"
+  tags:
+  - export-all
+  - libimebin
+- name: "X-sspy-统一CSV导出"
+  description: "统一 CSV → sspy 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: sspy
+    expected: "expected/x-sspy.expected"
+  tags:
+  - export-all
+  - sspy
+- name: "X-bdsj-统一CSV导出"
+  description: "统一 CSV → bdsj 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: bdsj
+    expected: "expected/x-bdsj.expected"
+  tags:
+  - export-all
+  - bdsj
+- name: "X-bdsje-统一CSV导出"
+  description: "统一 CSV → bdsje 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: bdsje
+    expected: "expected/x-bdsje.expected"
+  tags:
+  - export-all
+  - bdsje
+- name: "X-bcd-统一CSV导出"
+  description: "统一 CSV → bcd 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: bcd
+    expected: "expected/x-bcd.expected"
+  tags:
+  - export-all
+  - bcd
+- name: "X-qqsj-统一CSV导出"
+  description: "统一 CSV → qqsj 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: qqsj
+    expected: "expected/x-qqsj.expected"
+  tags:
+  - export-all
+  - qqsj
+- name: "X-ifly-统一CSV导出"
+  description: "统一 CSV → ifly 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: ifly
+    expected: "expected/x-ifly.expected"
+  tags:
+  - export-all
+  - ifly
+- name: "X-self-统一CSV导出"
+  description: "统一 CSV → self 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/x-self.expected"
+  tags:
+  - export-all
+  - self
+- name: "X-word-统一CSV导出"
+  description: "统一 CSV → word 导出格式金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/canon.csv"
+    format: self
+  output:
+    format: word
+    expected: "expected/x-word.expected"
+  tags:
+  - export-all
+  - word

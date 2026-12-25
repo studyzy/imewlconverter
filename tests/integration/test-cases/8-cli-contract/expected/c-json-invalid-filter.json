@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "ok": false,
+  "error": {
+    "code": "invalid-filter",
+    "message": "无效的过滤参数: \"bogus:1\"（支持 len:min-max、rank:min-max、rm:eng、rm:num、rm:space、rm:pun）"
+  }
+}

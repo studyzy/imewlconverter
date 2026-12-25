@@ -173,7 +173,9 @@ execute_test_case() {
     # suite_dir参数保留但不使用，因为yaml-parser已经返回绝对路径
     
     # 解析测试用例信息
-    IFS='|' read -r test_name description enabled timeout input_file input_format output_format expected_file tags extra_args <<< "${test_case_str}"
+    IFS=$'\x1f' read -r test_name description enabled timeout input_file input_format output_format expected_file tags expect_exit cli_mode stdout_expected compare_mask extra_args <<< "${test_case_str}"
+    expect_exit="${expect_exit:-0}"
+    cli_mode="${cli_mode:-false}"
     
     # 检查是否启用
     if [[ "${enabled}" == "false" ]]; then
@@ -205,8 +207,8 @@ execute_test_case() {
         fi
     fi
     
-    # 检查输入文件是否存在
-    if [[ ! -f "${full_input_file}" ]]; then
+    # 检查输入文件是否存在（cli_mode 下参数完全由用例给定，不做输入文件检查）
+    if [[ "${cli_mode}" != "true" && ! -f "${full_input_file}" ]]; then
         print_test_fail "${test_name}"
         if [[ "${VERBOSE}" == "true" ]]; then
             print_error "输入文件不存在: ${full_input_file}"
@@ -216,7 +218,7 @@ execute_test_case() {
     fi
     
     # 检查预期输出文件是否存在（如果不为空）
-    if [[ -n "${expected_file}" ]] && [[ ! -f "${full_expected_file}" ]]; then
+    if [[ "${cli_mode}" != "true" && -n "${expected_file}" ]] && [[ ! -f "${full_expected_file}" ]]; then
         print_test_fail "${test_name}"
         if [[ "${VERBOSE}" == "true" ]]; then
             print_error "预期输出文件不存在: ${full_expected_file}"
@@ -252,42 +254,55 @@ execute_test_case() {
     if [[ "${converter_extra_args}" == *"-f:"* ]]; then
         format_opts=""
     fi
-    
+
     # 声明额外参数数组（始终存在，可能为空）
     declare -a extra_args_array=()
-    # 如果有额外参数，使用竖线分割为独立参数
+    # 如果有额外参数，使用 ASCII RS (0x1E) 分割为独立参数
     if [[ -n "${converter_extra_args}" ]]; then
-        IFS='|' read -ra extra_args_array <<< "${converter_extra_args}"
+        IFS=$'\x1e' read -ra extra_args_array <<< "${converter_extra_args}"
     fi
-    
+
     # 构建命令字符串用于显示（不通过 run_converter，避免被捕获）
-    local cmd_display=""
-    cmd_display="dotnet ${CONVERTER_CLI} -i ${input_format} -o ${output_format} -O ${output_file}"
-    if [[ -n "${format_opts}" ]]; then
-        cmd_display+=" -F ${format_opts}"
-    fi
-    if [[ ${#extra_args_array[@]} -gt 0 ]]; then
-        cmd_display+=" ${extra_args_array[*]}"
-    fi
-    cmd_display+=" ${full_input_file}"
-    echo "[DEBUG] Executing: ${cmd_display}" >&2
-    
-    # 根据是否有额外参数选择不同的调用方式
-    if [[ ${#extra_args_array[@]} -gt 0 ]]; then
-        # 有额外参数，传递它们
-        if convert_output=$(run_converter "${full_input_file}" "${input_format}" "${output_format}" "${output_file}" "${timeout}" "${format_opts}" "${extra_args_array[@]}" 2>&1); then
+    local -a display_cli=()
+    while IFS= read -r part; do
+        display_cli+=("${part}")
+    done < <(cli_command)
+    local cmd_display
+    if [[ "${cli_mode}" == "true" ]]; then
+        cmd_display="${display_cli[*]} ${extra_args_array[*]:-}"
+        if convert_output=$(run_cli_raw "${timeout}" "${extra_args_array[@]}" 2>&1); then
             convert_exitcode=0
         else
             convert_exitcode=$?
         fi
     else
-        # 没有额外参数，不传递
-        if convert_output=$(run_converter "${full_input_file}" "${input_format}" "${output_format}" "${output_file}" "${timeout}" "${format_opts}" 2>&1); then
-            convert_exitcode=0
+        cmd_display="${display_cli[*]} -i ${input_format} -o ${output_format} -O ${output_file}"
+        if [[ -n "${format_opts}" ]]; then
+            cmd_display+=" -F ${format_opts}"
+        fi
+        if [[ ${#extra_args_array[@]} -gt 0 ]]; then
+            cmd_display+=" ${extra_args_array[*]}"
+        fi
+        cmd_display+=" ${full_input_file}"
+
+        # 根据是否有额外参数选择不同的调用方式
+        if [[ ${#extra_args_array[@]} -gt 0 ]]; then
+            # 有额外参数，传递它们
+            if convert_output=$(run_converter "${full_input_file}" "${input_format}" "${output_format}" "${output_file}" "${timeout}" "${format_opts}" "${extra_args_array[@]}" 2>&1); then
+                convert_exitcode=0
+            else
+                convert_exitcode=$?
+            fi
         else
-            convert_exitcode=$?
+            # 没有额外参数，不传递
+            if convert_output=$(run_converter "${full_input_file}" "${input_format}" "${output_format}" "${output_file}" "${timeout}" "${format_opts}" 2>&1); then
+                convert_exitcode=0
+            else
+                convert_exitcode=$?
+            fi
         fi
     fi
+    echo "[DEBUG] Executing: ${cmd_display}" >&2
     
     # 计算执行时间
     local end_time
@@ -295,20 +310,41 @@ execute_test_case() {
     local duration
     duration=$(awk "BEGIN {printf \"%.2f\", ${end_time} - ${start_time}}")
     
-    # 检查转换是否成功
-    if [[ ${convert_exitcode} -ne 0 ]]; then
+    # 检查退出码是否符合预期（默认 0；契约测试可声明 expect_exit）
+    if [[ ${convert_exitcode} -ne ${expect_exit} ]]; then
         print_test_fail "${test_name}"
         # 总是显示详细的错误信息，无论是否在verbose模式
-        print_error "转换失败，退出码: ${convert_exitcode}"
+        print_error "退出码不符，期望: ${expect_exit}，实际: ${convert_exitcode}"
         echo "执行的命令: ${cmd_display}"
         echo "转换器输出:"
         echo "${convert_output}"
-        add_test_result "${test_name}" "fail" "${duration}" "转换失败: ${convert_output}"
+        add_test_result "${test_name}" "fail" "${duration}" "退出码不符: ${convert_output}"
         return 1
     fi
-    
-    # 如果没有预期输出文件，只检查转换是否成功
-    if [[ -z "${expected_file}" ]]; then
+
+    # 检查 stdout 金样（契约测试用，比较 CLI 合并输出）
+    if [[ -n "${stdout_expected}" ]]; then
+        if [[ ! -f "${stdout_expected}" ]]; then
+            print_test_fail "${test_name}"
+            print_error "stdout 金样不存在: ${stdout_expected}"
+            add_test_result "${test_name}" "fail" "${duration}" "stdout 金样不存在"
+            return 1
+        fi
+        local temp_stdout
+        temp_stdout=$(mktemp)
+        # 命令替换会吃掉尾部换行，金样同样不带尾部换行（由重生成脚本统一剥离）
+        printf '%s' "${convert_output}" > "${temp_stdout}"
+        if ! compare_files "${stdout_expected}" "${temp_stdout}"; then
+            print_test_fail "${test_name}"
+            add_test_result "${test_name}" "fail" "${duration}" "stdout 输出不匹配"
+            rm -f "${temp_stdout}"
+            return 1
+        fi
+        rm -f "${temp_stdout}"
+    fi
+
+    # 如果没有预期输出文件，只检查退出码（及 stdout 金样）
+    if [[ "${cli_mode}" == "true" || -z "${expected_file}" ]]; then
         print_test_pass "${test_name}"
         add_test_result "${test_name}" "pass" "${duration}" ""
         
@@ -320,11 +356,23 @@ execute_test_case() {
         return 0
     fi
     
-    # 比较输出文件（特殊处理微软拼音格式）
+    # 比较输出文件（特殊处理含随机字段的格式）
     local compare_result=0
-    
-    # 如果是微软拼音格式，使用特殊比较函数
-    if [[ "${output_format}" == "mspy" ]]; then
+
+    if [[ -n "${compare_mask}" ]]; then
+        if [[ ! -f "${compare_mask}" ]]; then
+            print_test_fail "${test_name}"
+            print_error "字节掩码文件不存在: ${compare_mask}"
+            add_test_result "${test_name}" "fail" "${duration}" "字节掩码文件不存在"
+            return 1
+        fi
+        if compare_masked_files "${full_expected_file}" "${output_file}" "${compare_mask}"; then
+            compare_result=0
+        else
+            compare_result=1
+        fi
+    # 微软拼音含随机 GUID
+    elif [[ "${output_format}" == "mspy" ]]; then
         if compare_mspy_files "${full_expected_file}" "${output_file}"; then
             compare_result=0
         else
@@ -443,6 +491,9 @@ end_github_group() {
 }
 
 main() {
+    # 统一工作目录为 tests/integration，使 cli_mode 用例中的相对路径在任何调用位置都一致
+    cd "${SCRIPT_DIR}"
+
     # 解析命令行参数
     parse_arguments "$@"
 

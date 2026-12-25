@@ -32,7 +32,7 @@
 # 进入测试目录
 cd tests/integration
 
-# 运行所有测试（4 个套件，29 个用例）
+# 运行所有测试（8 个套件，215 个用例）
 ./run-tests.sh --all
 
 # 运行单个测试套件（套件名必须与 test-cases/ 下的目录名一致）
@@ -52,6 +52,32 @@ cd tests/integration
 
 # 生成JUnit XML报告（用于CI）
 ./run-tests.sh --all --xml
+```
+
+### 对另一实现（如 Rust 版）跑同一套用例
+
+用例、样本、金样全部是静态文件，运行器通过 `IMEWL_CLI` 指向被测二进制即可，用例零改动：
+
+```bash
+# 绝对路径、相对仓库根目录的路径，或 PATH 中的命令名
+IMEWL_CLI=/path/to/imewlconverter ./run-tests.sh --all --xml
+IMEWL_CLI=/path/to/imewlconverter ./cli-baseline.sh
+IMEWL_CLI=/path/to/imewlconverter ./coverage-report.sh --check
+
+# 检查另一实现是否产出与金样一致的产物（不写回仓库）
+IMEWL_CLI=/path/to/imewlconverter ./scripts/regenerate-all-goldens.sh
+git diff --exit-code -- test-cases/
+```
+
+> 默认 `IMEWL_CLI` 未设置时调用 `dotnet src/ImeWlConverterCmd/bin/<Config>/net10.0/ImeWlConverterCmd.dll`；
+> 运行器会统一把工作目录切到 `tests/integration`，因此 `cli_mode` 用例里的相对路径在任何调用位置都一致。
+
+### 查看覆盖度与重生成金样
+
+```bash
+./coverage-report.sh             # 打印导入/导出格式与 CLI 选项覆盖度、列出缺口
+./coverage-report.sh --check     # 除已登记缺口外有未覆盖格式时非 0 退出（CI 门禁）
+./scripts/regenerate-all-goldens.sh   # 依据 test-config.yaml 重跑全部用例并写回金样/掩码
 ```
 
 ### 查看帮助
@@ -88,6 +114,7 @@ powershell -ExecutionPolicy Bypass -File tests\integration\windows-ime-e2e.ps1
 ```
 tests/integration/
 ├── run-tests.sh              # 主测试运行器（CLI 黑盒测试）
+├── coverage-report.sh        # 覆盖度报告与 --check 门禁
 ├── cli-baseline.sh           # CLI 退出码 / --json 契约基线测试
 ├── lib/                      # 辅助函数库
 │   ├── test-helpers.sh       # 核心测试辅助函数
@@ -97,15 +124,20 @@ tests/integration/
 │   ├── gui-automation.ps1    # ✨ GUI 测试共享 UI 自动化库（Win32 + UIA）
 │   └── take-screenshot.ps1   # GUI 截图辅助
 ├── scripts/                  # 预期输出重生成脚本
+│   ├── regenerate-all-goldens.sh     # 全量重生成（含动态字节掩码）
 │   ├── regenerate-expected-csv.sh
 │   └── regenerate-expected-exports.sh
 ├── docs/                     # 文档
 │   └── adding-tests.md       # 添加测试用例指南
-├── test-cases/               # 测试用例目录（4 个套件，共 29 个用例）
+├── test-cases/               # 测试用例目录（8 个套件，共 215 个用例）
 │   ├── 1-imports/            # 导入测试（→ self CSV，9 个用例）
 │   ├── 2-exports/            # 导出测试（CSV → 各格式，13 个用例）
 │   ├── 3-advanced/           # 过滤等高级功能（3 个用例）
-│   └── 4-regression/         # 回归测试（4 个用例）
+│   ├── 4-regression/         # 回归测试（4 个用例）
+│   ├── 5-imports-all/        # 导入格式全覆盖（57 个用例）
+│   ├── 6-exports-all/        # 导出格式全覆盖（50 个用例）
+│   ├── 7-options/            # 配置项全覆盖（53 个用例）
+│   └── 8-cli-contract/       # CLI 契约全覆盖（26 个用例）
 ├── windows-gui-matrix.ps1    # GUI 转换矩阵测试（Windows，38 条转换路径 + 5 个工具用例）
 ├── windows-ime-e2e.ps1       # ✨ GUI 实机端到端测试（Win10 微软拼音候选验证）
 ├── test-output/              # 测试临时输出（.gitignore）
@@ -114,7 +146,7 @@ tests/integration/
 └── MIGRATION-GUIDE.md        # 迁移指南
 ```
 
-**注意**：`test-cases/` 下当前按 4 个套件组织（`1-imports` / `2-exports` / `3-advanced` / `4-regression`），`run-tests.sh -s` 的套件名必须与目录名完全一致。历史迁移过程见 [MIGRATION-GUIDE.md](MIGRATION-GUIDE.md)。
+**注意**：`test-cases/` 下当前按 8 个套件组织，`run-tests.sh -s` 的套件名必须与目录名完全一致，`--all` 自动发现全部套件。历史迁移过程见 [MIGRATION-GUIDE.md](MIGRATION-GUIDE.md)。
 
 ## 测试用例配置
 
@@ -155,8 +187,13 @@ test_cases:
   - `input.file`: 输入文件路径（支持相对路径）
   - `input.format`: 输入格式 ID（如 scel、qqpy、qpyd、qcel、bdict、rime；完整列表见 --list-formats）
   - `output.format`: 输出格式 ID（如 sgpy、qqpy、rime、mspy、self；完整列表见 --list-formats）
-  - `expected`: 期望输出文件路径
+  - `expected`: 期望输出文件路径（与 `-O` 产物逐字节比对）
   - `tags`: 标签列表，用于过滤测试
+  - `expect_exit`: 期望退出码（默认 0），用于契约测试
+  - `cli_mode`: true 时不自动生成 `-i/-o/-O/输入文件`，参数完全由 `extra_args` 给出
+  - `stdout_expected`: stdout 金样路径（`cli_mode` 下常用；金样不含尾部换行）
+  - `compare_mask`: 字节掩码文件路径，每行一个十进制偏移，比较前两侧统一清零（用于含时间戳的二进制格式）
+  - `extra_args`: 额外 CLI 参数列表，每个元素一个 argv；元素内可含空格或 `|`
 
 ## 添加新测试用例
 
@@ -305,7 +342,7 @@ diff -u expected.txt actual.txt
 ### 预期性能指标
 
 - **单个测试**（文件<1MB）: <10秒
-- **完整测试套件**（4 个套件、29 个用例）: <5分钟
+- **完整测试套件**（8 个套件、215 个用例）: <2分钟
 - **单套件执行时间**：以 `./run-tests.sh -s 1-imports` 的实际输出为准
 - **大文件测试**（诗词名句大全.scel ~3MB）: <60秒
 
@@ -342,16 +379,20 @@ diff -u expected.txt actual.txt
 
 ## 测试覆盖范围
 
-当前共 4 个测试套件、29 个用例（`./run-tests.sh --all` 全部执行）：
+当前共 8 个测试套件、215 个用例（`./run-tests.sh --all` 全部执行）：
 
 | 套件 | 用例数 | 说明 |
 |------|--------|------|
-| 1-imports | 9 | 各输入法格式 → self CSV（词语,拼音,词频） |
+| 1-imports | 9 | 真实样本：各输入法格式 → self CSV |
 | 2-exports | 13 | CSV → sgpy/qqpy/rime/mspy/ggpy/bdpy/pyjj/zgpy/libpy/fit/plist/scel 等格式 |
 | 3-advanced | 3 | 词频过滤、短词过滤、长词过滤 |
 | 4-regression | 4 | Issue #395：纯汉字 → wb98/wb86/jd/wbnewage |
+| 5-imports-all | 57 | 57/58 种导入格式 → 统一 CSV 金样（静态样本放在套件内） |
+| 6-exports-all | 50 | 50/51 种导出格式的逐字节金样（含动态字节掩码） |
+| 7-options | 53 | 双拼/全拼、编码类型、自定义格式、过滤、词频、自定义码表、导出元数据 |
+| 8-cli-contract | 26 | 退出码、--json schema 与 error.code、帮助/版本/格式清单、旧参数迁移、多文件与目录输出 |
 
-详见各套件的 README.md（如 [1-imports/README.md](test-cases/1-imports/README.md)）与 [TEST-MATRIX.md](TEST-MATRIX.md)。CLI 退出码 / --json 契约另见 `cli-baseline.sh`。
+格式与参数覆盖度用 `./coverage-report.sh` 查看、`./coverage-report.sh --check` 作为门禁；完整覆盖矩阵与已知缺口见 [TEST-MATRIX.md](TEST-MATRIX.md)。CLI 退出码 / --json 契约另见 `cli-baseline.sh`。
 
 ## 贡献指南
 

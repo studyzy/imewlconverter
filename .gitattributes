@@ -1,6 +1,10 @@
 # Auto detect text files and perform LF normalization
 * text=auto
 
+# 集成测试金样与静态样本必须按字节保存：部分导出格式使用 CRLF 行尾、
+# GBK/UTF-16 编码或二进制布局，归一化会让金样与 CLI 实际产物不一致。
+tests/integration/test-cases/** -text
+
 # Custom for Visual Studio
 *.cs     diff=csharp
 *.sln    merge=union

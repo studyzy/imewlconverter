@@ -1,0 +1,746 @@
+suite_name: "5-imports-all"
+description: "导入格式全覆盖 - 每种支持的格式导入后统一输出 CSV 并逐字节比对金样"
+enabled: true
+format_options: "213 ,nyyy"
+test_cases:
+- name: "I-sgpy-导入到统一CSV"
+  description: "sgpy 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/sgpy.sample"
+    format: sgpy
+  output:
+    format: self
+    expected: "expected/i-sgpy.expected"
+  tags:
+  - import-all
+  - sgpy
+- name: "I-bdpybin-导入到统一CSV"
+  description: "bdpybin 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/real/百度拼音备份.bin"
+    format: bdpybin
+  output:
+    format: self
+    expected: "expected/i-bdpybin.expected"
+  tags:
+  - import-all
+  - bdpybin
+- name: "I-scel-导入到统一CSV"
+  description: "scel 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/scel.sample"
+    format: scel
+  output:
+    format: self
+    expected: "expected/i-scel.expected"
+  tags:
+  - import-all
+  - scel
+- name: "I-sgpybin-导入到统一CSV"
+  description: "sgpybin 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/sgpybin.sample"
+    format: sgpybin
+  output:
+    format: self
+    expected: "expected/i-sgpybin.expected"
+  tags:
+  - import-all
+  - sgpybin
+- name: "I-qqpy-导入到统一CSV"
+  description: "qqpy 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/qqpy.sample"
+    format: qqpy
+  output:
+    format: self
+    expected: "expected/i-qqpy.expected"
+  tags:
+  - import-all
+  - qqpy
+- name: "I-qqdy-导入到统一CSV"
+  description: "qqdy 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/qqdy.sample"
+    format: qqdy
+  output:
+    format: self
+    expected: "expected/i-qqdy.expected"
+  tags:
+  - import-all
+  - qqdy
+- name: "I-qcel-导入到统一CSV"
+  description: "qcel 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 60
+  input:
+    file: "source/real/星际战甲.qcel"
+    format: qcel
+  output:
+    format: self
+    expected: "expected/i-qcel.expected"
+  tags:
+  - import-all
+  - qcel
+- name: "I-qpyd-导入到统一CSV"
+  description: "qpyd 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 60
+  input:
+    file: "source/real/成语.qpyd"
+    format: qpyd
+  output:
+    format: self
+    expected: "expected/i-qpyd.expected"
+  tags:
+  - import-all
+  - qpyd
+- name: "I-qqwb-导入到统一CSV"
+  description: "qqwb 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/qqwb.sample"
+    format: qqwb
+  output:
+    format: self
+    expected: "expected/i-qqwb.expected"
+  tags:
+  - import-all
+  - qqwb
+- name: "I-qqpye-导入到统一CSV"
+  description: "qqpye 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/qqpye.sample"
+    format: qqpye
+  output:
+    format: self
+    expected: "expected/i-qqpye.expected"
+  tags:
+  - import-all
+  - qqpye
+- name: "I-bdpy-导入到统一CSV"
+  description: "bdpy 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/bdpy.sample"
+    format: bdpy
+  output:
+    format: self
+    expected: "expected/i-bdpy.expected"
+  tags:
+  - import-all
+  - bdpy
+- name: "I-bdict-导入到统一CSV"
+  description: "bdict 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/real/travel.bdict"
+    format: bdict
+  output:
+    format: self
+    expected: "expected/i-bdict.expected"
+  tags:
+  - import-all
+  - bdict
+- name: "I-xiaoxiao-导入到统一CSV"
+  description: "xiaoxiao 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/xiaoxiao.sample"
+    format: xiaoxiao
+  output:
+    format: self
+    expected: "expected/i-xiaoxiao.expected"
+  tags:
+  - import-all
+  - xiaoxiao
+- name: "I-ggpy-导入到统一CSV"
+  description: "ggpy 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/ggpy.sample"
+    format: ggpy
+  output:
+    format: self
+    expected: "expected/i-ggpy.expected"
+  tags:
+  - import-all
+  - ggpy
+- name: "I-gboard-导入到统一CSV"
+  description: "gboard 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/gboard.sample"
+    format: gboard
+  output:
+    format: self
+    expected: "expected/i-gboard.expected"
+  tags:
+  - import-all
+  - gboard
+- name: "I-gboardbin-导入到统一CSV"
+  description: "gboardbin 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/gboardbin.sample"
+    format: gboardbin
+  output:
+    format: self
+    expected: "expected/i-gboardbin.expected"
+  tags:
+  - import-all
+  - gboardbin
+- name: "I-pyjj-导入到统一CSV"
+  description: "pyjj 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/pyjj.sample"
+    format: pyjj
+  output:
+    format: self
+    expected: "expected/i-pyjj.expected"
+  tags:
+  - import-all
+  - pyjj
+- name: "I-win10mspy-导入到统一CSV"
+  description: "win10mspy 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/win10mspy.sample"
+    format: win10mspy
+  output:
+    format: self
+    expected: "expected/i-win10mspy.expected"
+  tags:
+  - import-all
+  - win10mspy
+- name: "I-win10mspyss-导入到统一CSV"
+  description: "win10mspyss 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/win10mspyss.sample"
+    format: win10mspyss
+  output:
+    format: self
+    expected: "expected/i-win10mspyss.expected"
+  tags:
+  - import-all
+  - win10mspyss
+- name: "I-win10mswb-导入到统一CSV"
+  description: "win10mswb 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/win10mswb.sample"
+    format: win10mswb
+  output:
+    format: self
+    expected: "expected/i-win10mswb.expected"
+  tags:
+  - import-all
+  - win10mswb
+- name: "I-bing-导入到统一CSV"
+  description: "bing 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/bing.sample"
+    format: bing
+  output:
+    format: self
+    expected: "expected/i-bing.expected"
+  tags:
+  - import-all
+  - bing
+- name: "I-mspy-导入到统一CSV"
+  description: "mspy 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/mspy.sample"
+    format: mspy
+  output:
+    format: self
+    expected: "expected/i-mspy.expected"
+  tags:
+  - import-all
+  - mspy
+- name: "I-fit-导入到统一CSV"
+  description: "fit 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/fit.sample"
+    format: fit
+  output:
+    format: self
+    expected: "expected/i-fit.expected"
+  tags:
+  - import-all
+  - fit
+- name: "I-plist-导入到统一CSV"
+  description: "plist 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/plist.sample"
+    format: plist
+  output:
+    format: self
+    expected: "expected/i-plist.expected"
+  tags:
+  - import-all
+  - plist
+- name: "I-rime-导入到统一CSV"
+  description: "rime 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/rime.sample"
+    format: rime
+  output:
+    format: self
+    expected: "expected/i-rime.expected"
+  tags:
+  - import-all
+  - rime
+- name: "I-rimedb-导入到统一CSV"
+  description: "rimedb 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/real/rime_luna_pinyin_export.txt"
+    format: rimedb
+  output:
+    format: self
+    expected: "expected/i-rimedb.expected"
+  tags:
+  - import-all
+  - rimedb
+- name: "I-wanxiang-导入到统一CSV"
+  description: "wanxiang 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/wanxiang.sample"
+    format: wanxiang
+  output:
+    format: self
+    expected: "expected/i-wanxiang.expected"
+  tags:
+  - import-all
+  - wanxiang
+- name: "I-qingjiantsv-导入到统一CSV"
+  description: "qingjiantsv 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/qingjiantsv.sample"
+    format: qingjiantsv
+  output:
+    format: self
+    expected: "expected/i-qingjiantsv.expected"
+  tags:
+  - import-all
+  - qingjiantsv
+- name: "I-qj-导入到统一CSV"
+  description: "qj 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/qj.sample"
+    format: qj
+  output:
+    format: self
+    expected: "expected/i-qj.expected"
+  tags:
+  - import-all
+  - qj
+- name: "I-zgpy-导入到统一CSV"
+  description: "zgpy 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/zgpy.sample"
+    format: zgpy
+  output:
+    format: self
+    expected: "expected/i-zgpy.expected"
+  tags:
+  - import-all
+  - zgpy
+- name: "I-uwl-导入到统一CSV"
+  description: "uwl 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 60
+  input:
+    file: "source/real/华宇紫光economics.uwl"
+    format: uwl
+  output:
+    format: self
+    expected: "expected/i-uwl.expected"
+  tags:
+  - import-all
+  - uwl
+- name: "I-libpy-导入到统一CSV"
+  description: "libpy 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/libpy.sample"
+    format: libpy
+  output:
+    format: self
+    expected: "expected/i-libpy.expected"
+  tags:
+  - import-all
+  - libpy
+- name: "I-pyim-导入到统一CSV"
+  description: "pyim 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/pyim.sample"
+    format: pyim
+  output:
+    format: self
+    expected: "expected/i-pyim.expected"
+  tags:
+  - import-all
+  - pyim
+- name: "I-sxpy-导入到统一CSV"
+  description: "sxpy 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/sxpy.sample"
+    format: sxpy
+  output:
+    format: self
+    expected: "expected/i-sxpy.expected"
+  tags:
+  - import-all
+  - sxpy
+- name: "I-xlpy-导入到统一CSV"
+  description: "xlpy 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/xlpy.sample"
+    format: xlpy
+  output:
+    format: self
+    expected: "expected/i-xlpy.expected"
+  tags:
+  - import-all
+  - xlpy
+- name: "I-cysl-导入到统一CSV"
+  description: "cysl 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/cysl.sample"
+    format: cysl
+  output:
+    format: self
+    expected: "expected/i-cysl.expected"
+  tags:
+  - import-all
+  - cysl
+- name: "I-jd-导入到统一CSV"
+  description: "jd 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/jd.sample"
+    format: jd
+  output:
+    format: self
+    expected: "expected/i-jd.expected"
+  tags:
+  - import-all
+  - jd
+- name: "I-jdzm-导入到统一CSV"
+  description: "jdzm 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/jdzm.sample"
+    format: jdzm
+  output:
+    format: self
+    expected: "expected/i-jdzm.expected"
+  tags:
+  - import-all
+  - jdzm
+- name: "I-jdmb-导入到统一CSV"
+  description: "jdmb 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/real/极点五笔.mb"
+    format: jdmb
+  output:
+    format: self
+    expected: "expected/i-jdmb.expected"
+  tags:
+  - import-all
+  - jdmb
+- name: "I-xywb-导入到统一CSV"
+  description: "xywb 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/xywb.sample"
+    format: xywb
+  output:
+    format: self
+    expected: "expected/i-xywb.expected"
+  tags:
+  - import-all
+  - xywb
+- name: "I-ld2-导入到统一CSV"
+  description: "ld2 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 60
+  input:
+    file: "source/real/g.ld2"
+    format: ld2
+  output:
+    format: self
+    expected: "expected/i-ld2.expected"
+  tags:
+  - import-all
+  - ld2
+- name: "I-yahoo-导入到统一CSV"
+  description: "yahoo 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/yahoo.sample"
+    format: yahoo
+  output:
+    format: self
+    expected: "expected/i-yahoo.expected"
+  tags:
+  - import-all
+  - yahoo
+- name: "I-wb86-导入到统一CSV"
+  description: "wb86 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/wb86.sample"
+    format: wb86
+  output:
+    format: self
+    expected: "expected/i-wb86.expected"
+  tags:
+  - import-all
+  - wb86
+- name: "I-wb98-导入到统一CSV"
+  description: "wb98 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/wb98.sample"
+    format: wb98
+  output:
+    format: self
+    expected: "expected/i-wb98.expected"
+  tags:
+  - import-all
+  - wb98
+- name: "I-wbnewage-导入到统一CSV"
+  description: "wbnewage 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/wbnewage.sample"
+    format: wbnewage
+  output:
+    format: self
+    expected: "expected/i-wbnewage.expected"
+  tags:
+  - import-all
+  - wbnewage
+- name: "I-cjpt-导入到统一CSV"
+  description: "cjpt 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/cjpt.sample"
+    format: cjpt
+  output:
+    format: self
+    expected: "expected/i-cjpt.expected"
+  tags:
+  - import-all
+  - cjpt
+- name: "I-libimetxt-导入到统一CSV"
+  description: "libimetxt 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/libimetxt.sample"
+    format: libimetxt
+  output:
+    format: self
+    expected: "expected/i-libimetxt.expected"
+  tags:
+  - import-all
+  - libimetxt
+- name: "I-libimebin-导入到统一CSV"
+  description: "libimebin 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/libimebin.sample"
+    format: libimebin
+  output:
+    format: self
+    expected: "expected/i-libimebin.expected"
+  tags:
+  - import-all
+  - libimebin
+- name: "I-sspy-导入到统一CSV"
+  description: "sspy 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/sspy.sample"
+    format: sspy
+  output:
+    format: self
+    expected: "expected/i-sspy.expected"
+  tags:
+  - import-all
+  - sspy
+- name: "I-emoji-导入到统一CSV"
+  description: "emoji 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/emoji.sample"
+    format: emoji
+  output:
+    format: self
+    expected: "expected/i-emoji.expected"
+  tags:
+  - import-all
+  - emoji
+- name: "I-bdsj-导入到统一CSV"
+  description: "bdsj 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/bdsj.sample"
+    format: bdsj
+  output:
+    format: self
+    expected: "expected/i-bdsj.expected"
+  tags:
+  - import-all
+  - bdsj
+- name: "I-bdsje-导入到统一CSV"
+  description: "bdsje 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/bdsje.sample"
+    format: bdsje
+  output:
+    format: self
+    expected: "expected/i-bdsje.expected"
+  tags:
+  - import-all
+  - bdsje
+- name: "I-bcd-导入到统一CSV"
+  description: "bcd 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/bcd.sample"
+    format: bcd
+  output:
+    format: self
+    expected: "expected/i-bcd.expected"
+  tags:
+  - import-all
+  - bcd
+- name: "I-qqsj-导入到统一CSV"
+  description: "qqsj 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/qqsj.sample"
+    format: qqsj
+  output:
+    format: self
+    expected: "expected/i-qqsj.expected"
+  tags:
+  - import-all
+  - qqsj
+- name: "I-ifly-导入到统一CSV"
+  description: "ifly 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/ifly.sample"
+    format: ifly
+  output:
+    format: self
+    expected: "expected/i-ifly.expected"
+  tags:
+  - import-all
+  - ifly
+- name: "I-self-导入到统一CSV"
+  description: "self 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/self.sample"
+    format: self
+  output:
+    format: self
+    expected: "expected/i-self.expected"
+  tags:
+  - import-all
+  - self
+- name: "I-word-导入到统一CSV"
+  description: "word 导入格式 → 统一 CSV 金样校验"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/gen/word.sample"
+    format: word
+  output:
+    format: self
+    expected: "expected/i-word.expected"
+  tags:
+  - import-all
+  - word

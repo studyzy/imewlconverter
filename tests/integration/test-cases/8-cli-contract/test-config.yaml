@@ -1,0 +1,494 @@
+suite_name: "8-cli-contract"
+description: "CLI 机器可读契约全覆盖 - 退出码 0/1/2/4、--json schema 与 error.code、帮助/格式清单/旧参数迁移、多文件与目录输出"
+enabled: true
+format_options: ""
+test_cases:
+- name: "C-help"
+  description: "--help 帮助文本契约"
+  enabled: true
+  timeout: 30
+  expect_exit: 0
+  cli_mode: true
+  stdout_expected: "expected/c-help.txt"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--help"'
+- name: "C-list-formats"
+  description: "--list-formats 人类输出格式清单契约"
+  enabled: true
+  timeout: 30
+  expect_exit: 0
+  cli_mode: true
+  stdout_expected: "expected/c-list-formats.txt"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--list-formats"'
+- name: "C-list-formats-json"
+  description: "--list-formats --json 格式清单契约"
+  enabled: true
+  timeout: 30
+  expect_exit: 0
+  cli_mode: true
+  stdout_expected: "expected/c-list-formats.json"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--list-formats"'
+  - '"--json"'
+- name: "C-version"
+  description: "--version 退出码 0（版本号随构建变化，不断言文本）"
+  enabled: true
+  timeout: 30
+  expect_exit: 0
+  cli_mode: true
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--version"'
+- name: "C-legacy-args"
+  description: "旧冒号参数迁移提示与退出码 1"
+  enabled: true
+  timeout: 30
+  expect_exit: 1
+  cli_mode: true
+  stdout_expected: "expected/c-legacy.txt"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"-i:scel"'
+  - '"-o:self"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+- name: "C-json-success"
+  description: "--json 成功输出契约"
+  enabled: true
+  timeout: 30
+  expect_exit: 0
+  cli_mode: true
+  stdout_expected: "expected/c-json-success.json"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--json"'
+  - '"-i"'
+  - '"self"'
+  - '"-o"'
+  - '"self"'
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+- name: "C-json-unknown-format"
+  description: "--json 未知格式 error.code"
+  enabled: true
+  timeout: 30
+  expect_exit: 1
+  cli_mode: true
+  stdout_expected: "expected/c-json-unknown-format.json"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--json"'
+  - '"-i"'
+  - '"no-such-format"'
+  - '"-o"'
+  - '"self"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+- name: "C-json-missing-option"
+  description: "--json 缺少必填项 error.code"
+  enabled: true
+  timeout: 30
+  expect_exit: 1
+  cli_mode: true
+  stdout_expected: "expected/c-json-missing-option.json"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--json"'
+  - '"-o"'
+  - '"self"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+- name: "C-json-input-not-found"
+  description: "--json 输入不存在 error.code 与退出码 2"
+  enabled: true
+  timeout: 30
+  expect_exit: 2
+  cli_mode: true
+  stdout_expected: "expected/c-json-input-not-found.json"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--json"'
+  - '"-i"'
+  - '"self"'
+  - '"-o"'
+  - '"self"'
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/no-such-file.csv"'
+- name: "C-json-invalid-filter"
+  description: "--json 非法过滤 error.code"
+  enabled: true
+  timeout: 30
+  expect_exit: 1
+  cli_mode: true
+  stdout_expected: "expected/c-json-invalid-filter.json"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--json"'
+  - '"-i"'
+  - '"self"'
+  - '"-o"'
+  - '"self"'
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-f"'
+  - '"bogus:1"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+- name: "C-json-invalid-spec"
+  description: "--json 非法自定义格式 error.code"
+  enabled: true
+  timeout: 30
+  expect_exit: 1
+  cli_mode: true
+  stdout_expected: "expected/c-json-invalid-spec.json"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--json"'
+  - '"-i"'
+  - '"self"'
+  - '"-o"'
+  - '"self"'
+  - '"-F"'
+  - '"bad"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+- name: "C-json-invalid-rank"
+  description: "--json 非法词频 error.code"
+  enabled: true
+  timeout: 30
+  expect_exit: 1
+  cli_mode: true
+  stdout_expected: "expected/c-json-invalid-rank.json"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--json"'
+  - '"-i"'
+  - '"self"'
+  - '"-o"'
+  - '"self"'
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-r"'
+  - '"baidu"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+- name: "C-json-invalid-shuangpin"
+  description: "--json 非法双拼 error.code"
+  enabled: true
+  timeout: 30
+  expect_exit: 1
+  cli_mode: true
+  stdout_expected: "expected/c-json-invalid-shuangpin.json"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--json"'
+  - '"-i"'
+  - '"self"'
+  - '"-o"'
+  - '"self"'
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--shuangpin"'
+  - '"bogus"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+- name: "C-json-llm-no-key"
+  description: "-r llm 缺少 API Key 报错"
+  enabled: true
+  timeout: 30
+  expect_exit: 1
+  cli_mode: true
+  stdout_expected: "expected/c-json-llm-no-key.json"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--json"'
+  - '"-i"'
+  - '"self"'
+  - '"-o"'
+  - '"self"'
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-r"'
+  - '"llm"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+- name: "C-json-wetype-mode-invalid"
+  description: "--wetype-mode 非法值报错"
+  enabled: true
+  timeout: 30
+  expect_exit: 1
+  cli_mode: true
+  stdout_expected: "expected/c-json-wetype-mode-invalid.json"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--json"'
+  - '"-i"'
+  - '"self"'
+  - '"-o"'
+  - '"self"'
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+  - '"--wetype-mode"'
+  - '"bogus"'
+- name: "C-json-shuangpin-conflict"
+  description: "--shuangpin 与非拼音编码冲突"
+  enabled: true
+  timeout: 30
+  expect_exit: 1
+  cli_mode: true
+  stdout_expected: "expected/c-json-shuangpin-conflict.json"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--json"'
+  - '"-i"'
+  - '"self"'
+  - '"-o"'
+  - '"self"'
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+  - '"-t"'
+  - '"wubi"'
+  - '"--shuangpin"'
+  - '"xiaohe"'
+- name: "C-error-unknown-format"
+  description: "人类模式未知格式错误文本"
+  enabled: true
+  timeout: 30
+  expect_exit: 1
+  cli_mode: true
+  stdout_expected: "expected/c-error-unknown-format.txt"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"-i"'
+  - '"no-such-format"'
+  - '"-o"'
+  - '"self"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+- name: "C-error-missing-option"
+  description: "人类模式缺少必填项错误文本"
+  enabled: true
+  timeout: 30
+  expect_exit: 1
+  cli_mode: true
+  stdout_expected: "expected/c-error-missing-option.txt"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"-o"'
+  - '"self"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+- name: "C-error-input-not-found"
+  description: "人类模式输入不存在错误文本与退出码 2"
+  enabled: true
+  timeout: 30
+  expect_exit: 2
+  cli_mode: true
+  stdout_expected: "expected/c-error-input-not-found.txt"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"-i"'
+  - '"self"'
+  - '"-o"'
+  - '"self"'
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/no-such-file.csv"'
+- name: "C-error-invalid-filter"
+  description: "人类模式非法过滤错误文本"
+  enabled: true
+  timeout: 30
+  expect_exit: 1
+  cli_mode: true
+  stdout_expected: "expected/c-error-invalid-filter.txt"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"-i"'
+  - '"self"'
+  - '"-o"'
+  - '"self"'
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-f"'
+  - '"len:abc-10"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+- name: "C-error-invalid-shuangpin"
+  description: "人类模式非法双拼错误文本"
+  enabled: true
+  timeout: 30
+  expect_exit: 1
+  cli_mode: true
+  stdout_expected: "expected/c-error-invalid-shuangpin.txt"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"-i"'
+  - '"self"'
+  - '"-o"'
+  - '"self"'
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--shuangpin"'
+  - '"bogus"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+- name: "C-json-merge"
+  description: "--json 多文件合并输出契约"
+  enabled: true
+  timeout: 30
+  expect_exit: 0
+  cli_mode: true
+  stdout_expected: "expected/c-json-merge.json"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--json"'
+  - '"-i"'
+  - '"self"'
+  - '"-o"'
+  - '"self"'
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-O"'
+  - '"test-output/merge.out"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+  - '"test-cases/7-options/source/shuangpin.csv"'
+- name: "C-json-dir-output"
+  description: "--json 目录输出（逐文件导出）契约"
+  enabled: true
+  timeout: 30
+  expect_exit: 0
+  cli_mode: true
+  stdout_expected: "expected/c-json-dir-output.json"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--json"'
+  - '"-i"'
+  - '"self"'
+  - '"-o"'
+  - '"self"'
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-O"'
+  - '"test-output/dir-out/"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+  - '"test-cases/7-options/source/shuangpin.csv"'
+- name: "C-json-verbose"
+  description: "--json --verbose 退出码契约"
+  enabled: true
+  timeout: 30
+  expect_exit: 0
+  cli_mode: true
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--json"'
+  - '"--verbose"'
+  - '"-i"'
+  - '"self"'
+  - '"-o"'
+  - '"self"'
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+- name: "C-kill-ime-flag"
+  description: "--kill-ime 参数解析（不触发实机写入）"
+  enabled: true
+  timeout: 30
+  expect_exit: 0
+  cli_mode: true
+  stdout_expected: "expected/c-json-kill-ime.json"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--json"'
+  - '"-i"'
+  - '"self"'
+  - '"-o"'
+  - '"self"'
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+  - '"--kill-ime"'
+- name: "C-llm-options"
+  description: "-r llm 与 --llm-key/--llm-endpoint/--llm-model 参数接线（词条均已有词频，不触发网络）"
+  enabled: true
+  timeout: 30
+  expect_exit: 0
+  cli_mode: true
+  stdout_expected: "expected/c-json-llm-options.json"
+  tags:
+  - cli-contract
+  extra_args:
+  - '"--json"'
+  - '"-i"'
+  - '"self"'
+  - '"-o"'
+  - '"self"'
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-O"'
+  - '"test-output/contract.out"'
+  - '"test-cases/8-cli-contract/source/canon.csv"'
+  - '"-r"'
+  - '"llm"'
+  - '"--llm-key"'
+  - '"dummy"'
+  - '"--llm-endpoint"'
+  - '"http://127.0.0.1:1/v1"'
+  - '"--llm-model"'
+  - '"testmodel"'

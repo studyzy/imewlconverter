@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "ok": false,
+  "error": {
+    "code": "invalid-spec",
+    "message": "--shuangpin 仅适用于拼音编码，但当前编码类型为 Wubi86（由 -t/--code-type 或输出格式推断）。请改用 -t pinyin 或去掉 --shuangpin。"
+  }
+}

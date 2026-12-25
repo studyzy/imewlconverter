@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "ok": false,
+  "error": {
+    "code": "input-not-found",
+    "message": "输入文件不存在: test-cases/8-cli-contract/source/no-such-file.csv"
+  }
+}

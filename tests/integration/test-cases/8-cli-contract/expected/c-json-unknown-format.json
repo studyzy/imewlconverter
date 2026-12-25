@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "ok": false,
+  "error": {
+    "code": "unknown-format",
+    "target": "--input-format",
+    "message": "未知的输入格式: no-such-format"
+  }
+}
