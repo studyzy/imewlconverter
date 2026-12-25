@@ -10,7 +10,7 @@
 use std::io::{self, Stderr, Stdout, Write};
 
 use imewl_core::error::{CliError, ConversionError};
-use imewl_core::request::ConversionResult;
+use imewl_core::request::{ConversionResult, OutputInfo};
 use imewl_formats::registry::{Direction, FormatMetadata, export_formats, import_formats};
 use serde::Serialize;
 
@@ -113,6 +113,18 @@ fn format_lines(
     text.push('\n');
     for meta in formats {
         text.push_str(&format!("  {:<15} {}\n", meta.id, meta.name));
+    }
+}
+
+/// `--json` 成功输出的 `result.outputs` 契约：以 `-O` 原始路径为唯一条目，
+/// 目录输出也汇总为一条（总导出数）；`-O` 缺省时为空数组。
+pub fn json_outputs(output_path: Option<&str>, exported: usize) -> Vec<OutputInfo> {
+    match output_path {
+        Some(path) => vec![OutputInfo {
+            path: path.to_string(),
+            entries: exported,
+        }],
+        None => Vec::new(),
     }
 }
 

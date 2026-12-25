@@ -541,6 +541,6 @@ fn export_options_mapping() {
     p.wetype_mode = Some("bogus".into());
     let err = error(&p);
     assert_eq!(err.code, ErrorCode::InvalidSpec);
-    assert_eq!(err.target.as_deref(), Some("--wetype-mode"));
+    assert_eq!(err.target, None);
     assert_eq!(err.exit_code(), ExitCodes::USAGE_ERROR);
 }

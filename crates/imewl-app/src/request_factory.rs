@@ -457,9 +457,8 @@ pub fn parse_existing_data_mode(value: Option<&str>) -> Result<ExistingDataMode,
     match value.to_ascii_lowercase().as_str() {
         "merge" => Ok(ExistingDataMode::Merge),
         "replace" | "overwrite" => Ok(ExistingDataMode::Replace),
-        _ => Err(CliError::with_target(
+        _ => Err(CliError::new(
             ErrorCode::InvalidSpec,
-            "--wetype-mode",
             format!("--wetype-mode 只接受 merge 或 replace，实际为：{value}"),
         )),
     }

@@ -139,6 +139,47 @@ fn success_exits_zero_with_single_json_object() {
 }
 
 #[test]
+fn json_directory_output_collapses_to_single_entry() {
+    let mut result = ConversionResult {
+        imported_count: 9,
+        exported_count: 9,
+        ..Default::default()
+    };
+    result.outputs = vec![
+        OutputInfo {
+            path: "out-dir/canon.txt".to_string(),
+            entries: 6,
+        },
+        OutputInfo {
+            path: "out-dir/shuangpin.txt".to_string(),
+            entries: 3,
+        },
+    ];
+    let captured = execute(
+        &[
+            "--json",
+            "-i",
+            "self",
+            "-o",
+            "self",
+            "-O",
+            "out-dir/",
+            "canon.csv",
+            "shuangpin.csv",
+        ],
+        false,
+        false,
+        |_, _| Ok(result),
+    );
+    assert_eq!(captured.code, ExitCodes::SUCCESS);
+    let value: serde_json::Value = serde_json::from_str(&captured.stdout).unwrap();
+    let outputs = value["result"]["outputs"].as_array().unwrap();
+    assert_eq!(outputs.len(), 1);
+    assert_eq!(outputs[0]["path"], "out-dir/");
+    assert_eq!(outputs[0]["entries"], 9);
+}
+
+#[test]
 fn usage_error_exits_one() {
     // 缺少 --input-format 时 clap 层返回 Error(missing-option)。
     let captured = execute(&["--json"], false, false, |_, _| unreachable!());

@@ -11,7 +11,7 @@ use imewl_core::error::{CliError, ErrorCode, ExitCodes};
 use imewl_core::request::ConversionResult;
 
 use crate::cli::{CliArgs, CliOutcome, parse};
-use crate::output::{OutputWriter, human_error, json_failure};
+use crate::output::{OutputWriter, human_error, json_failure, json_outputs};
 use crate::progress::Progress;
 
 /// `--llm-key` 缺省环境变量。
@@ -165,8 +165,12 @@ where
             let result = guard_conversion(|| convert(&args, progress));
             let _ = progress.finish();
             match result {
-                Ok(result) => {
+                Ok(mut result) => {
                     let code = result.exit_code();
+                    if args.json {
+                        result.outputs =
+                            json_outputs(args.output.as_deref(), result.exported_count);
+                    }
                     let _ = output.write_success(&result);
                     (code, output)
                 }
