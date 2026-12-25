@@ -581,7 +581,7 @@ test_cases:
     format: self
   output:
     format: self
-    expected: "o-f-base.expected"
+    expected: "expected/o-f-base.expected"
   tags:
   - options
   extra_args:
@@ -596,7 +596,7 @@ test_cases:
     format: self
   output:
     format: self
-    expected: "o-f-order-123.expected"
+    expected: "expected/o-f-order-123.expected"
   tags:
   - options
   extra_args:
@@ -611,7 +611,7 @@ test_cases:
     format: self
   output:
     format: self
-    expected: "o-f-order-312.expected"
+    expected: "expected/o-f-order-312.expected"
   tags:
   - options
   extra_args:
@@ -626,7 +626,7 @@ test_cases:
     format: self
   output:
     format: self
-    expected: "o-f-word-only.expected"
+    expected: "expected/o-f-word-only.expected"
   tags:
   - options
   extra_args:
@@ -641,7 +641,7 @@ test_cases:
     format: self
   output:
     format: self
-    expected: "o-f-rank-only.expected"
+    expected: "expected/o-f-rank-only.expected"
   tags:
   - options
   extra_args:
@@ -656,7 +656,7 @@ test_cases:
     format: self
   output:
     format: self
-    expected: "o-f-short-spec.expected"
+    expected: "expected/o-f-short-spec.expected"
   tags:
   - options
   extra_args:
