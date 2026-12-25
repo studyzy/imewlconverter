@@ -1,0 +1,1078 @@
+// 深蓝词库转换 · 通用主题与基础控件（现代浅色 + 深蓝强调色）。
+// main-window.slint 与 dialogs.slint 通过 import 复用本文件，保持全部控件视觉一致。
+
+import { ScrollView } from "std-widgets.slint";
+
+export global Theme {
+    out property <color> bg: #f4f6fb;
+    out property <color> surface: #ffffff;
+    out property <color> surface-alt: #f8fafc;
+    out property <color> surface-tint: #f1f5fb;
+    out property <color> border: #e3e8f0;
+    out property <color> border-strong: #cbd5e1;
+    out property <color> text: #0f172a;
+    out property <color> text-secondary: #475569;
+    out property <color> text-muted: #64748b;
+    out property <color> accent: #1d4ed8;
+    out property <color> accent-hover: #2563eb;
+    out property <color> accent-pressed: #1e40af;
+    out property <color> accent-soft: #eef3ff;
+    out property <color> accent-border: #bfd3fb;
+    out property <color> danger: #dc2626;
+    out property <color> danger-hover: #ef4444;
+    out property <color> danger-pressed: #b91c1c;
+    out property <color> success: #16a34a;
+    out property <color> overlay: #0f172a73;
+    out property <length> radius: 14px;
+    out property <length> radius-sm: 8px;
+    out property <length> control-h: 36px;
+    out property <string> ui-font: "Microsoft YaHei UI";
+    out property <length> ui-font-size: 13px;
+
+    public function to-int(text: string) -> int {
+        return round(text.to-float());
+    }
+}
+
+// 控件行：横向布局默认把固定高度子控件顶对齐（cross-axis stretch），
+// 而文字/拉伸元素垂直居中，导致图标、标签、输入框互相错开。统一改为交叉轴居中。
+export component ControlRow inherits HorizontalLayout {
+    cross-axis-alignment: center;
+}
+
+// ---- 图标（统一 1.5px 线宽，颜色由 ink 指定）----
+
+export component Chevron inherits Path {
+    in property <color> ink: #64748b;
+    width: 10px;
+    height: 6px;
+    viewbox-width: 10;
+    viewbox-height: 6;
+    commands: "M 0 0 L 5 6 L 10 0";
+    stroke: ink;
+    stroke-width: 1.6px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+}
+
+export component CheckMark inherits Path {
+    in property <color> ink: #ffffff;
+    width: 12px;
+    height: 12px;
+    viewbox-width: 12;
+    viewbox-height: 12;
+    commands: "M 1 6 L 4.5 9.5 L 11 2.5";
+    stroke: ink;
+    stroke-width: 1.9px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+}
+
+export component CloseGlyph inherits Path {
+    in property <color> ink: #475569;
+    width: 12px;
+    height: 12px;
+    viewbox-width: 12;
+    viewbox-height: 12;
+    commands: "M 1 1 L 11 11 M 11 1 L 1 11";
+    stroke: ink;
+    stroke-width: 1.6px;
+    stroke-line-cap: round;
+    fill: transparent;
+}
+
+export component ArrowDownGlyph inherits Path {
+    in property <color> ink: #1d4ed8;
+    width: 12px;
+    height: 12px;
+    viewbox-width: 12;
+    viewbox-height: 12;
+    commands: "M 6 1.5 V 9.5 M 2.8 6.3 L 6 9.5 L 9.2 6.3";
+    stroke: ink;
+    stroke-width: 1.6px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+}
+
+export component IconPlay inherits Path {
+    in property <color> ink: #ffffff;
+    width: 12px;
+    height: 12px;
+    viewbox-width: 12;
+    viewbox-height: 12;
+    commands: "M 3 1.6 L 10.2 6 L 3 10.4 Z";
+    fill: ink;
+    stroke: transparent;
+}
+
+export component IconStop inherits Path {
+    in property <color> ink: #ffffff;
+    width: 12px;
+    height: 12px;
+    viewbox-width: 12;
+    viewbox-height: 12;
+    commands: "M 2.6 2.6 H 9.4 V 9.4 H 2.6 Z";
+    fill: ink;
+    stroke: transparent;
+}
+
+export component IconDoc inherits Path {
+    in property <color> ink: #1d4ed8;
+    width: 28px;
+    height: 28px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    commands: "M 6.5 3 H 13.5 L 18.5 8 V 19.8 C 18.5 20.6 17.8 21.3 17 21.3 H 6.5 C 5.7 21.3 5 20.6 5 19.8 V 4.5 C 5 3.7 5.7 3 6.5 3 Z M 13.5 3 V 8 H 18.5 M 8.3 12.5 H 14.8 M 8.3 16 H 13";
+    stroke: ink;
+    stroke-width: 1.7px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+}
+
+export component ArrowRightGlyph inherits Path {
+    in property <color> ink: #1d4ed8;
+    width: 12px;
+    height: 12px;
+    viewbox-width: 12;
+    viewbox-height: 12;
+    commands: "M 1.5 6 H 10.5 M 6.5 2 L 10.5 6 L 6.5 10";
+    stroke: ink;
+    stroke-width: 1.7px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+}
+
+export component IconSliders inherits Path {
+    in property <color> ink: #475569;
+    width: 16px;
+    height: 16px;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    commands: "M 2.4 4.5 H 6.2 M 6.2 4.5 H 13.6 M 2.4 11.5 H 10.6 M 10.6 11.5 H 13.6 M 6.2 2.4 V 6.6 M 10.6 9.4 V 13.6";
+    stroke: ink;
+    stroke-width: 1.5px;
+    stroke-line-cap: round;
+    fill: transparent;
+}
+
+// ---- 文字样式 ----
+
+export component SectionTitle inherits Text {
+    height: 24px;
+    vertical-stretch: 0;
+    font-family: Theme.ui-font;
+    font-size: 15px;
+    font-weight: 600;
+    color: Theme.text;
+    vertical-alignment: center;
+    horizontal-alignment: left;
+}
+
+export component FieldLabel inherits Text {
+    height: 18px;
+    vertical-stretch: 0;
+    font-family: Theme.ui-font;
+    font-size: 12px;
+    font-weight: 500;
+    color: Theme.text-secondary;
+    vertical-alignment: center;
+    horizontal-alignment: left;
+}
+
+export component HintText inherits Text {
+    vertical-stretch: 0;
+    font-family: Theme.ui-font;
+    font-size: 12px;
+    color: Theme.text-muted;
+    wrap: word-wrap;
+    horizontal-alignment: left;
+    vertical-alignment: center;
+}
+
+// ---- 基础控件 ----
+
+export component AppButton inherits Rectangle {
+    in property <string> text: "";
+    in property <bool> enabled: true;
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    in property <bool> soft: false;
+    in property <length> pad-x: 16px;
+    in property <length> min-w: 0px;
+    in property <length> h: Theme.control-h;
+    callback clicked();
+
+    height: root.h;
+    width: max(root.min-w, label.width + root.pad-x * 2);
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    background: !root.enabled ? #f1f5f9
+        : root.primary ? (touch.pressed ? Theme.accent-pressed : (touch.has-hover ? Theme.accent-hover : Theme.accent))
+        : root.danger ? (touch.pressed ? Theme.danger-pressed : (touch.has-hover ? Theme.danger-hover : Theme.danger))
+        : root.soft ? (touch.pressed ? #dbe6ff : (touch.has-hover ? #e2ebff : Theme.accent-soft))
+        : (touch.pressed ? #e8edf5 : (touch.has-hover ? Theme.surface-tint : Theme.surface));
+    border-color: !root.enabled ? Theme.border
+        : root.primary ? Theme.accent
+        : root.danger ? Theme.danger
+        : root.soft ? Theme.accent-border
+        : (touch.has-hover ? #9db6e8 : Theme.border-strong);
+
+    label := Text {
+        x: (parent.width - self.width) / 2;
+        y: 0px;
+        height: parent.height;
+        text: root.text;
+        font-family: Theme.ui-font;
+        font-size: Theme.ui-font-size;
+        font-weight: root.primary ? 600 : 400;
+        color: !root.enabled ? #94a3b8
+            : (root.primary || root.danger ? #ffffff
+            : root.soft ? Theme.accent
+            : Theme.text);
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        width: 100%;
+        height: 100%;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component AppTextBox inherits Rectangle {
+    in-out property <string> text: "";
+    in property <string> placeholder: "";
+    in property <bool> enabled: true;
+    in property <bool> read-only: false;
+    in property <bool> password: false;
+    in property <length> w: 240px;
+    in property <length> h: Theme.control-h;
+    callback edited(string);
+    callback accepted();
+
+    width: root.w;
+    height: root.h;
+    background: root.enabled ? Theme.surface : #f4f6fa;
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.border-strong;
+
+    input := TextInput {
+        x: 11px;
+        y: 0px;
+        width: parent.width - 22px;
+        height: parent.height;
+        text <=> root.text;
+        enabled: root.enabled;
+        read-only: root.read-only;
+        single-line: true;
+        input-type: root.password ? InputType.password : InputType.text;
+        font-family: Theme.ui-font;
+        font-size: Theme.ui-font-size;
+        color: root.enabled ? Theme.text : Theme.text-muted;
+        vertical-alignment: center;
+        selection-background-color: Theme.accent;
+        selection-foreground-color: #ffffff;
+        text-cursor-width: 1px;
+        edited => { root.edited(root.text); }
+        accepted => { root.accepted(); }
+    }
+
+    Text {
+        x: 11px;
+        y: 0px;
+        height: parent.height;
+        text: root.placeholder;
+        font-family: Theme.ui-font;
+        font-size: Theme.ui-font-size;
+        color: #94a3b8;
+        vertical-alignment: center;
+        visible: root.text == "" && root.placeholder != "" && !input.has-focus;
+    }
+
+}
+
+export component AppComboBox inherits Rectangle {
+    in property <[string]> model: ["（请选择）"];
+    in-out property <int> current-index: 0;
+    in property <bool> enabled: true;
+    in property <string> placeholder: "";
+    in property <length> w: 240px;
+    in property <length> h: Theme.control-h;
+    in property <length> popup-w: 0px;
+    in property <length> popup-max-h: 340px;
+    in property <bool> open-up: false;
+    in-out property <bool> open: false;
+    callback selected(int);
+
+    width: root.w;
+    height: root.h;
+    z: root.open ? 1200 : 0;
+    clip: false;
+    background: root.enabled ? Theme.surface : #f4f6fa;
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    border-color: root.open ? Theme.accent : (touch.has-hover && root.enabled ? #9db6e8 : Theme.border-strong);
+
+    Text {
+        x: 12px;
+        y: 0px;
+        width: parent.width - 40px;
+        height: parent.height;
+        text: (root.current-index >= 0 && root.current-index < root.model.length)
+            ? root.model[root.current-index] : root.placeholder;
+        font-family: Theme.ui-font;
+        font-size: Theme.ui-font-size;
+        color: !root.enabled ? Theme.text-muted
+            : (root.current-index <= 0 ? Theme.text-muted : Theme.text);
+        vertical-alignment: center;
+        horizontal-alignment: left;
+        overflow: elide;
+    }
+
+    Chevron {
+        x: parent.width - 24px;
+        y: (parent.height - 6px) / 2;
+        ink: root.open ? Theme.accent : (root.enabled ? Theme.text-secondary : Theme.text-muted);
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        width: 100%;
+        height: 100%;
+        mouse-cursor: pointer;
+        clicked => { root.open = !root.open; }
+    }
+
+    if root.open : Rectangle {
+        x: 0px;
+        y: root.open-up ? -(min(root.model.length * 32px + 12px, root.popup-max-h) + 4px) : root.height + 4px;
+        width: root.popup-w > 0px ? root.popup-w : root.width;
+        height: min(root.model.length * 32px + 12px, root.popup-max-h);
+        z: 1250;
+        background: Theme.surface;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #0f172a33;
+        drop-shadow-offset-y: 8px;
+
+        ScrollView {
+            width: 100%;
+            height: 100%;
+            vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+
+            VerticalLayout {
+                padding: 6px;
+                spacing: 0px;
+                alignment: start;
+
+                for item[index] in root.model : Rectangle {
+                    height: 32px;
+                    width: 100%;
+                    border-radius: 6px;
+                    background: index == root.current-index
+                        ? Theme.accent-soft
+                        : (item-touch.has-hover ? Theme.surface-tint : transparent);
+
+                    Text {
+                        x: 10px;
+                        y: 0px;
+                        width: parent.width - 38px;
+                        height: parent.height;
+                        text: item;
+                        font-family: Theme.ui-font;
+                        font-size: Theme.ui-font-size;
+                        font-weight: index == root.current-index ? 600 : 400;
+                        color: index == root.current-index ? Theme.accent : Theme.text;
+                        vertical-alignment: center;
+                        horizontal-alignment: left;
+                        overflow: elide;
+                    }
+
+                    if index == root.current-index : CheckMark {
+                        x: parent.width - 24px;
+                        y: (parent.height - 12px) / 2;
+                        ink: Theme.accent;
+                    }
+
+                    item-touch := TouchArea {
+                        width: 100%;
+                        height: 100%;
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.current-index = index;
+                            root.selected(index);
+                            root.open = false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component AppCheckBox inherits Rectangle {
+    in-out property <bool> checked: false;
+    in property <string> text: "";
+    in property <bool> enabled: true;
+    in property <length> min-w: 0px;
+    callback toggled();
+
+    height: 26px;
+    width: max(root.min-w, label.width + 28px);
+    background: transparent;
+
+    Rectangle {
+        x: 0px;
+        y: (parent.height - 18px) / 2;
+        width: 18px;
+        height: 18px;
+        border-radius: 5px;
+        border-width: 1px;
+        background: root.checked ? Theme.accent : (root.enabled ? Theme.surface : #f4f6fa);
+        border-color: root.checked ? Theme.accent : (touch.has-hover && root.enabled ? Theme.accent : (root.enabled ? Theme.border-strong : Theme.border));
+
+        if root.checked : CheckMark {
+            x: 3px;
+            y: 3px;
+        }
+    }
+
+    label := Text {
+        x: 28px;
+        y: 0px;
+        height: parent.height;
+        text: root.text;
+        font-family: Theme.ui-font;
+        font-size: Theme.ui-font-size;
+        color: root.enabled ? Theme.text : Theme.text-muted;
+        vertical-alignment: center;
+        horizontal-alignment: left;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        width: 100%;
+        height: 100%;
+        mouse-cursor: pointer;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled();
+        }
+    }
+}
+
+export component AppRadioButton inherits Rectangle {
+    in property <bool> checked: false;
+    in property <string> text: "";
+    in property <bool> enabled: true;
+    in property <length> min-w: 0px;
+    callback selected();
+
+    height: 26px;
+    width: max(root.min-w, label.width + 28px);
+    background: transparent;
+
+    Rectangle {
+        x: 0px;
+        y: (parent.height - 18px) / 2;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        border-width: 1px;
+        background: root.enabled ? Theme.surface : #f4f6fa;
+        border-color: root.checked ? Theme.accent : (touch.has-hover && root.enabled ? Theme.accent : Theme.border-strong);
+
+        if root.checked : Rectangle {
+            x: 4px;
+            y: 4px;
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            background: Theme.accent;
+        }
+    }
+
+    label := Text {
+        x: 28px;
+        y: 0px;
+        height: parent.height;
+        text: root.text;
+        font-family: Theme.ui-font;
+        font-size: Theme.ui-font-size;
+        color: root.enabled ? Theme.text : Theme.text-muted;
+        vertical-alignment: center;
+        horizontal-alignment: left;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        width: 100%;
+        height: 100%;
+        mouse-cursor: pointer;
+        clicked => { root.selected(); }
+    }
+}
+
+// 白底卡片：圆角 + 1px 浅边框 + 轻投影，内部按纵向布局排布子元素。
+export component Card inherits Rectangle {
+    vertical-stretch: 0;
+    in property <length> pad: 16px;
+    in property <length> gap: 10px;
+
+    background: Theme.surface;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-blur: 18px;
+    drop-shadow-color: #0f172a14;
+    drop-shadow-offset-y: 4px;
+
+    VerticalLayout {
+        padding: root.pad;
+        spacing: root.gap;
+        @children
+    }
+}
+
+// 对话框内的浅色分组面板（比 Card 更轻，不投影）。
+export component Panel inherits Rectangle {
+    vertical-stretch: 0;
+    in property <length> pad: 14px;
+    in property <length> gap: 10px;
+
+    background: Theme.surface-alt;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    VerticalLayout {
+        padding: root.pad;
+        spacing: root.gap;
+        @children
+    }
+}
+
+// 主操作按钮：开始转换 / 取消转换。
+export component ConvertButton inherits Rectangle {
+    in property <string> text: "开始转换";
+    in property <bool> enabled: true;
+    in property <bool> converting: false;
+    callback clicked();
+
+    height: 42px;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: !root.enabled ? #dbe3ee
+        : root.converting ? (touch.pressed ? #991b1b : Theme.danger)
+        : (touch.pressed ? Theme.accent-pressed : Theme.accent);
+    background: !root.enabled ? #e8edf5
+        : root.converting ? (touch.pressed ? #991b1b : (touch.has-hover ? Theme.danger-hover : Theme.danger))
+        : (touch.pressed ? @linear-gradient(180deg, #1e40af 0%, #1e3a8a 100%)
+            : (touch.has-hover ? @linear-gradient(180deg, #3b82f6 0%, #2563eb 100%)
+            : @linear-gradient(180deg, #2f6bf0 0%, #1d4ed8 100%)));
+    drop-shadow-blur: root.enabled && !touch.pressed ? 12px : 0px;
+    drop-shadow-color: root.converting ? #dc26264d : #1d4ed84d;
+    drop-shadow-offset-y: 3px;
+
+    ControlRow {
+        width: 100%;
+        height: 100%;
+        alignment: center;
+        spacing: 8px;
+        if root.converting : IconStop { ink: #ffffff; }
+        if !root.converting : IconPlay { ink: root.enabled ? #ffffff : #94a3b8; }
+        Text {
+            text: root.text;
+            font-family: Theme.ui-font;
+            font-size: 14px;
+            font-weight: 600;
+            color: root.enabled ? #ffffff : #94a3b8;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        width: 100%;
+        height: 100%;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// 单选项大卡片（简繁体转换的三选一）。
+export component ChoiceTile inherits Rectangle {
+    in property <bool> selected: false;
+    in property <string> title: "";
+    in property <string> subtitle: "";
+    in property <length> h: 88px;
+    callback clicked();
+
+    height: root.h;
+    horizontal-stretch: 1;
+    border-radius: 10px;
+    border-width: 1px;
+    background: root.selected ? Theme.accent-soft : (touch.has-hover ? Theme.surface : Theme.surface-alt);
+    border-color: root.selected ? Theme.accent : (touch.has-hover ? Theme.accent-border : Theme.border);
+
+    Rectangle {
+        x: 12px;
+        y: 12px;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        border-width: 1px;
+        background: Theme.surface;
+        border-color: root.selected ? Theme.accent : Theme.border-strong;
+        if root.selected : Rectangle {
+            x: 4px;
+            y: 4px;
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            background: Theme.accent;
+        }
+    }
+
+    Text {
+        x: 38px;
+        y: 10px;
+        width: parent.width - 48px;
+        height: 22px;
+        text: root.title;
+        font-family: Theme.ui-font;
+        font-size: 13px;
+        font-weight: 600;
+        color: root.selected ? Theme.accent : Theme.text;
+        vertical-alignment: center;
+        horizontal-alignment: left;
+        overflow: elide;
+    }
+
+    Text {
+        x: 12px;
+        y: 40px;
+        width: parent.width - 24px;
+        height: parent.height - 48px;
+        text: root.subtitle;
+        font-family: Theme.ui-font;
+        font-size: 12px;
+        color: Theme.text-muted;
+        wrap: word-wrap;
+        horizontal-alignment: left;
+        vertical-alignment: top;
+    }
+
+    touch := TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// 单选项行卡片（词频生成模式）。
+export component ModeRow inherits Rectangle {
+    in property <bool> selected: false;
+    in property <string> title: "";
+    in property <string> subtitle: "";
+    callback clicked();
+
+    height: 54px;
+    horizontal-stretch: 1;
+    border-radius: 10px;
+    border-width: 1px;
+    background: root.selected ? Theme.accent-soft : (touch.has-hover ? Theme.surface : Theme.surface-alt);
+    border-color: root.selected ? Theme.accent : (touch.has-hover ? Theme.accent-border : Theme.border);
+
+    Rectangle {
+        x: 14px;
+        y: (parent.height - 18px) / 2;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        border-width: 1px;
+        background: Theme.surface;
+        border-color: root.selected ? Theme.accent : Theme.border-strong;
+        if root.selected : Rectangle {
+            x: 4px;
+            y: 4px;
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            background: Theme.accent;
+        }
+    }
+
+    VerticalLayout {
+        x: 42px;
+        y: 0px;
+        width: parent.width - 54px;
+        height: parent.height;
+        alignment: center;
+        spacing: 2px;
+        Text {
+            text: root.title;
+            font-family: Theme.ui-font;
+            font-size: 13px;
+            font-weight: 600;
+            color: root.selected ? Theme.accent : Theme.text;
+            horizontal-alignment: left;
+        }
+        Text {
+            text: root.subtitle;
+            font-family: Theme.ui-font;
+            font-size: 11px;
+            color: Theme.text-muted;
+            horizontal-alignment: left;
+            overflow: elide;
+        }
+    }
+
+    touch := TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// 顶栏菜单按钮：只负责展开/收起，面板由调用方在根层级渲染。
+export component MenuTrigger inherits Rectangle {
+    in property <string> label: "";
+    in property <bool> open: false;
+    in property <bool> show-icon: false;
+    in property <length> w: 104px;
+    callback clicked();
+
+    width: root.w;
+    height: 34px;
+    border-radius: Theme.radius-sm;
+    background: root.open ? Theme.accent-soft : (touch.has-hover ? Theme.surface-tint : transparent);
+
+    ControlRow {
+        width: 100%;
+        height: 100%;
+        alignment: center;
+        spacing: 6px;
+        if root.show-icon : IconSliders { ink: root.open ? Theme.accent : Theme.text-secondary; }
+        Text {
+            text: root.label;
+            font-family: Theme.ui-font;
+            font-size: Theme.ui-font-size;
+            font-weight: root.open ? 600 : 400;
+            color: root.open ? Theme.accent : Theme.text;
+            vertical-alignment: center;
+        }
+        Chevron {
+            ink: root.open ? Theme.accent : Theme.text-muted;
+        }
+    }
+
+    touch := TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// 菜单面板：勾选项 + 分隔线，由调用方在根层级定位。
+export component MenuPanel inherits Rectangle {
+    in property <[string]> items;
+    in property <[bool]> checked: [];
+    in property <[string]> action-ids: [];
+    callback activated(string);
+
+    background: Theme.surface;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-blur: 28px;
+    drop-shadow-color: #0f172a38;
+    drop-shadow-offset-y: 10px;
+
+    VerticalLayout {
+        padding: 6px;
+        spacing: 0px;
+        alignment: start;
+
+        for label[index] in root.items : Rectangle {
+            height: label == "—" ? 13px : 34px;
+            width: 100%;
+            border-radius: 7px;
+            background: label != "—" && item-touch.has-hover ? Theme.surface-tint : transparent;
+
+            if label == "—" : Rectangle {
+                x: 8px;
+                y: 6px;
+                width: parent.width - 16px;
+                height: 1px;
+                background: Theme.border;
+            }
+
+            if label != "—" : Rectangle {
+                x: 10px;
+                y: (parent.height - 16px) / 2;
+                width: 16px;
+                height: 16px;
+                border-radius: 4px;
+                if index < root.checked.length && root.checked[index] : CheckMark {
+                    x: 2px;
+                    y: 2px;
+                    ink: Theme.accent;
+                }
+            }
+
+            if label != "—" : Text {
+                x: 34px;
+                y: 0px;
+                width: parent.width - 46px;
+                height: parent.height;
+                text: label;
+                font-family: Theme.ui-font;
+                font-size: Theme.ui-font-size;
+                font-weight: index < root.checked.length && root.checked[index] ? 600 : 400;
+                color: index < root.checked.length && root.checked[index] ? Theme.accent : Theme.text;
+                vertical-alignment: center;
+                horizontal-alignment: left;
+                overflow: elide;
+            }
+
+            item-touch := TouchArea {
+                enabled: label != "—";
+                width: 100%;
+                height: 100%;
+                mouse-cursor: pointer;
+                clicked => {
+                    if index < root.action-ids.length {
+                        root.activated(root.action-ids[index]);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// 模态弹窗：遮罩 + 居中卡片 + 标题栏（可选徽标）+ 内容区（@children）。
+export component DialogCard inherits Rectangle {
+    in property <string> title: "";
+    in property <string> badge: "";
+    in property <length> card-w: 480px;
+    in property <length> card-h: 360px;
+    callback close-requested();
+
+    width: 100%;
+    height: 100%;
+    z: 1000;
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.overlay;
+    }
+    TouchArea {
+        width: 100%;
+        height: 100%;
+    }
+
+    card := Rectangle {
+        x: (parent.width - min(root.card-w, parent.width - 48px)) / 2;
+        y: (parent.height - min(root.card-h, parent.height - 48px)) / 2;
+        width: min(root.card-w, parent.width - 48px);
+        height: min(root.card-h, parent.height - 48px);
+        background: Theme.surface;
+        border-radius: 14px;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 36px;
+        drop-shadow-color: #0f172a4d;
+        drop-shadow-offset-y: 14px;
+
+        VerticalLayout {
+            padding: 0px;
+            spacing: 0px;
+
+            ControlRow {
+                padding-left: 22px;
+                padding-right: 12px;
+                padding-top: 13px;
+                padding-bottom: 13px;
+                spacing: 10px;
+
+                if root.badge != "" : Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 8px;
+                    background: Theme.accent-soft;
+                    border-width: 1px;
+                    border-color: Theme.accent-border;
+                    Text {
+                        text: root.badge;
+                        width: 100%;
+                        height: 100%;
+                        font-family: Theme.ui-font;
+                        font-size: 13px;
+                        font-weight: 600;
+                        color: Theme.accent;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                Text {
+                    text: root.title;
+                    font-family: Theme.ui-font;
+                    font-size: 16px;
+                    font-weight: 600;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-alignment: left;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                }
+
+                Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    border-radius: 8px;
+                    background: close-touch.has-hover ? Theme.surface-tint : transparent;
+
+                    CloseGlyph {
+                        x: (parent.width - 12px) / 2;
+                        y: (parent.height - 12px) / 2;
+                        ink: close-touch.has-hover ? Theme.text : Theme.text-secondary;
+                    }
+
+                    close-touch := TouchArea {
+                        width: 100%;
+                        height: 100%;
+                        mouse-cursor: pointer;
+                        clicked => { root.close-requested(); }
+                    }
+                }
+            }
+
+            Rectangle {
+                height: 1px;
+                background: Theme.border;
+            }
+
+            VerticalLayout {
+                vertical-stretch: 1;
+                padding: 0px;
+                spacing: 0px;
+                @children
+            }
+        }
+    }
+}
+
+// 弹窗底部按钮栏：分隔线 + 右对齐的取消/确定。
+export component DialogFooter inherits VerticalLayout {
+    in property <bool> show-cancel: true;
+    in property <string> ok-text: "确定";
+    in property <string> cancel-text: "取消";
+    callback accepted();
+    callback cancelled();
+
+    padding: 0px;
+    spacing: 0px;
+
+    Rectangle {
+        height: 1px;
+        background: Theme.border;
+    }
+
+    ControlRow {
+        padding-left: 22px;
+        padding-right: 22px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 10px;
+        alignment: end;
+
+        AppButton {
+            text: root.cancel-text;
+            min-w: 88px;
+            visible: root.show-cancel;
+            clicked => { root.cancelled(); }
+        }
+        AppButton {
+            text: root.ok-text;
+            primary: true;
+            min-w: 96px;
+            clicked => { root.accepted(); }
+        }
+    }
+}
+
+
+// 转换选项入口按钮（徽标 + 文案），主界面格式卡片内使用。
+export component OptionButton inherits Rectangle {
+    in property <string> badge: "";
+    in property <string> text: "";
+    in property <length> w: 122px;
+    callback clicked();
+
+    width: root.w;
+    height: 30px;
+    border-radius: 8px;
+    border-width: 1px;
+    background: touch.has-hover ? Theme.accent-soft : Theme.surface-alt;
+    border-color: touch.has-hover ? Theme.accent-border : Theme.border;
+
+    ControlRow {
+        x: 8px;
+        y: 0px;
+        width: parent.width - 16px;
+        height: parent.height;
+        spacing: 6px;
+
+        Rectangle {
+            width: 18px;
+            height: 18px;
+            border-radius: 5px;
+            background: Theme.accent-soft;
+            border-width: 1px;
+            border-color: Theme.accent-border;
+            Text {
+                text: root.badge;
+                width: 100%;
+                height: 100%;
+                font-family: Theme.ui-font;
+                font-size: 10px;
+                font-weight: 600;
+                color: Theme.accent;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        Text {
+            text: root.text;
+            font-family: Theme.ui-font;
+            font-size: 12px;
+            color: touch.has-hover ? Theme.accent : Theme.text-secondary;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}

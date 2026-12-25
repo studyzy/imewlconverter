@@ -27,7 +27,37 @@ pub fn push_state(ui: &MainWindow, state: &AppState) {
     ui.set_progress(state.progress_ratio());
     ui.set_converting(state.converting);
     ui.set_status_text(state.status.as_str().into());
-    ui.set_preview_text(state.preview.as_str().into());
+    ui.set_preview_text(preview_display_text(state.preview.as_str()));
+    push_input_hints(ui, state);
+}
+
+/// 仅刷新“源文件提示 + 转换按钮可用态”。路径框逐字编辑时不回写 file-paths，
+/// 避免覆盖用户正在输入的内容与光标位置。
+pub fn push_input_hints(ui: &MainWindow, state: &AppState) {
+    let summary = match state.input_files.len() {
+        0 => "可直接把词库文件拖入窗口".to_string(),
+        1 => "已选择 1 个文件".to_string(),
+        n => format!("已选择 {n} 个文件"),
+    };
+    ui.set_file_summary(summary.into());
+    ui.set_can_convert(state.can_convert());
+}
+
+/// 展示层预览上限：Slint 的 `Text`（word-wrap）对超长文本布局极慢，
+/// 大词库的首尾各 10 万字符预览会把界面卡死，连带挡住保存对话框。
+/// 只限制显示内容；完整结果仍由保存对话框按 `export_data` 原始字节写出。
+const PREVIEW_DISPLAY_CHARS: usize = 20_000;
+const PREVIEW_DISPLAY_MORE: &str =
+    "\n\n……（预览内容过长，仅显示前 20000 字符；完整结果请保存到文件）\n";
+
+pub fn preview_display_text(text: &str) -> SharedString {
+    let mut chars = text.chars();
+    let head: String = chars.by_ref().take(PREVIEW_DISPLAY_CHARS).collect();
+    if chars.next().is_some() {
+        format!("{head}{PREVIEW_DISPLAY_MORE}").into()
+    } else {
+        head.into()
+    }
 }
 
 /// 从视图读回用户交互产生的状态（下拉/开关回调中调用）。

@@ -1,0 +1,1224 @@
+// 深蓝词库转换 · 全部模态对话框。
+// 通过 import 复用 widgets.slint 的主题、控件与弹窗外壳；属性名与回调名与 main-window.slint 绑定一致。
+
+import { ScrollView } from "std-widgets.slint";
+import {
+    Theme, ControlRow, Panel, SectionTitle, FieldLabel, HintText,
+    AppButton, AppTextBox, AppComboBox, AppCheckBox, AppRadioButton,
+    ChoiceTile, ModeRow, DialogCard, DialogFooter,
+} from "widgets.slint";
+
+// ---- 格式配置对话框 ----
+
+export component ChineseConversionDialog inherits DialogCard {
+    in-out property <int> index: 0;
+    callback accepted();
+    callback cancelled();
+    title: "简繁体转换设置";
+    badge: "繁";
+    card-w: 600px;
+    card-h: 292px;
+
+    VerticalLayout {
+        padding: 0px;
+        spacing: 0px;
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 12px;
+            vertical-stretch: 1;
+            z: 1200;
+
+            ControlRow {
+                spacing: 10px;
+                ChoiceTile {
+                    selected: root.index == 0;
+                    title: "不转换";
+                    subtitle: "保留原文，不做简繁转换";
+                    clicked => { root.index = 0; }
+                }
+                ChoiceTile {
+                    selected: root.index == 1;
+                    title: "转为繁体";
+                    subtitle: "简体中文 → 繁体中文";
+                    clicked => { root.index = 1; }
+                }
+                ChoiceTile {
+                    selected: root.index == 2;
+                    title: "转为简体";
+                    subtitle: "繁体中文 → 简体中文";
+                    clicked => { root.index = 2; }
+                }
+            }
+
+            HintText { text: "转换在导出前自动完成，可随时在“高级设置 → 简繁体转换设置”中修改。"; }
+            Rectangle { vertical-stretch: 1; }
+        }
+
+        DialogFooter {
+            accepted => { root.accepted(); }
+            cancelled => { root.cancelled(); }
+        }
+    }
+}
+
+export component RimeDialog inherits DialogCard {
+    in-out property <int> code-index: 0;
+    in-out property <int> os-index: 0;
+    property <bool> code-open: false;
+    callback accepted();
+    callback cancelled();
+    title: "Rime 输入法编码设置";
+    badge: "码";
+    card-w: 520px;
+    card-h: 266px;
+
+    VerticalLayout {
+        padding: 0px;
+        spacing: 0px;
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            vertical-stretch: 1;
+            z: 1200;
+
+            ControlRow {
+                spacing: 12px;
+                z: root.code-open ? 1200 : 0;
+                FieldLabel { text: "编码类型"; width: 84px; }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: Theme.control-h;
+                    AppComboBox {
+                        width: 100%;
+                        model: ["拼音", "五笔", "注音", "仓颉", "其他"];
+                        current-index <=> root.code-index;
+                        open <=> root.code-open;
+                    }
+                }
+            }
+
+            ControlRow {
+                spacing: 12px;
+                FieldLabel { text: "目标系统"; width: 84px; }
+                AppRadioButton { text: "Windows"; min-w: 100px; checked: root.os-index == 0; selected => { root.os-index = 0; } }
+                AppRadioButton { text: "macOS"; min-w: 88px; checked: root.os-index == 1; selected => { root.os-index = 1; } }
+                AppRadioButton { text: "Linux"; min-w: 84px; checked: root.os-index == 2; selected => { root.os-index = 2; } }
+                Rectangle { horizontal-stretch: 1; }
+            }
+
+            Rectangle { vertical-stretch: 1; }
+        }
+
+        DialogFooter {
+            accepted => { root.accepted(); }
+            cancelled => { root.cancelled(); }
+        }
+    }
+}
+
+export component ErbiDialog inherits DialogCard {
+    in-out property <int> code-index: 1;
+    property <bool> code-open: false;
+    callback accepted();
+    callback cancelled();
+    title: "二笔输入法编码设置";
+    badge: "码";
+    card-w: 500px;
+    card-h: 222px;
+
+    VerticalLayout {
+        padding: 0px;
+        spacing: 0px;
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            vertical-stretch: 1;
+            z: 1200;
+
+            ControlRow {
+                spacing: 12px;
+                z: root.code-open ? 1200 : 0;
+                FieldLabel { text: "编码类型"; width: 84px; }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: Theme.control-h;
+                    AppComboBox {
+                        width: 100%;
+                        model: ["青松二笔", "超强二笔", "超强音形", "现代二笔"];
+                        current-index <=> root.code-index;
+                        open <=> root.code-open;
+                    }
+                }
+            }
+
+            Rectangle { vertical-stretch: 1; }
+        }
+
+        DialogFooter {
+            accepted => { root.accepted(); }
+            cancelled => { root.cancelled(); }
+        }
+    }
+}
+
+export component XiaoxiaoDialog inherits DialogCard {
+    in-out property <int> code-index: 3;
+    property <bool> code-open: false;
+    callback accepted();
+    callback cancelled();
+    title: "小小输入法编码设置";
+    badge: "码";
+    card-w: 500px;
+    card-h: 222px;
+
+    VerticalLayout {
+        padding: 0px;
+        spacing: 0px;
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            vertical-stretch: 1;
+            z: 1200;
+
+            ControlRow {
+                spacing: 12px;
+                z: root.code-open ? 1200 : 0;
+                FieldLabel { text: "编码类型"; width: 84px; }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: Theme.control-h;
+                    AppComboBox {
+                        width: 100%;
+                        model: ["五笔", "郑码", "二笔", "拼音", "其他"];
+                        current-index <=> root.code-index;
+                        open <=> root.code-open;
+                    }
+                }
+            }
+
+            Rectangle { vertical-stretch: 1; }
+        }
+
+        DialogFooter {
+            accepted => { root.accepted(); }
+            cancelled => { root.cancelled(); }
+        }
+    }
+}
+
+export component Ld2Dialog inherits DialogCard {
+    in-out property <int> encoding-index: 1;
+    property <bool> encoding-open: false;
+    callback accepted();
+    callback cancelled();
+    title: "Ld2 编码设置";
+    badge: "码";
+    card-w: 540px;
+    card-h: 284px;
+
+    VerticalLayout {
+        padding: 0px;
+        spacing: 0px;
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            vertical-stretch: 1;
+            z: 1200;
+
+            ControlRow {
+                spacing: 12px;
+                z: root.encoding-open ? 1200 : 0;
+                FieldLabel { text: "词汇编码"; width: 84px; }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: Theme.control-h;
+                    AppComboBox {
+                        width: 100%;
+                        model: ["Unicode", "UTF-8", "GB18030", "GBK", "Big5", "UnicodeFFFE", "ASCII"];
+                        current-index <=> root.encoding-index;
+                        open <=> root.encoding-open;
+                    }
+                }
+            }
+
+            HintText { text: "不同的词典可能使用不同的编码，如果导出后是乱码，请换一种编码再试一试。"; }
+            Rectangle { vertical-stretch: 1; }
+        }
+
+        DialogFooter {
+            accepted => { root.accepted(); }
+            cancelled => { root.cancelled(); }
+        }
+    }
+}
+
+export component PinyinDialog inherits DialogCard {
+    in-out property <int> scheme-index: 0;
+    property <bool> scheme-open: false;
+    callback accepted();
+    callback cancelled();
+    title: "拼音配置设置";
+    badge: "拼";
+    card-w: 540px;
+    card-h: 266px;
+
+    VerticalLayout {
+        padding: 0px;
+        spacing: 0px;
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            vertical-stretch: 1;
+            z: 1200;
+
+            ControlRow {
+                spacing: 12px;
+                z: root.scheme-open ? 1200 : 0;
+                FieldLabel { text: "编码方案"; width: 84px; }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: Theme.control-h;
+                    AppComboBox {
+                        width: 100%;
+                        model: ["全拼", "微软双拼", "小鹤双拼", "智能ABC", "自然码", "拼音加加", "星空键道", "大牛双拼", "小浪双拼", "紫光拼音", "用户自定义短语"];
+                        current-index <=> root.scheme-index;
+                        open <=> root.scheme-open;
+                    }
+                }
+            }
+
+            HintText { text: "选择生成拼音编码时使用的方案：全拼，或按对应的双拼规则生成编码。"; }
+            Rectangle { vertical-stretch: 1; }
+        }
+
+        DialogFooter {
+            accepted => { root.accepted(); }
+            cancelled => { root.cancelled(); }
+        }
+    }
+}
+
+export component PhraseDialog inherits DialogCard {
+    in-out property <int> preset-index: 0;
+    property <bool> code-open: false;
+    in-out property <string> user-format: "编码<排序位置>短语";
+    in-out property <int> code-index: 0;
+    callback accepted();
+    callback cancelled();
+    title: "自定义短语格式设置";
+    badge: "短";
+    card-w: 560px;
+    card-h: 404px;
+
+    VerticalLayout {
+        padding: 0px;
+        spacing: 0px;
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            vertical-stretch: 1;
+            z: 1200;
+
+            Panel {
+                pad: 14px;
+                gap: 8px;
+                AppRadioButton { text: "搜狗：编码,排序位置=短语"; checked: root.preset-index == 0; selected => { root.preset-index = 0; } }
+                AppRadioButton { text: "QQ：编码=排序位置,短语"; checked: root.preset-index == 1; selected => { root.preset-index = 1; } }
+                AppRadioButton { text: "百度：排序位置,编码=短语"; checked: root.preset-index == 2; selected => { root.preset-index = 2; } }
+                ControlRow {
+                    spacing: 12px;
+                    AppRadioButton { text: "自定义格式"; min-w: 112px; checked: root.preset-index == 3; selected => { root.preset-index = 3; } }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: Theme.control-h;
+                        AppTextBox {
+                            width: 100%;
+                            text <=> root.user-format;
+                            placeholder: "编码<排序位置>短语";
+                            enabled: root.preset-index == 3;
+                        }
+                    }
+                }
+            }
+
+            ControlRow {
+                spacing: 12px;
+                z: root.code-open ? 1200 : 0;
+                FieldLabel { text: "默认编码"; width: 84px; }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: Theme.control-h;
+                    AppComboBox {
+                        width: 100%;
+                        model: ["用户自定义短语", "拼音", "五笔", "拼音首字母"];
+                        current-index <=> root.code-index;
+                        open <=> root.code-open;
+                    }
+                }
+            }
+
+            Rectangle { vertical-stretch: 1; }
+        }
+
+        DialogFooter {
+            accepted => { root.accepted(); }
+            cancelled => { root.cancelled(); }
+        }
+    }
+}
+
+export component SelfDefiningDialog inherits DialogCard {
+    in-out property <int> code-type-index: 0;
+    in-out property <int> code-format-index: 0;
+    in-out property <string> encode-path: "";
+    in-out property <int> text-encoding-index: 1;
+    in-out property <bool> include-code: true;
+    in-out property <bool> include-rank: true;
+    in-out property <int> order-code: 1;
+    in-out property <int> order-hanzi: 2;
+    in-out property <int> order-rank: 3;
+    in-out property <bool> split-before: false;
+    in-out property <bool> split-behind: false;
+    in-out property <int> code-split-index: 3;
+    in-out property <int> field-split-index: 0;
+    in-out property <int> line-split-index: 0;
+    in-out property <string> code-format-text: "";
+    in-out property <string> sample-result: "示例: 编码 汉字 词频";
+    property <bool> code-split-open: false;
+    property <bool> field-split-open: false;
+    property <bool> line-split-open: false;
+    property <bool> text-encoding-open: false;
+    property <bool> code-type-open: false;
+    property <bool> code-format-open: false;
+    callback accepted();
+    callback cancelled();
+    callback browse-encode();
+    title: "自定义词库编码";
+    badge: "定";
+    card-w: 800px;
+    card-h: 640px;
+
+    VerticalLayout {
+        padding: 0px;
+        spacing: 0px;
+
+        VerticalLayout {
+            padding: 18px;
+            spacing: 12px;
+            vertical-stretch: 1;
+            z: 1200;
+
+            Panel {
+                pad: 14px;
+                gap: 10px;
+                z: root.code-split-open || root.field-split-open || root.line-split-open || root.text-encoding-open ? 1200 : 0;
+
+                HintText { text: "若不使用拼音，编码文件中每行一个汉字和编码，格式形如：“深<Tab>shen”。"; }
+
+                HorizontalLayout {
+                    spacing: 16px;
+
+                    VerticalLayout {
+                        spacing: 10px;
+                        width: 112px;
+                        AppCheckBox { text: "包含编码"; checked <=> root.include-code; }
+                        AppCheckBox { text: "包含词频"; checked <=> root.include-rank; }
+                        Rectangle { vertical-stretch: 1; }
+                    }
+
+                    Panel {
+                        pad: 12px;
+                        gap: 6px;
+                        width: 190px;
+                        FieldLabel { text: "词条排序"; font-weight: 600; color: Theme.text; }
+                        ControlRow {
+                            spacing: 8px;
+                            FieldLabel { text: "编码"; width: 36px; }
+                            AppTextBox { w: 72px; h: 32px; text: root.order-code; edited(t) => { root.order-code = Theme.to-int(t); } }
+                        }
+                        ControlRow {
+                            spacing: 8px;
+                            FieldLabel { text: "汉字"; width: 36px; }
+                            AppTextBox { w: 72px; h: 32px; text: root.order-hanzi; edited(t) => { root.order-hanzi = Theme.to-int(t); } }
+                        }
+                        ControlRow {
+                            spacing: 8px;
+                            FieldLabel { text: "词频"; width: 36px; }
+                            AppTextBox { w: 72px; h: 32px; text: root.order-rank; edited(t) => { root.order-rank = Theme.to-int(t); } }
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: 8px;
+                        horizontal-stretch: 1;
+
+                        ControlRow {
+                            spacing: 8px;
+                            z: root.code-split-open ? 1200 : 0;
+                            FieldLabel { text: "每个编码之间的分隔符"; horizontal-stretch: 1; }
+                            AppComboBox { w: 108px; model: ["空格", "'", "|", ",", "Tab", "无"]; current-index <=> root.code-split-index; open <=> root.code-split-open; }
+                        }
+                        ControlRow {
+                            spacing: 8px;
+                            z: root.field-split-open ? 1200 : 0;
+                            FieldLabel { text: "编码汉字词频之间的分隔符"; horizontal-stretch: 1; }
+                            AppComboBox { w: 108px; model: ["空格", "'", "|", ",", "Tab"]; current-index <=> root.field-split-index; open <=> root.field-split-open; }
+                        }
+                        ControlRow {
+                            spacing: 8px;
+                            z: root.line-split-open ? 1200 : 0;
+                            FieldLabel { text: "换行符"; horizontal-stretch: 1; }
+                            AppComboBox { w: 108px; model: ["\\r\\n", "\\r", "\\n"]; current-index <=> root.line-split-index; open <=> root.line-split-open; }
+                        }
+                        ControlRow {
+                            spacing: 16px;
+                            AppCheckBox { text: "编码前带分隔符"; checked <=> root.split-before; }
+                            AppCheckBox { text: "编码后带分隔符"; checked <=> root.split-behind; }
+                            Rectangle { horizontal-stretch: 1; }
+                        }
+                    }
+                }
+
+                if root.code-type-index == 1 : ControlRow {
+                    spacing: 8px;
+                    z: root.text-encoding-open ? 1200 : 0;
+                    FieldLabel { text: "编码文件"; width: 60px; }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: Theme.control-h;
+                        AppTextBox { width: 100%; text <=> root.encode-path; placeholder: "选择编码文件"; }
+                    }
+                    AppButton { text: "浏览…"; min-w: 84px; clicked => { root.browse-encode(); } }
+                    AppComboBox {
+                        w: 136px;
+                        model: ["Unicode", "UTF-8", "GB18030", "GBK", "Big5", "UnicodeFFFE", "ASCII"];
+                        current-index <=> root.text-encoding-index;
+                        open <=> root.text-encoding-open;
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 12px;
+                vertical-stretch: 1;
+
+                Panel {
+                    pad: 14px;
+                    gap: 10px;
+                    width: 300px;
+                    z: root.code-type-open || root.code-format-open ? 1200 : 0;
+                    SectionTitle { text: "编码设置"; }
+                    ControlRow {
+                        spacing: 10px;
+                        z: root.code-type-open ? 1200 : 0;
+                        FieldLabel { text: "编码来源"; width: 76px; }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: Theme.control-h;
+                            AppComboBox {
+                                width: 100%;
+                                model: ["拼音编码", "自定义编码"];
+                                current-index <=> root.code-type-index;
+                                open <=> root.code-type-open;
+                            }
+                        }
+                    }
+                    ControlRow {
+                        spacing: 10px;
+                        z: root.code-format-open ? 1200 : 0;
+                        FieldLabel { text: "词语编码规则"; width: 92px; }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: Theme.control-h;
+                            AppComboBox {
+                                width: 100%;
+                                model: ["拼音规则", "五笔规则", "自定义规则"];
+                                current-index <=> root.code-format-index;
+                                open <=> root.code-format-open;
+                            }
+                        }
+                    }
+                    if root.code-format-index != 0 : HintText { text: root.code-format-text; }
+                    Rectangle { vertical-stretch: 1; }
+                }
+
+                Panel {
+                    pad: 12px;
+                    gap: 8px;
+                    horizontal-stretch: 1;
+                    FieldLabel { text: "源内容"; font-weight: 600; color: Theme.text; }
+                    Text {
+                        text: "深\n深蓝\n深蓝词\n深蓝词库\n深蓝词库转\n深蓝词库转换";
+                        font-family: Theme.ui-font;
+                        font-size: Theme.ui-font-size;
+                        line-height-factor: 1.4;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                        horizontal-alignment: left;
+                        vertical-alignment: top;
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    AppButton {
+                        text: "→";
+                        min-w: 44px;
+                        pad-x: 8px;
+                        clicked => { root.sample-result = "示例: 编码 汉字 词频"; }
+                    }
+                }
+
+                Panel {
+                    pad: 12px;
+                    gap: 8px;
+                    horizontal-stretch: 1;
+                    FieldLabel { text: "结果"; font-weight: 600; color: Theme.text; }
+                    Text {
+                        text: root.sample-result;
+                        font-family: Theme.ui-font;
+                        font-size: Theme.ui-font-size;
+                        line-height-factor: 1.4;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                        horizontal-alignment: left;
+                        vertical-alignment: top;
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                }
+            }
+        }
+
+        DialogFooter {
+            accepted => { root.accepted(); }
+            cancelled => { root.cancelled(); }
+        }
+    }
+}
+
+export component FilterConfigDialog inherits DialogCard {
+    in-out property <bool> no-filter: false;
+    in-out property <int> word-length-from: 1;
+    in-out property <int> word-length-to: 9999;
+    in-out property <int> word-rank-from: 1;
+    in-out property <int> word-rank-to: 999999;
+    in-out property <int> word-rank-percentage: 100;
+    in-out property <bool> ignore-english: false;
+    in-out property <bool> ignore-number: false;
+    in-out property <bool> ignore-space: false;
+    in-out property <bool> ignore-punctuation: false;
+    in-out property <bool> ignore-no-alphabet-code: false;
+    in-out property <bool> ignore-first-cjk: false;
+    in-out property <bool> replace-english: false;
+    in-out property <bool> replace-number: false;
+    in-out property <bool> replace-space: false;
+    in-out property <bool> replace-punctuation: false;
+    in-out property <bool> keep-english: true;
+    in-out property <bool> keep-number: false;
+    in-out property <bool> keep-punctuation: false;
+    in-out property <bool> keep-english-alt: false;
+    in-out property <bool> keep-number-alt: true;
+    in-out property <bool> keep-punctuation-alt: true;
+    in-out property <bool> keep-space: false;
+    in-out property <bool> keep-space-alt: true;
+    in-out property <bool> full-width: true;
+    in-out property <bool> chs-number: false;
+    in-out property <bool> prefix-english: true;
+    callback accepted();
+    callback cancelled();
+    title: "词条过滤设置";
+    badge: "滤";
+    card-w: 900px;
+    card-h: 580px;
+
+    VerticalLayout {
+        padding: 0px;
+        spacing: 0px;
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 12px;
+            vertical-stretch: 1;
+            z: 1200;
+
+            Panel {
+                pad: 14px;
+                gap: 10px;
+                ControlRow {
+                    spacing: 10px;
+                    FieldLabel { text: "保留字数"; width: 64px; }
+                    AppTextBox { w: 84px; text: root.word-length-from; edited(t) => { root.word-length-from = Theme.to-int(t); } }
+                    FieldLabel { text: "到"; }
+                    AppTextBox { w: 84px; text: root.word-length-to; edited(t) => { root.word-length-to = Theme.to-int(t); } }
+                    Rectangle { width: 16px; }
+                    FieldLabel { text: "保留词频"; width: 64px; }
+                    AppTextBox { w: 84px; text: root.word-rank-from; edited(t) => { root.word-rank-from = Theme.to-int(t); } }
+                    FieldLabel { text: "到"; }
+                    AppTextBox { w: 84px; text: root.word-rank-to; edited(t) => { root.word-rank-to = Theme.to-int(t); } }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                ControlRow {
+                    spacing: 10px;
+                    FieldLabel { text: "保留高词频"; width: 76px; }
+                    AppTextBox { w: 84px; text: root.word-rank-percentage; edited(t) => { root.word-rank-percentage = Theme.to-int(t); } }
+                    FieldLabel { text: "%"; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 12px;
+                vertical-stretch: 1;
+
+                Panel {
+                    pad: 14px;
+                    gap: 8px;
+                    width: 236px;
+                    SectionTitle { text: "词条过滤"; }
+                    AppCheckBox { text: "不过滤"; checked <=> root.no-filter; }
+                    AppCheckBox { text: "过滤包含英文的词"; checked <=> root.ignore-english; }
+                    AppCheckBox { text: "过滤包含数字的词"; checked <=> root.ignore-number; }
+                    AppCheckBox { text: "过滤包含空格的词"; checked <=> root.ignore-space; }
+                    AppCheckBox { text: "过滤包含标点的词"; checked <=> root.ignore-punctuation; }
+                    AppCheckBox { text: "过滤非字母编码的词"; checked <=> root.ignore-no-alphabet-code; }
+                    AppCheckBox { text: "过滤首字非中日韩字符的词"; checked <=> root.ignore-first-cjk; }
+                }
+
+                Panel {
+                    pad: 14px;
+                    gap: 8px;
+                    width: 184px;
+                    SectionTitle { text: "词条字符替换"; }
+                    AppCheckBox { text: "替换英文部分"; checked <=> root.replace-english; }
+                    AppCheckBox { text: "替换数字部分"; checked <=> root.replace-number; }
+                    AppCheckBox { text: "替换空格部分"; checked <=> root.replace-space; }
+                    AppCheckBox { text: "替换标点部分"; checked <=> root.replace-punctuation; }
+                }
+
+                Panel {
+                    pad: 14px;
+                    gap: 8px;
+                    horizontal-stretch: 1;
+                    SectionTitle { text: "词条分段处理"; }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        vertical-stretch: 1;
+
+                        VerticalLayout {
+                            spacing: 8px;
+                            horizontal-stretch: 1;
+                            AppCheckBox {
+                                text: "词条中的字母不编码";
+                                checked <=> root.keep-english-alt;
+                                toggled => { if root.keep-english-alt { root.keep-english = false; root.prefix-english = false; } }
+                            }
+                            AppCheckBox {
+                                text: "词条中的数字不编码";
+                                checked <=> root.keep-number-alt;
+                                toggled => { if root.keep-number-alt { root.keep-number = false; root.chs-number = false; } }
+                            }
+                            AppCheckBox { text: "词条中的空格不编码"; checked <=> root.keep-space-alt; }
+                            AppCheckBox {
+                                text: "词条中的标点不编码";
+                                checked <=> root.keep-punctuation-alt;
+                                toggled => { if root.keep-punctuation-alt { root.keep-punctuation = false; } }
+                            }
+                            AppCheckBox {
+                                text: "中英文的编码中间用“_”分隔";
+                                checked <=> root.prefix-english;
+                                toggled => { if root.prefix-english { root.keep-english-alt = false; root.keep-english = true; } }
+                            }
+                        }
+
+                        VerticalLayout {
+                            spacing: 8px;
+                            horizontal-stretch: 1;
+                            AppCheckBox {
+                                text: "词条中的字母直接当编码";
+                                checked <=> root.keep-english;
+                                toggled => { if root.keep-english { root.keep-english-alt = false; } }
+                            }
+                            AppCheckBox {
+                                text: "词条中的数字直接当编码";
+                                checked <=> root.keep-number;
+                                toggled => { if root.keep-number { root.keep-number-alt = false; root.chs-number = false; } }
+                            }
+                            AppCheckBox { text: "编码时保留字母后的空格"; checked <=> root.keep-space; }
+                            AppCheckBox {
+                                text: "词条中的标点直接当编码";
+                                checked <=> root.keep-punctuation;
+                                toggled => { if root.keep-punctuation { root.keep-punctuation-alt = false; } }
+                            }
+                            AppCheckBox {
+                                text: "数字先转汉字再进行编码";
+                                checked <=> root.chs-number;
+                                toggled => { if root.chs-number { root.keep-number = false; root.keep-number-alt = false; } }
+                            }
+                        }
+                    }
+                    AppCheckBox { text: "全角英语数字和基本符号先转半角再进行编码"; checked <=> root.full-width; }
+                }
+            }
+        }
+
+        DialogFooter {
+            accepted => { root.accepted(); }
+            cancelled => { root.cancelled(); }
+        }
+    }
+}
+
+export component RankDialog inherits DialogCard {
+    in-out property <int> rank-mode: 0;
+    in-out property <string> fixed-rank: "1";
+    in-out property <bool> force-overwrite: false;
+    in-out property <string> endpoint: "";
+    in-out property <string> api-key: "";
+    in-out property <string> model: "";
+    callback accepted();
+    callback cancelled();
+    title: "词频生成设置";
+    badge: "频";
+    card-w: 580px;
+    card-h: 610px;
+
+    VerticalLayout {
+        padding: 0px;
+        spacing: 0px;
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 10px;
+            vertical-stretch: 1;
+            z: 1200;
+
+            ModeRow {
+                selected: root.rank-mode == 0;
+                title: "按字频计算";
+                subtitle: "根据字频表估算词频 · 速度快、无需联网";
+                clicked => { root.rank-mode = 0; }
+            }
+
+            VerticalLayout {
+                spacing: 6px;
+                ModeRow {
+                    selected: root.rank-mode == 2;
+                    title: "LLM 生成（推荐）";
+                    subtitle: "调用大模型为每个词条生成更准确的词频";
+                    clicked => { root.rank-mode = 2; }
+                }
+                Panel {
+                    pad: 12px;
+                    gap: 10px;
+                    ControlRow {
+                        spacing: 10px;
+                        FieldLabel { text: "API 地址"; width: 68px; }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: Theme.control-h;
+                            AppTextBox {
+                                width: 100%;
+                                text <=> root.endpoint;
+                                placeholder: "https://api.openai.com/v1/chat/completions";
+                                enabled: root.rank-mode == 2;
+                            }
+                        }
+                    }
+                    ControlRow {
+                        spacing: 10px;
+                        FieldLabel { text: "API Key"; width: 68px; }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: Theme.control-h;
+                            AppTextBox {
+                                width: 100%;
+                                text <=> root.api-key;
+                                password: true;
+                                enabled: root.rank-mode == 2;
+                            }
+                        }
+                    }
+                    ControlRow {
+                        spacing: 10px;
+                        FieldLabel { text: "模型"; width: 68px; }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: Theme.control-h;
+                            AppTextBox {
+                                width: 100%;
+                                text <=> root.model;
+                                placeholder: "gpt-4o-mini";
+                                enabled: root.rank-mode == 2;
+                            }
+                        }
+                    }
+                }
+            }
+
+            ModeRow {
+                selected: root.rank-mode == 1;
+                title: "固定默认值";
+                subtitle: "所有词条统一使用同一个词频值";
+                clicked => { root.rank-mode = 1; }
+            }
+
+            ControlRow {
+                padding-left: 42px;
+                spacing: 8px;
+                FieldLabel { text: "默认词频值"; width: 72px; }
+                AppTextBox { w: 96px; text <=> root.fixed-rank; enabled: root.rank-mode == 1; }
+                Rectangle { horizontal-stretch: 1; }
+            }
+
+            AppCheckBox { text: "强制使用新词频（覆盖词库中已有的词频）"; checked <=> root.force-overwrite; }
+
+            Rectangle { vertical-stretch: 1; }
+        }
+
+        DialogFooter {
+            accepted => { root.accepted(); }
+            cancelled => { root.cancelled(); }
+        }
+    }
+}
+
+export component SplitFileDialog inherits DialogCard {
+    in-out property <string> file-path: "";
+    in-out property <int> split-kind: 0;
+    in-out property <string> max-line: "1000";
+    in-out property <string> max-size: "1024";
+    in-out property <string> max-length: "1000";
+    in-out property <string> logs: "";
+    callback choose-source();
+    callback split-requested();
+    callback cancelled();
+    title: "文件分割";
+    badge: "分";
+    card-w: 620px;
+    card-h: 560px;
+
+    VerticalLayout {
+        padding: 0px;
+        spacing: 0px;
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            vertical-stretch: 1;
+            z: 1200;
+
+            ControlRow {
+                spacing: 10px;
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: Theme.control-h;
+                    AppTextBox {
+                        width: 100%;
+                        text <=> root.file-path;
+                        placeholder: "选择要分割的词库文件";
+                    }
+                }
+                AppButton { text: "浏览…"; min-w: 84px; clicked => { root.choose-source(); } }
+                AppButton { text: "开始分割"; primary: true; min-w: 104px; clicked => { root.split-requested(); } }
+            }
+
+            Panel {
+                pad: 14px;
+                gap: 10px;
+                ControlRow {
+                    spacing: 12px;
+                    AppRadioButton { text: "按行数分割"; min-w: 136px; checked: root.split-kind == 0; selected => { root.split-kind = 0; } }
+                    AppTextBox { w: 110px; text <=> root.max-line; enabled: root.split-kind == 0; }
+                    FieldLabel { text: "行"; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                ControlRow {
+                    spacing: 12px;
+                    AppRadioButton { text: "按文件大小分割"; min-w: 136px; checked: root.split-kind == 1; selected => { root.split-kind = 1; } }
+                    AppTextBox { w: 110px; text <=> root.max-size; enabled: root.split-kind == 1; }
+                    FieldLabel { text: "KB"; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                ControlRow {
+                    spacing: 12px;
+                    AppRadioButton { text: "按字数分割"; min-w: 136px; checked: root.split-kind == 2; selected => { root.split-kind = 2; } }
+                    AppTextBox { w: 110px; text <=> root.max-length; enabled: root.split-kind == 2; }
+                    FieldLabel { text: "字"; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+            }
+
+            Rectangle {
+                vertical-stretch: 1;
+                background: Theme.surface-alt;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: Theme.border;
+                clip: true;
+
+                if root.logs == "" : Text {
+                    x: 0px;
+                    y: 0px;
+                    width: 100%;
+                    height: 100%;
+                    text: "分割完成后，生成的分片文件会显示在这里";
+                    font-family: Theme.ui-font;
+                    font-size: 12px;
+                    color: Theme.text-muted;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                if root.logs != "" : ScrollView {
+                    width: 100%;
+                    height: 100%;
+                    vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+                    horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 0px;
+                        alignment: start;
+
+                        Text {
+                            text: root.logs;
+                            font-family: Theme.ui-font;
+                            font-size: Theme.ui-font-size;
+                            line-height-factor: 1.4;
+                            color: Theme.text-secondary;
+                            wrap: word-wrap;
+                            horizontal-alignment: left;
+                        }
+                    }
+                }
+            }
+        }
+
+        DialogFooter {
+            show-cancel: false;
+            ok-text: "关闭";
+            accepted => { root.cancelled(); }
+            cancelled => { root.cancelled(); }
+        }
+    }
+}
+
+export component MergeWLDialog inherits DialogCard {
+    in-out property <string> main-path: "";
+    in-out property <string> extra-path: "";
+    in-out property <bool> sort-by-code: false;
+    in-out property <string> logs: "请保证主词库和附加词库中每一行的格式为：\n编码 词1 词2 词3\n不要保留任何注释备注等。\n主词库只可选择一个，附加词库可多选";
+    callback choose-main();
+    callback choose-additional();
+    callback merge-requested();
+    callback cancelled();
+    title: "词库合并";
+    badge: "合";
+    card-w: 760px;
+    card-h: 580px;
+
+    VerticalLayout {
+        padding: 0px;
+        spacing: 0px;
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 12px;
+            vertical-stretch: 1;
+            z: 1200;
+
+            Panel {
+                pad: 14px;
+                gap: 12px;
+                ControlRow {
+                    spacing: 10px;
+                    FieldLabel { text: "主词库"; width: 64px; }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: Theme.control-h;
+                        AppTextBox {
+                            width: 100%;
+                            text <=> root.main-path;
+                            placeholder: "选择一个主词库文件";
+                        }
+                    }
+                    AppButton { text: "浏览…"; min-w: 84px; clicked => { root.choose-main(); } }
+                }
+                ControlRow {
+                    spacing: 10px;
+                    FieldLabel { text: "附加词库"; width: 64px; }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: Theme.control-h;
+                        AppTextBox {
+                            width: 100%;
+                            text <=> root.extra-path;
+                            placeholder: "可选择多个附加词库，路径之间用 | 分隔";
+                        }
+                    }
+                    AppButton { text: "浏览…"; min-w: 84px; clicked => { root.choose-additional(); } }
+                }
+            }
+
+            ControlRow {
+                spacing: 12px;
+                AppCheckBox { text: "合并后按编码重新排序"; checked <=> root.sort-by-code; }
+                Rectangle { horizontal-stretch: 1; }
+                AppButton { text: "开始合并"; primary: true; min-w: 112px; clicked => { root.merge-requested(); } }
+            }
+
+            Rectangle {
+                vertical-stretch: 1;
+                background: Theme.surface-alt;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: Theme.border;
+                clip: true;
+
+                ScrollView {
+                    width: 100%;
+                    height: 100%;
+                    vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+                    horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 0px;
+                        alignment: start;
+
+                        Text {
+                            text: root.logs;
+                            font-family: Theme.ui-font;
+                            font-size: Theme.ui-font-size;
+                            line-height-factor: 1.5;
+                            color: Theme.text-secondary;
+                            wrap: word-wrap;
+                            horizontal-alignment: left;
+                        }
+                    }
+                }
+            }
+        }
+
+        DialogFooter {
+            show-cancel: false;
+            ok-text: "关闭";
+            accepted => { root.cancelled(); }
+            cancelled => { root.cancelled(); }
+        }
+    }
+}
+
+export component InfoDialog inherits DialogCard {
+    in property <string> body: "";
+    in property <string> button-text: "确定";
+    callback accepted();
+    callback cancelled();
+
+    VerticalLayout {
+        padding: 0px;
+        spacing: 0px;
+
+        ScrollView {
+            vertical-stretch: 1;
+            vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+            horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 0px;
+                alignment: start;
+
+                Text {
+                    text: root.body;
+                    font-family: Theme.ui-font;
+                    font-size: Theme.ui-font-size;
+                    line-height-factor: 1.55;
+                    color: Theme.text-secondary;
+                    wrap: word-wrap;
+                    horizontal-alignment: left;
+                }
+            }
+        }
+
+        DialogFooter {
+            show-cancel: false;
+            ok-text: root.button-text;
+            accepted => { root.accepted(); }
+            cancelled => { root.cancelled(); }
+        }
+    }
+}
+
+export component AboutDialog inherits DialogCard {
+    in property <string> body: "";
+    callback accepted();
+    callback cancelled();
+    title: "关于 深蓝词库转换";
+    badge: "深";
+    card-w: 580px;
+    card-h: 360px;
+
+    VerticalLayout {
+        padding: 0px;
+        spacing: 0px;
+
+        VerticalLayout {
+            padding: 22px;
+            spacing: 0px;
+            vertical-stretch: 1;
+
+            ControlRow {
+                spacing: 18px;
+                Rectangle {
+                    width: 64px;
+                    height: 64px;
+                    border-radius: 16px;
+                    background: @linear-gradient(135deg, #3b82f6 0%, #1d4ed8 55%, #1e3a8a 100%);
+                    drop-shadow-blur: 14px;
+                    drop-shadow-color: #1d4ed84d;
+                    drop-shadow-offset-y: 4px;
+                    Text {
+                        text: "深";
+                        width: 100%;
+                        height: 100%;
+                        font-family: Theme.ui-font;
+                        font-size: 28px;
+                        font-weight: 700;
+                        color: #ffffff;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                Text {
+                    text: root.body;
+                    horizontal-stretch: 1;
+                    font-family: Theme.ui-font;
+                    font-size: 13px;
+                    line-height-factor: 1.7;
+                    color: Theme.text-secondary;
+                    wrap: word-wrap;
+                    horizontal-alignment: left;
+                    vertical-alignment: center;
+                }
+            }
+
+            Rectangle { vertical-stretch: 1; }
+        }
+
+        DialogFooter {
+            show-cancel: false;
+            ok-text: "关闭";
+            accepted => { root.accepted(); }
+            cancelled => { root.cancelled(); }
+        }
+    }
+}

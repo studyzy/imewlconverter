@@ -19,6 +19,8 @@ use imewl_app::preview::{
     suggested_file_name, truncate_text,
 };
 use imewl_core::error::ConversionError;
+use imewl_core::model::{WordCode, WordEntry};
+use imewl_core::options::ExportOptions;
 use imewl_core::pipeline::{PipelineStage, ProgressEvent, ProgressSink};
 use imewl_core::request::{ConversionRequest, ConversionResult, OutputInfo};
 use worker::{
@@ -323,6 +325,42 @@ fn fixed_default_name_wins_over_generic_suggestion() {
         save_request(&result, &custom).unwrap().suggested_name,
         suggested_file_name(Some(".txt"), Some("custom.dat"))
     );
+}
+
+/// 回归：搜狗拼音 txt 默认 GBK 导出，core 的 `from_utf8` 会把字节误判为二进制，
+/// GUI 预览曾因此只显示一句摘要。app 层按导出编码解码后应显示词条文本。
+#[test]
+fn gbk_export_bytes_decode_into_text_preview() {
+    let exporter = imewl_formats::text_formats::exporters()
+        .into_iter()
+        .find(|item| item.id() == "sgpy")
+        .expect("缺少 sgpy 导出器");
+    let entry = WordEntry::new("深蓝")
+        .with_rank(1)
+        .with_code(WordCode::from_single(["shen", "lan"]));
+    let bytes = exporter
+        .export(&[entry], &ExportOptions::default())
+        .unwrap()
+        .bytes;
+    assert!(!bytes.is_empty());
+    assert!(
+        std::str::from_utf8(&bytes).is_err(),
+        "GBK 字节不应能通过 from_utf8"
+    );
+
+    // GUI build_bindings 注入的解码回调口径（按导出编码/BOM 自动检测）
+    let text = imewl_formats::text_encoding::decode(&bytes, None).unwrap();
+    assert!(text.contains("深蓝"));
+
+    let result = ConversionResult {
+        exported_count: 1,
+        export_content: Some(text.clone()),
+        export_data: Some(bytes),
+        ..ConversionResult::default()
+    };
+    let preview = build_preview(&result, &context());
+    assert!(preview.contains("深蓝"));
+    assert!(!preview.contains("二进制结果"));
 }
 
 #[test]

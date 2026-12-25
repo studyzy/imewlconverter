@@ -3,6 +3,8 @@
 pub mod about;
 pub mod app_state;
 pub mod config_dialogs;
+#[cfg(windows)]
+pub mod file_drop;
 pub mod settings;
 pub mod tools_ui;
 pub mod ui;

@@ -61,8 +61,8 @@ fn format_models_follow_list_formats_order() {
         assert_eq!(model[0], PLACEHOLDER);
         assert_eq!(model.len(), items.len() + 1);
         for (index, item) in items.iter().enumerate() {
-            assert!(model[index + 1].contains(&item.id));
-            assert!(model[index + 1].contains(&item.name));
+            // 下拉项只展示格式名称，与 C# 版菜单一致（不再拼接内部 id）
+            assert_eq!(model[index + 1], item.name);
         }
     }
     let wetype = formats

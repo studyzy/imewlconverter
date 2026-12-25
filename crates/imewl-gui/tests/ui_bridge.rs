@@ -15,3 +15,16 @@ fn generated_component_and_bridge_compile() {
     let _ = ui::push_state as fn(&ui::MainWindow, &app_state::AppState);
     let _ = ui::pull_state as fn(&ui::MainWindow, &mut app_state::AppState);
 }
+
+#[test]
+fn preview_display_caps_very_long_text() {
+    let short = "深蓝\n";
+    assert_eq!(ui::preview_display_text(short).as_str(), short);
+
+    let long = "词".repeat(25_000);
+    let capped = ui::preview_display_text(&long);
+    let text = capped.as_str();
+    assert!(text.starts_with(&"词".repeat(20_000)));
+    assert!(text.contains("完整结果请保存到文件"));
+    assert!(text.chars().count() < 20_100);
+}

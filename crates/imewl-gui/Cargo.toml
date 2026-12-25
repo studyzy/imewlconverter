@@ -22,6 +22,7 @@ serde_json.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true
+raw-window-handle.workspace = true
 
 [build-dependencies]
 slint-build.workspace = true

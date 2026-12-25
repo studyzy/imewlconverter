@@ -91,6 +91,10 @@ pub type DirectoryExportFn =
 /// 由 `imewl-formats::registry` 的 `is_directory` 提供的格式路由判定。
 pub type IsDirectoryFn = dyn Fn(&str) -> bool + Send + Sync;
 
+/// 流式导出的文本解码回调：按输出格式声明的编码把字节解成预览文本。
+/// core 不依赖 `imewl-formats`，由 app 层注入；返回 `None` 表示二进制结果。
+pub type TextDecodeFn = dyn Fn(&[u8]) -> Option<String> + Send + Sync;
+
 /// app 层装配注入的格式实现与目录型回调。
 #[derive(Clone)]
 pub struct FormatBindings {
@@ -101,6 +105,8 @@ pub struct FormatBindings {
     pub export_extension: String,
     pub directory_importer: Option<Arc<DirectoryImportFn>>,
     pub directory_exporter: Option<Arc<DirectoryExportFn>>,
+    /// 流式导出字节 → 预览文本（非 UTF-8 编码的文本格式需要注入）。
+    pub text_decoder: Option<Arc<TextDecodeFn>>,
 }
 
 impl FormatBindings {
@@ -112,6 +118,7 @@ impl FormatBindings {
             export_extension: ".txt".to_string(),
             directory_importer: None,
             directory_exporter: None,
+            text_decoder: None,
         }
     }
 
@@ -132,6 +139,11 @@ impl FormatBindings {
 
     pub fn with_directory_exporter(mut self, callback: Arc<DirectoryExportFn>) -> Self {
         self.directory_exporter = Some(callback);
+        self
+    }
+
+    pub fn with_text_decoder(mut self, callback: Arc<TextDecodeFn>) -> Self {
+        self.text_decoder = Some(callback);
         self
     }
 }
@@ -357,9 +369,17 @@ impl ConversionPipeline {
         ) {
             Ok(outcome) => {
                 // 完整字节一次交付；失败时不设置任何流内容，不留半截结果。
-                if let Ok(text) = std::str::from_utf8(&outcome.bytes) {
-                    result.export_content = Some(text.to_string());
-                }
+                // 文本格式按输出编码解码（参考 WinForm 的 StreamReader + OutputEncoding），
+                // 只用 from_utf8 会把 UTF-16LE/GB18030 词库误判成二进制而无法显示预览。
+                result.export_content = std::str::from_utf8(&outcome.bytes)
+                    .ok()
+                    .map(str::to_string)
+                    .or_else(|| {
+                        self.formats
+                            .text_decoder
+                            .as_ref()
+                            .and_then(|decode| decode(&outcome.bytes))
+                    });
                 result.export_data = Some(outcome.bytes);
                 result.exported_count = outcome.entry_count;
                 ctx.report(PipelineStage::Export, outcome.entry_count);

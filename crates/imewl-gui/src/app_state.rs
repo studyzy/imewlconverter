@@ -76,11 +76,7 @@ impl Formats {
 
 fn combo_model(formats: &[FormatItem]) -> Vec<String> {
     std::iter::once(PLACEHOLDER.to_string())
-        .chain(
-            formats
-                .iter()
-                .map(|item| format!("{} ({})", item.name, item.id)),
-        )
+        .chain(formats.iter().map(|item| item.name.clone()))
         .collect()
 }
 
@@ -120,12 +116,12 @@ impl Default for AppState {
             merge_output: true,
             stream_export: false,
             direct_export: false,
-            show_less: false,
+            show_less: true,
             overwrite_wetype: false,
             shuangpin_index: 0,
             progress_percent: 0,
             converting: false,
-            status: "就绪".to_string(),
+            status: "欢迎使用深蓝词库转换工具".to_string(),
             preview: String::new(),
         }
     }
@@ -202,6 +198,16 @@ impl AppState {
 
     pub fn set_files(&mut self, files: Vec<PathBuf>) {
         self.input_files = files;
+    }
+
+    /// 用户直接在路径框编辑时按 ` | ` 拆分路径。
+    pub fn set_paths_text(&mut self, text: &str) {
+        self.input_files = text
+            .split('|')
+            .map(str::trim)
+            .filter(|part| !part.is_empty())
+            .map(PathBuf::from)
+            .collect();
     }
 
     pub fn add_files(&mut self, files: Vec<PathBuf>) {

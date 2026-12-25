@@ -1,18 +1,18 @@
-//! GUI 二进制入口（任务 6.6）：有命令行参数时委托共享 CLI 运行器并透传退出码，
-//! 无参数或 Windows 无法附着父进程控制台时进入 Slint 事件循环。
-
+//! GUI 二进制入口：有参数时委托共享 CLI；无参数进入 Slint 事件循环。
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use imewl_gui::worker::SaveDialogRequest;
+use imewl_gui::worker::{SaveDialogRequest, WorkerEvent, WorkerJob};
 
 use imewl_app::request_factory::{ConversionRequestFactory, RequestParams};
 use imewl_core::formats::{ExportOutcome, FormatExporter, FormatImporter, ImportOutcome};
-use imewl_core::model::WordEntry;
+use imewl_core::model::{ExistingDataMode, WordEntry};
 use imewl_core::options::{ExportOptions, ImportOptions};
 use imewl_core::pipeline::{
     ConversionPipeline, DirectoryExportFn, DirectoryImportFn, FormatBindings, IsDirectoryFn,
+    TextDecodeFn,
 };
 use imewl_core::request::ConversionRequest;
 use imewl_formats::detection::FormatDetectionService;
@@ -26,14 +26,237 @@ use slint::{ComponentHandle, DataTransfer};
 use tokio_util::sync::CancellationToken;
 
 use imewl_gui::about::{self, LaunchMode};
-use imewl_gui::app_state::{AppState, OutputTarget};
-use imewl_gui::config_dialogs::FormatEncodingConfig;
-use imewl_gui::settings::GuiSettings;
+use imewl_gui::app_state::AppState;
+use imewl_gui::config_dialogs::{self, FormatEncodingConfig};
+use imewl_gui::settings::{GuiSettings, RankMode};
 use imewl_gui::ui::{self, MainWindow};
 use imewl_gui::worker::{
-    CancelSignal, ConversionBackend, ConvertFuture, Worker, WorkerJob, WorkerState,
-    spawn_event_dispatch,
+    CancelSignal, ConversionBackend, ConvertFuture, Worker, WorkerState, spawn_event_dispatch,
 };
+
+// rfd 的 add_filter 接收不带 "*." 的扩展名（内部拼成 "*.{ext}"）；
+// 传 "*.txt" 会生成 "*.*.txt"，"所有文件" 用 "*" 生成标准的 "*.*"。
+const IMPORT_FILE_FILTERS: [(&str, &str); 11] = [
+    ("文本文件", "txt"),
+    ("细胞词库", "scel"),
+    ("QQ分类词库", "qpyd"),
+    ("百度分类词库", "bdict"),
+    ("百度分类词库", "bcd"),
+    ("搜狗备份词库", "bin"),
+    ("紫光分类词库", "uwl"),
+    ("微软拼音词库", "dat"),
+    ("Gboard词库", "zip"),
+    ("灵格斯词库", "ld2"),
+    ("所有文件", "*"),
+];
+
+#[cfg(test)]
+mod tests {
+    use super::IMPORT_FILE_FILTERS;
+
+    #[test]
+    fn import_filters_are_bare_extensions() {
+        for (name, ext) in IMPORT_FILE_FILTERS {
+            assert!(!ext.contains('.'), "{name} 的过滤器带了点: {ext}");
+            assert!(
+                !ext.contains('*') || ext == "*",
+                "{name} 的过滤器带了通配符: {ext}"
+            );
+        }
+        assert_eq!(IMPORT_FILE_FILTERS.last().unwrap().1, "*");
+    }
+}
+
+#[derive(Clone, Copy)]
+enum MsgButtons {
+    Ok,
+    YesNo,
+    YesNoCancel,
+}
+#[derive(Clone, Copy)]
+enum MsgIcon {
+    Info,
+    Warning,
+    Question,
+    Error,
+}
+
+const IDCANCEL: i32 = 2;
+const IDYES: i32 = 6;
+
+#[cfg(windows)]
+fn message_box_owned(
+    owner: isize,
+    text: &str,
+    title: &str,
+    buttons: MsgButtons,
+    icon: MsgIcon,
+) -> i32 {
+    use windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW;
+    let wide = |s: &str| {
+        s.encode_utf16()
+            .chain(std::iter::once(0))
+            .collect::<Vec<u16>>()
+    };
+    let b = match buttons {
+        MsgButtons::Ok => 0x0,
+        MsgButtons::YesNo => 0x4,
+        MsgButtons::YesNoCancel => 0x3,
+    };
+    let i = match icon {
+        MsgIcon::Info => 0x40,
+        MsgIcon::Warning => 0x30,
+        MsgIcon::Question => 0x20,
+        MsgIcon::Error => 0x10,
+    };
+    unsafe {
+        MessageBoxW(
+            owner as *mut core::ffi::c_void,
+            wide(text).as_ptr(),
+            wide(title).as_ptr(),
+            b | i,
+        ) as i32
+    }
+}
+#[cfg(not(windows))]
+fn message_box_owned(
+    _owner: isize,
+    _text: &str,
+    _title: &str,
+    buttons: MsgButtons,
+    _icon: MsgIcon,
+) -> i32 {
+    match buttons {
+        MsgButtons::YesNo | MsgButtons::YesNoCancel => IDYES,
+        _ => 1,
+    }
+}
+fn message_box(text: &str, title: &str, buttons: MsgButtons, icon: MsgIcon) -> i32 {
+    message_box_owned(0, text, title, buttons, icon)
+}
+/// 当前前台窗口句柄，作为系统 MessageBox 的 owner，保证弹窗位于主窗口之上并模态。
+#[cfg(windows)]
+fn foreground_window_handle() -> isize {
+    unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() as isize }
+}
+#[cfg(not(windows))]
+fn foreground_window_handle() -> isize {
+    0
+}
+
+/// 把主窗口句柄包装成 raw-window-handle，供 rfd 文件对话框作为 owner（居中于主窗口并保持模态）。
+#[cfg(windows)]
+struct DialogParent(isize);
+#[cfg(windows)]
+impl raw_window_handle::HasWindowHandle for DialogParent {
+    fn window_handle(
+        &self,
+    ) -> Result<raw_window_handle::WindowHandle<'_>, raw_window_handle::HandleError> {
+        let hwnd = std::num::NonZeroIsize::new(self.0)
+            .ok_or(raw_window_handle::HandleError::Unavailable)?;
+        let handle = raw_window_handle::Win32WindowHandle::new(hwnd);
+        // SAFETY: 句柄来自当前进程窗口，仅在 set_parent 读取其原始值期间使用。
+        Ok(unsafe {
+            raw_window_handle::WindowHandle::borrow_raw(raw_window_handle::RawWindowHandle::Win32(
+                handle,
+            ))
+        })
+    }
+}
+#[cfg(windows)]
+impl raw_window_handle::HasDisplayHandle for DialogParent {
+    fn display_handle(
+        &self,
+    ) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
+        Err(raw_window_handle::HandleError::Unavailable)
+    }
+}
+
+/// 主窗口作为 owner 的原生文件对话框。
+fn native_file_dialog() -> rfd::FileDialog {
+    let dlg = rfd::FileDialog::new();
+    #[cfg(windows)]
+    {
+        let owner = foreground_window_handle();
+        if owner != 0 {
+            let parent = DialogParent(owner);
+            return dlg.set_parent(&parent);
+        }
+    }
+    dlg
+}
+fn show_info(t: &str, title: &str, icon: MsgIcon) {
+    message_box(t, title, MsgButtons::Ok, icon);
+}
+fn show_status_msg(window: &MainWindow, state: &Arc<Mutex<AppState>>, text: &str, boxed: bool) {
+    {
+        state.lock().unwrap().status = text.to_string();
+        ui::push_state(window, &state.lock().unwrap());
+    }
+    if boxed {
+        show_info(text, "深蓝词库转换", MsgIcon::Info);
+    }
+}
+
+#[derive(Clone)]
+struct UiPrefs {
+    rime_os: i32,
+    pinyin_scheme: i32,
+    phrase_preset: i32,
+    phrase_format: String,
+    self_code_type: i32,
+    self_code_format: i32,
+    self_encode_path: String,
+    self_text_encoding: i32,
+    self_include_code: bool,
+    self_include_rank: bool,
+    self_order_code: i32,
+    self_order_hanzi: i32,
+    self_order_rank: i32,
+    self_split_before: bool,
+    self_split_behind: bool,
+    self_code_split: i32,
+    self_field_split: i32,
+    self_line_split: i32,
+    self_code_format_text: String,
+}
+impl Default for UiPrefs {
+    fn default() -> Self {
+        Self {
+            rime_os: 0,
+            pinyin_scheme: 0,
+            phrase_preset: 0,
+            phrase_format: "编码<排序位置>短语".into(),
+            self_code_type: 0,
+            self_code_format: 0,
+            self_encode_path: String::new(),
+            self_text_encoding: 1,
+            self_include_code: true,
+            self_include_rank: true,
+            self_order_code: 1,
+            self_order_hanzi: 2,
+            self_order_rank: 3,
+            self_split_before: false,
+            self_split_behind: false,
+            self_code_split: 3,
+            self_field_split: 0,
+            self_line_split: 0,
+            self_code_format_text: String::new(),
+        }
+    }
+}
+
+#[derive(Clone, Default)]
+struct JobFlags {
+    dir_output: bool,
+    merge_output: bool,
+    stream_export: bool,
+    direct_export: bool,
+    export_name: String,
+    extension: String,
+    default_name: Option<String>,
+    export_path: String,
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -48,34 +271,168 @@ fn main() {
     }
 }
 
+fn push_config_dialog(
+    window: &MainWindow,
+    kind: &str,
+    state: &AppState,
+    config: &FormatEncodingConfig,
+    prefs: &UiPrefs,
+) {
+    window.set_config_kind(kind.into());
+    match kind {
+        "rime" => {
+            window.set_rime_code_index(config.rime.index());
+            window.set_rime_os_index(prefs.rime_os);
+        }
+        "erbi" => {
+            let ui = match config.erbi.index() {
+                0 => 0,
+                1 => 1,
+                2 => 3,
+                3 => 2,
+                _ => 1,
+            };
+            window.set_erbi_code_index(ui);
+        }
+        "xiaoxiao" => {
+            let ui = match config.xiaoxiao.index() {
+                1 => 0,
+                5 => 1,
+                2 => 2,
+                0 => 3,
+                _ => 4,
+            };
+            window.set_xiaoxiao_code_index(ui);
+        }
+        "ld2" => {
+            let ui = match config.ld2.encoding_index {
+                2 => 0,
+                1 => 1,
+                5 => 2,
+                4 => 3,
+                6 => 4,
+                3 => 5,
+                7 => 6,
+                _ => 1,
+            };
+            window.set_ld2_encoding_index(ui);
+        }
+        "pinyin" => {
+            let ui = match state.shuangpin_index {
+                0 => 0,
+                3 => 1,
+                1 => 2,
+                4 => 3,
+                2 => 4,
+                6 => 5,
+                7 => 6,
+                8 => 7,
+                9 => 8,
+                5 => 9,
+                _ => 0,
+            };
+            window.set_pinyin_scheme_index(ui);
+        }
+        "phrase" => {
+            window.set_phrase_preset_index(config.phrase.preset.index());
+            window.set_phrase_user_format(prefs.phrase_format.clone().into());
+            window.set_phrase_code_index(config.phrase.code_type.index());
+        }
+        "self" => {
+            window.set_self_code_type_index(prefs.self_code_type);
+            window.set_self_code_format_index(prefs.self_code_format);
+            window.set_self_encode_path(prefs.self_encode_path.clone().into());
+            window.set_self_text_encoding_index(prefs.self_text_encoding);
+            window.set_self_include_code(prefs.self_include_code);
+            window.set_self_include_rank(prefs.self_include_rank);
+            window.set_self_order_code(prefs.self_order_code);
+            window.set_self_order_hanzi(prefs.self_order_hanzi);
+            window.set_self_order_rank(prefs.self_order_rank);
+            window.set_self_split_before(prefs.self_split_before);
+            window.set_self_split_behind(prefs.self_split_behind);
+            window.set_self_code_split_index(prefs.self_code_split);
+            window.set_self_field_split_index(prefs.self_field_split);
+            window.set_self_line_split_index(prefs.self_line_split);
+            window.set_self_code_format_text(prefs.self_code_format_text.clone().into());
+        }
+        _ => {}
+    }
+    window.set_config_visible(true);
+}
+
 fn run_gui() {
     let window = MainWindow::new().expect("创建主窗口失败");
     let state = Arc::new(Mutex::new(AppState::new()));
     let settings = Arc::new(Mutex::new(GuiSettings::load().unwrap_or_default()));
     let config = Arc::new(Mutex::new(FormatEncodingConfig::default()));
-
+    let prefs = Arc::new(Mutex::new(UiPrefs::default()));
+    window.set_window_title(about::window_title().into());
     {
         let app = state.lock().unwrap();
         ui::push_state(&window, &app);
     }
-
+    // 格式选择（配置窗体弹出）
     {
         let weak = window.as_weak();
         let state = Arc::clone(&state);
+        let config = Arc::clone(&config);
+        let prefs = Arc::clone(&prefs);
         window.on_import_index_changed(move |index| {
-            state.lock().unwrap().set_import_combo_index(index);
+            let id = {
+                let mut app = state.lock().unwrap();
+                app.set_import_combo_index(index);
+                let id = app.import_id().map(str::to_string);
+                if let Some(fid) = id.as_deref() {
+                    let meta = registry::find(fid);
+                    if meta.is_some_and(|m| m.is_directory) {
+                        let p = app.file_paths_text();
+                        if !Path::new(p.trim()).is_dir()
+                            && let Ok(root) = wetype::default_root()
+                            && root.is_dir()
+                        {
+                            app.set_files(vec![root]);
+                        }
+                    }
+                }
+                id
+            };
             if let Some(window) = weak.upgrade() {
                 ui::push_state(&window, &state.lock().unwrap());
+                if let Some(kind) = id.as_deref().and_then(format_config_kind) {
+                    push_config_dialog(
+                        &window,
+                        kind,
+                        &state.lock().unwrap(),
+                        &config.lock().unwrap(),
+                        &prefs.lock().unwrap(),
+                    );
+                }
             }
         });
     }
     {
         let weak = window.as_weak();
         let state = Arc::clone(&state);
+        let config = Arc::clone(&config);
+        let prefs = Arc::clone(&prefs);
         window.on_export_index_changed(move |index| {
-            state.lock().unwrap().set_export_combo_index(index);
+            let id = {
+                let mut app = state.lock().unwrap();
+                app.set_export_combo_index(index);
+                app.shuangpin_index = 0;
+                app.export_id().map(str::to_string)
+            };
             if let Some(window) = weak.upgrade() {
                 ui::push_state(&window, &state.lock().unwrap());
+                if let Some(kind) = id.as_deref().and_then(format_config_kind) {
+                    push_config_dialog(
+                        &window,
+                        kind,
+                        &state.lock().unwrap(),
+                        &config.lock().unwrap(),
+                        &prefs.lock().unwrap(),
+                    );
+                }
             }
         });
     }
@@ -84,37 +441,75 @@ fn run_gui() {
         let state = Arc::clone(&state);
         window.on_shuangpin_index_changed(move |index| {
             state.lock().unwrap().shuangpin_index = usize::try_from(index).unwrap_or(0);
-            if let Some(window) = weak.upgrade() {
-                ui::push_state(&window, &state.lock().unwrap());
+            if let Some(w) = weak.upgrade() {
+                ui::push_state(&w, &state.lock().unwrap());
             }
         });
     }
-
     {
         let weak = window.as_weak();
         let state = Arc::clone(&state);
+        window.on_path_edited(move |text| {
+            let mut app = state.lock().unwrap();
+            app.set_paths_text(text.as_str());
+            if let Some(w) = weak.upgrade() {
+                ui::push_input_hints(&w, &app);
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        let state = Arc::clone(&state);
+        let config = Arc::clone(&config);
+        let prefs = Arc::clone(&prefs);
         window.on_choose_files(move || {
-            if let Some(files) = rfd::FileDialog::new().pick_files() {
+            let mut dlg = native_file_dialog();
+            for (name, ext) in IMPORT_FILE_FILTERS {
+                dlg = dlg.add_filter(name, &[ext]);
+            }
+            if let Some(files) = dlg.pick_files() {
                 let detected = detect_first_file(&files);
+                let mut should_open = false;
                 {
                     let mut app = state.lock().unwrap();
                     app.set_files(files);
-                    app.apply_detection(detected.as_deref());
+                    let is_self = app.import_id() == Some("self");
+                    if !is_self && detected.is_some() {
+                        app.apply_detection(detected.as_deref());
+                        should_open = true;
+                    }
                 }
                 if let Some(window) = weak.upgrade() {
                     ui::push_state(&window, &state.lock().unwrap());
+                    let config_kind = if should_open {
+                        state
+                            .lock()
+                            .unwrap()
+                            .import_id()
+                            .and_then(format_config_kind)
+                    } else {
+                        None
+                    };
+                    if let Some(kind) = config_kind {
+                        push_config_dialog(
+                            &window,
+                            kind,
+                            &state.lock().unwrap(),
+                            &config.lock().unwrap(),
+                            &prefs.lock().unwrap(),
+                        );
+                    }
                 }
             }
         });
     }
-
     {
         let weak = window.as_weak();
         let state = Arc::clone(&state);
         window.on_files_dropped(move |data: DataTransfer| {
             let paths: Vec<PathBuf> = data
                 .file_paths()
-                .map(|iter| iter.map(PathBuf::from).collect())
+                .map(|it| it.map(PathBuf::from).collect())
                 .unwrap_or_default();
             if paths.is_empty() {
                 return;
@@ -130,67 +525,158 @@ fn run_gui() {
             }
         });
     }
-
     let worker_slot: Arc<Mutex<Option<Worker>>> = Arc::new(Mutex::new(None));
-    // 最近一次成功转换的导出字节，供「保存」对话框写出。
+    let job_flags: Arc<Mutex<JobFlags>> = Arc::new(Mutex::new(JobFlags::default()));
     let last_output: Arc<Mutex<Option<SaveDialogRequest>>> = Arc::new(Mutex::new(None));
+    // 转换按钮
     {
         let weak = window.as_weak();
         let state = Arc::clone(&state);
         let settings = Arc::clone(&settings);
         let config = Arc::clone(&config);
         let worker_slot = Arc::clone(&worker_slot);
+        let job_flags = Arc::clone(&job_flags);
         let last_output = Arc::clone(&last_output);
         window.on_convert_requested(move || {
-            let job = {
+            let Some(window) = weak.upgrade() else { return; };
+            if state.lock().unwrap().converting { return; }
+            let (import_id, export_id, import_directory, export_directory, input_paths, merge_output, stream_export) = {
                 let app = state.lock().unwrap();
-                if !app.can_convert() {
-                    return;
-                }
-                build_job(&app, &settings.lock().unwrap(), &config.lock().unwrap())
+                (app.import_id().map(str::to_string), app.export_id().map(str::to_string), app.import_id().and_then(registry::find).is_some_and(|m| m.is_directory), app.export_id().and_then(registry::find).is_some_and(|m| m.is_directory), app.input_files.clone(), app.merge_output, app.stream_export)
             };
-            let job = match job {
-                Ok(job) => job,
-                Err(message) => {
-                    state.lock().unwrap().status = format!("转换失败：{message}");
-                    if let Some(window) = weak.upgrade() {
-                        ui::push_state(&window, &state.lock().unwrap());
-                    }
-                    return;
-                }
+            let (Some(import_id), Some(export_id)) = (import_id, export_id) else {
+                show_info("请先选择导入词库类型和导出词库类型", "深蓝词库转换", MsgIcon::Warning); return;
             };
+            if input_paths.is_empty() {
+                show_info(if import_directory { "请先选择源词库目录" } else { "请先选择源词库文件" }, "深蓝词库转换", MsgIcon::Warning); return;
+            }
+            // 路径以 AppState 为准：路径框逐字编辑、浏览选择与拖放都会同步到 input_files。
+            if import_directory {
+                let allow = message_box("读取微信输入法词库前可能需要退出其进程。是否允许自动结束其进程？", "微信输入法", MsgButtons::YesNo, MsgIcon::Question) == IDYES;
+                for p in &input_paths {
+                    if let Err(e) = wetype::ensure_stopped(p, allow) { show_status_msg(&window, &state, &e.to_string(), false); return; }
+                }
+            }
+            let mut existing_mode = ExistingDataMode::Merge;
+            let mut directory_output_path: Option<PathBuf> = None;
+            if export_directory {
+                let choice = message_box("写入微信输入法：\n\n是 = 合并（只增不删，同键词频取大）\n否 = 覆盖个人词条（保留上下文统计）", "微信输入法词库", MsgButtons::YesNoCancel, MsgIcon::Question);
+                if choice == IDCANCEL { return; }
+                existing_mode = if choice == IDYES { ExistingDataMode::Merge } else { ExistingDataMode::Replace };
+                if !import_directory {
+                    let Ok(root) = wetype::default_root() else { show_status_msg(&window, &state, "未找到微信输入法数据目录", false); return; };
+                    if !root.is_dir() { show_status_msg(&window, &state, &format!("未找到微信输入法数据目录：{}", root.display()), false); return; }
+                    directory_output_path = Some(root);
+                } else { directory_output_path = input_paths.first().cloned(); }
+            }
+            let mut export_path = String::new();
+            if stream_export && !export_directory {
+                if let Some(p) = native_file_dialog().set_title("请选择导出词库保存的文件位置").save_file() { export_path = p.to_string_lossy().into_owned(); }
+                else { show_status_msg(&window, &state, "请选择词库保存的路径，否则将无法进行词库导出", true); return; }
+            }
+            let mut output_dir = String::new();
+            if !merge_output && !export_directory {
+                if let Some(p) = native_file_dialog().pick_folder() { output_dir = p.to_string_lossy().into_owned(); }
+                else { show_status_msg(&window, &state, "请选择词库保存的路径，否则将无法进行词库导出", true); return; }
+            }
+            let export_meta = registry::find(&export_id);
+            let export_name = export_meta.map(|m| m.name.to_string()).unwrap_or_default();
+            let extension = export_meta.and_then(|m| m.info(Direction::Export)).map(|i| i.extension.to_string()).unwrap_or_else(|| ".txt".into());
+            let default_name = imewl_gui::worker::fixed_default_name(&export_id).map(str::to_string);
+            let in_memory = merge_output && !stream_export && !export_directory;
+            let mut params: RequestParams = {
+                let app = state.lock().unwrap();
+                let mut p = app.request_params(None);
+                p.stream_output = in_memory;
+                p.input_format = Some(import_id.clone());
+                p.output_format = Some(export_id.clone());
+                p.input_files = input_paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+                p
+            };
+            if export_directory {
+                params.stream_output = false;
+                params.output = directory_output_path.as_ref().map(|p| p.to_string_lossy().into_owned());
+            } else if !merge_output {
+                params.output = Some(format!("{}{}", output_dir, std::path::MAIN_SEPARATOR));
+            } else if stream_export {
+                params.stream_output = false;
+                params.output = Some(export_path.clone());
+            }
+            let factory = match ConversionRequestFactory::create(&params) {
+                Ok(f) => f, Err(e) => { show_info(&format!("转换失败：{}", e.message), "出错", MsgIcon::Error); return; }
+            };
+            let mut request = factory.request;
+            {
+                let s = settings.lock().unwrap();
+                s.apply_to(&mut params, &mut request);
+                config.lock().unwrap().apply_to(&mut params, &mut request);
+                // 重新应用简繁/过滤/双拼（factory 之后）
+                request.options.chinese_conversion = s.chinese_conversion;
+                request.filter_config = Some(s.filter.clone());
+            }
+            request.options.shuangpin_scheme = state.lock().unwrap().shuangpin_scheme().map(str::to_string);
+            if export_directory {
+                request.options.export.existing_data_mode = existing_mode;
+                request.output_path = directory_output_path.clone();
+                request.merge_to_one_file = true;
+            }
+            let mut job = WorkerJob::new(request);
+            job.direct_export = state.lock().unwrap().direct_export;
+            job.show_less = state.lock().unwrap().show_less;
+            job.rank_generator = settings.lock().unwrap().rank_generator();
+            job.extension = Some(extension.clone());
+            job.is_binary = export_meta.and_then(|m| m.info(Direction::Export)).is_some_and(|i| i.is_binary);
+            job.fixed_default_name = default_name.clone();
             {
                 let mut app = state.lock().unwrap();
-                app.converting = true;
-                app.progress_percent = 0;
-                app.status = imewl_gui::worker::CONVERTING_STATUS.to_string();
-                app.preview.clear();
+                app.converting = true; app.progress_percent = 0; app.status = "正在转换...".into(); app.preview.clear();
+                ui::push_state(&window, &app);
             }
-            if let Some(window) = weak.upgrade() {
-                ui::push_state(&window, &state.lock().unwrap());
-            }
+            *job_flags.lock().unwrap() = JobFlags { dir_output: export_directory, merge_output, stream_export, direct_export: job.direct_export, export_name, extension, default_name, export_path };
             match Worker::spawn(job, GuiBackend) {
                 Ok(mut worker) => {
                     if let Some(receiver) = worker.take_events() {
-                        let weak_event = weak.clone();
-                        let state_event = Arc::clone(&state);
-                        let last_output = Arc::clone(&last_output);
+                        let weak_event = window.as_weak(); let state_event = Arc::clone(&state);
+                        let last_output2 = Arc::clone(&last_output); let flags2 = Arc::clone(&job_flags);
                         let _ = spawn_event_dispatch(receiver, move |event| {
-                            let mut ws = WorkerState::new();
-                            ws.apply(event);
+                            let detail = match &event {
+                                WorkerEvent::Finished(out) => Some((out.result.exported_count, out.result.errors.iter().map(|e| if e.file.is_empty() { e.message.clone() } else { format!("{}：{}", e.file, e.message) }).collect::<Vec<_>>().join("\r\n"))),
+                                _ => None,
+                            };
+                            let failed = matches!(&event, WorkerEvent::Failed(_));
+                            let mut ws = WorkerState::new(); ws.apply(event);
+                            let finished = ws.progress_percent == 100 && !ws.converting && detail.is_some();
                             let save_request = ws.save_dialog.clone();
-                            let finished = ws.progress_percent == 100 && !ws.converting;
                             let mut app = state_event.lock().unwrap();
-                            app.converting = ws.converting;
-                            app.progress_percent = ws.progress_percent;
-                            app.status = ws.status.clone();
+                            app.converting = ws.converting; app.progress_percent = ws.progress_percent;
+                            app.status = if finished { "转换完成".to_string() } else { ws.status.clone() };
                             app.preview = ws.preview.clone();
                             if let Some(window) = weak_event.upgrade() {
                                 ui::push_state(&window, &app);
                                 drop(app);
-                                if finished && let Some(request) = save_request {
-                                    *last_output.lock().unwrap() = Some(request.clone());
-                                    show_save_dialog(&window, &state_event, &request);
+                                // 系统模态框（MessageBox / 保存对话框）不能直接在 Slint 事件循环的
+                                // invoke_from_event_loop 回调里阻塞：实测此时对话框不可见且事件循环空转。
+                                // 交给独立线程弹出并传入主窗口句柄作为 owner，UI 线程可继续重绘预览。
+                                let owner = foreground_window_handle();
+                                if failed {
+                                    let msg = ws.last_error.unwrap_or_default();
+                                    std::thread::spawn(move || {
+                                        message_box_owned(owner, &format!("转换失败：{msg}"), "出错", MsgButtons::Ok, MsgIcon::Error);
+                                    });
+                                }
+                                if finished {
+                                    let (count, errors) = detail.unwrap();
+                                    if let Some(req) = save_request { *last_output2.lock().unwrap() = Some(req); }
+                                    let flags = flags2.lock().unwrap().clone();
+                                    if flags.direct_export {
+                                        window.set_preview_text("为提高处理速度，“高级设置”中选中了“不显示结果，直接导出”，本文本框中不显示转换后的结果，若要查看转换后的结果再确定是否保存请取消该设置。".into());
+                                    }
+                                    let weak_dialog = weak_event.clone();
+                                    let state_dialog = Arc::clone(&state_event);
+                                    let last_dialog = Arc::clone(&last_output2);
+                                    std::thread::spawn(move || {
+                                        save_flow_after_finish(owner, weak_dialog, state_dialog, last_dialog, count, errors, flags);
+                                    });
                                 }
                             }
                         });
@@ -198,355 +684,925 @@ fn run_gui() {
                     *worker_slot.lock().unwrap() = Some(worker);
                 }
                 Err(err) => {
-                    let mut app = state.lock().unwrap();
-                    app.converting = false;
-                    app.status = format!("转换失败：{err}");
-                    if let Some(window) = weak.upgrade() {
-                        ui::push_state(&window, &app);
-                    }
+                    let mut app = state.lock().unwrap(); app.converting = false; app.status = format!("转换失败：{err}");
+                    if let Some(w) = weak.upgrade() { ui::push_state(&w, &app); }
                 }
             }
         });
     }
-
-    // 取消按钮：通知工作线程取消
     {
         let worker_slot = Arc::clone(&worker_slot);
         window.on_cancel_requested(move || {
-            if let Some(worker) = worker_slot.lock().unwrap().as_ref() {
-                worker.cancel();
+            if let Some(w) = worker_slot.lock().unwrap().as_ref() {
+                w.cancel();
             }
         });
     }
-
-    // 菜单动作与弹窗文本
+    // 菜单与弹窗
     {
         let weak = window.as_weak();
         let state = Arc::clone(&state);
         let settings = Arc::clone(&settings);
+        let prefs = Arc::clone(&prefs);
         window.on_menu_action(move |action: slint::SharedString| {
             let id = action.as_str().to_string();
-            let mut open = None;
             match id.as_str() {
                 "show-less" => {
-                    state.lock().unwrap().show_less = !state.lock().unwrap().show_less;
+                    let mut s = state.lock().unwrap();
+                    s.show_less = !s.show_less;
                 }
                 "direct-export" => {
-                    state.lock().unwrap().direct_export = !state.lock().unwrap().direct_export;
+                    let mut s = state.lock().unwrap();
+                    s.direct_export = !s.direct_export;
                 }
                 "stream-export" => {
-                    state.lock().unwrap().stream_export = !state.lock().unwrap().stream_export;
+                    let mut s = state.lock().unwrap();
+                    s.stream_export = !s.stream_export;
                 }
                 "merge-output" => {
-                    state.lock().unwrap().merge_output = !state.lock().unwrap().merge_output;
+                    let mut s = state.lock().unwrap();
+                    s.merge_output = !s.merge_output;
                 }
                 "about" => {
-                    open = Some((about::about_text(), Dialog::About));
+                    if let Some(w) = weak.upgrade() {
+                        w.set_about_text(about::about_text().into());
+                        w.set_about_visible(true);
+                    }
                 }
                 "help" => {
-                    open = Some((about::help_text(), Dialog::Help));
+                    if let Some(w) = weak.upgrade() {
+                        w.set_help_text(about::help_text().into());
+                        w.set_help_visible(true);
+                    }
                 }
                 "donate" => {
-                    open = Some((about::DONATE_INFO.to_string(), Dialog::Donate));
+                    if let Some(w) = weak.upgrade() {
+                        w.set_donate_text(about::donate_text().into());
+                        w.set_donate_visible(true);
+                    }
                 }
                 "website" => {
                     let _ = open_url(about::WEBSITE_URL);
                 }
                 "chinese-convert" => {
-                    open = Some(("".to_string(), Dialog::Chinese));
+                    if let Some(w) = weak.upgrade() {
+                        w.set_chinese_index(settings.lock().unwrap().chinese_conversion_index());
+                        w.set_chinese_visible(true);
+                    }
                 }
                 "rank-generate" => {
-                    open = Some(("".to_string(), Dialog::Rank));
+                    if let Some(w) = weak.upgrade() {
+                        push_rank(&w, &settings.lock().unwrap());
+                        w.set_rank_visible(true);
+                    }
                 }
                 "split-file" => {
-                    open = Some(("".to_string(), Dialog::Split));
+                    if let Some(w) = weak.upgrade() {
+                        w.set_split_visible(true);
+                    }
                 }
                 "merge-wl" => {
-                    open = Some(("".to_string(), Dialog::Merge));
+                    if let Some(w) = weak.upgrade() {
+                        w.set_merge_visible(true);
+                    }
                 }
                 "filter-config" => {
-                    let filter = settings.lock().unwrap().filter.clone();
-                    if let Some(window) = weak.upgrade() {
-                        push_filter(&window, &filter);
-                        window.set_filter_visible(true);
+                    if let Some(w) = weak.upgrade() {
+                        push_filter(&w, &settings.lock().unwrap().filter);
+                        let p = prefs.lock().unwrap().clone();
+                        push_filter_prefs(&w, &p);
+                        w.set_filter_visible(true);
                     }
                 }
                 _ => {}
             }
-            if let Some(window) = weak.upgrade() {
-                ui::push_state(&window, &state.lock().unwrap());
-                if let Some((text, kind)) = open {
-                    match kind {
-                        Dialog::About => {
-                            window.set_about_text(text.into());
-                            window.set_about_visible(true);
-                        }
-                        Dialog::Help => {
-                            window.set_help_text(text.into());
-                            window.set_help_visible(true);
-                        }
-                        Dialog::Donate => {
-                            window.set_donate_text(text.into());
-                            window.set_donate_visible(true);
-                        }
-                        Dialog::Chinese => {
-                            let index = settings.lock().unwrap().chinese_conversion_index();
-                            window.set_chinese_index(index);
-                            window.set_chinese_visible(true);
-                        }
-                        Dialog::Rank => {
-                            push_rank(&window, &settings.lock().unwrap());
-                            window.set_rank_visible(true);
-                        }
-                        Dialog::Split => {
-                            window.set_split_visible(true);
-                        }
-                        Dialog::Merge => {
-                            window.set_merge_visible(true);
-                        }
-                    }
-                }
+            if let Some(w) = weak.upgrade() {
+                ui::push_state(&w, &state.lock().unwrap());
             }
         });
     }
-
-    // 弹窗关闭
     {
         let weak = window.as_weak();
-        window.on_dialog_closed(move || {
-            if let Some(window) = weak.upgrade() {
-                window.set_about_visible(false);
-                window.set_help_visible(false);
-                window.set_donate_visible(false);
-                window.set_dialog_visible(false);
-                window.set_chinese_visible(false);
-                window.set_rank_visible(false);
-                window.set_split_visible(false);
-                window.set_merge_visible(false);
+        window.on_close_dialog(move || {
+            if let Some(w) = weak.upgrade() {
+                w.set_about_visible(false);
+                w.set_help_visible(false);
+                w.set_donate_visible(false);
+                w.set_dialog_visible(false);
             }
         });
     }
-
-    // 词条过滤对话框：确认时读取界面值写入 GuiSettings.filter 并落盘
+    {
+        let weak = window.as_weak();
+        window.on_info_accepted(move || {
+            if let Some(w) = weak.upgrade() {
+                w.set_about_visible(false);
+                w.set_help_visible(false);
+                w.set_donate_visible(false);
+                w.set_dialog_visible(false);
+            }
+        });
+    }
+    // 过滤
     {
         let weak = window.as_weak();
         let settings = Arc::clone(&settings);
         window.on_filter_accepted(move || {
-            let Some(window) = weak.upgrade() else {
+            let Some(w) = weak.upgrade() else {
                 return;
             };
-            let filter = collect_filter(&window);
+            let filter = collect_filter(&w);
             {
-                let mut s = settings.lock().unwrap();
-                s.filter = filter;
-                let _ = s.save();
+                settings.lock().unwrap().filter = filter;
+                let _ = settings.lock().unwrap().save();
             }
-            window.set_filter_visible(false);
+            w.set_filter_visible(false);
         });
     }
     {
         let weak = window.as_weak();
         window.on_filter_cancelled(move || {
-            if let Some(window) = weak.upgrade() {
-                window.set_filter_visible(false);
+            if let Some(w) = weak.upgrade() {
+                w.set_filter_visible(false);
             }
         });
     }
-
-    // 简繁体转换设置：确认时写入 GuiSettings.chinese_conversion 并落盘
+    // 简繁
     {
         let weak = window.as_weak();
         let settings = Arc::clone(&settings);
         window.on_chinese_accepted(move || {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            let index = window.get_chinese_index();
-            {
-                let mut s = settings.lock().unwrap();
-                s.set_chinese_conversion_index(index);
-                let _ = s.save();
+            if let Some(w) = weak.upgrade() {
+                settings
+                    .lock()
+                    .unwrap()
+                    .set_chinese_conversion_index(w.get_chinese_index());
+                let _ = settings.lock().unwrap().save();
+                w.set_chinese_visible(false);
             }
-            window.set_chinese_visible(false);
         });
     }
     {
         let weak = window.as_weak();
         window.on_chinese_cancelled(move || {
-            if let Some(window) = weak.upgrade() {
-                window.set_chinese_visible(false);
+            if let Some(w) = weak.upgrade() {
+                w.set_chinese_visible(false);
             }
         });
     }
-
-    // 词频生成设置：确认时写入 GuiSettings.rank/llm 并落盘
+    // 词频
     {
         let weak = window.as_weak();
         let settings = Arc::clone(&settings);
         window.on_rank_accepted(move || {
-            let Some(window) = weak.upgrade() else {
+            let Some(w) = weak.upgrade() else {
                 return;
             };
             {
                 let mut s = settings.lock().unwrap();
-                s.rank.mode = imewl_gui::settings::RankMode::from_index(window.get_rank_mode());
-                s.rank.fixed_rank = window
+                let mode = w.get_rank_mode();
+                s.rank.mode = if mode == 2 {
+                    RankMode::Llm
+                } else if mode == 1 {
+                    RankMode::Fixed
+                } else {
+                    RankMode::Default
+                };
+                s.rank.fixed_rank = w
                     .get_fixed_rank()
                     .to_string()
                     .trim()
                     .parse()
                     .unwrap_or(s.rank.fixed_rank);
-                s.rank.force_overwrite = window.get_force_overwrite();
-                s.llm.endpoint = window.get_llm_endpoint().to_string();
-                s.llm.model = window.get_llm_model().to_string();
+                s.rank.force_overwrite = w.get_force_overwrite();
+                if mode == 1 {
+                    s.rank.force_overwrite = true;
+                }
+                s.llm.endpoint = w.get_llm_endpoint().to_string();
+                s.llm.model = w.get_llm_model().to_string();
                 s.llm
-                    .update_api_key_from_dialog(window.get_llm_api_key().as_str());
+                    .update_api_key_from_dialog(w.get_llm_api_key().as_str());
                 let _ = s.save();
             }
-            window.set_rank_visible(false);
+            w.set_rank_visible(false);
         });
     }
     {
         let weak = window.as_weak();
         window.on_rank_cancelled(move || {
-            if let Some(window) = weak.upgrade() {
-                window.set_rank_visible(false);
+            if let Some(w) = weak.upgrade() {
+                w.set_rank_visible(false);
             }
         });
     }
-
-    // 文件分割：选择源文件、执行、关闭
-    let split_source: Arc<Mutex<Option<PathBuf>>> = Arc::new(Mutex::new(None));
+    // 文件分割
     {
         let weak = window.as_weak();
-        let split_source = Arc::clone(&split_source);
         window.on_split_source_chosen(move || {
-            if let Some(file) = rfd::FileDialog::new().pick_file() {
-                *split_source.lock().unwrap() = Some(file);
-                if let Some(window) = weak.upgrade() {
-                    window.set_has_split_source(true);
-                }
+            if let Some(f) = native_file_dialog().pick_file()
+                && let Some(w) = weak.upgrade()
+            {
+                w.set_split_path(f.to_string_lossy().into_owned().into());
             }
         });
     }
     {
         let weak = window.as_weak();
-        let state = Arc::clone(&state);
-        let split_source = Arc::clone(&split_source);
         window.on_split_accepted(move || {
-            let Some(window) = weak.upgrade() else {
+            let Some(w) = weak.upgrade() else {
                 return;
             };
-            let source = split_source.lock().unwrap().clone();
-            let kind = window.get_split_kind();
-            let value = window.get_split_value().to_string();
-            let kind = match kind {
-                1 => imewl_gui::tools_ui::SplitKind::BySize,
-                2 => imewl_gui::tools_ui::SplitKind::ByLength,
-                _ => imewl_gui::tools_ui::SplitKind::ByLine,
-            };
-            let mut tool = imewl_gui::tools_ui::SplitToolState::new();
-            if let Some(path) = source {
-                tool.select_source(path);
+            let path = w.get_split_path().to_string();
+            if path.trim().is_empty() {
+                show_info("请先选择要分割的文件", "分割", MsgIcon::Warning);
+                return;
             }
-            tool.kind = kind;
-            tool.value = value.trim().parse().unwrap_or(1);
-            let message = match tool.run() {
-                Ok(outcome) => format!("拆分完成，生成 {} 个分片", outcome.shards.len()),
-                Err(error) => error.to_string(),
+            let src = PathBuf::from(path.trim());
+            if !src.is_file() {
+                show_info(
+                    &format!("{}，该文件不存在", path.trim()),
+                    "分割",
+                    MsgIcon::Warning,
+                );
+                return;
+            }
+            let kind = w.get_split_kind();
+            let raw = match kind {
+                0 => w.get_split_max_line(),
+                1 => w.get_split_max_size(),
+                _ => w.get_split_max_length(),
             };
-            window.set_split_visible(false);
-            let mut app = state.lock().unwrap();
-            app.status = message;
-            ui::push_state(&window, &app);
+            let value: usize = raw.to_string().trim().parse().unwrap_or(1).max(1);
+            let mode = match kind {
+                0 => imewl_app::split_merge::SplitMode::ByLine(value),
+                1 => imewl_app::split_merge::SplitMode::BySize(value),
+                _ => imewl_app::split_merge::SplitMode::ByLength(value),
+            };
+            match imewl_app::split_merge::split_file(&src, mode) {
+                Ok(out) => {
+                    let logs = out
+                        .shards
+                        .iter()
+                        .map(|p| format!("{}\r\n", p.display()))
+                        .collect::<String>();
+                    w.set_split_logs(logs.into());
+                    show_info("恭喜你，文件分割完成!", "分割", MsgIcon::Info);
+                }
+                Err(e) => {
+                    show_info(&e.to_string(), "分割", MsgIcon::Warning);
+                }
+            }
         });
     }
     {
         let weak = window.as_weak();
         window.on_split_cancelled(move || {
-            if let Some(window) = weak.upgrade() {
-                window.set_split_visible(false);
+            if let Some(w) = weak.upgrade() {
+                w.set_split_visible(false);
             }
         });
     }
-
-    // 词库合并：选择主/附加/输出，执行合并
-    let merge_state: Arc<Mutex<imewl_gui::tools_ui::MergeToolState>> =
-        Arc::new(Mutex::new(imewl_gui::tools_ui::MergeToolState::new()));
+    // 词库合并（C# MergeSplitService 语义）
     {
-        let merge_state = Arc::clone(&merge_state);
+        let weak = window.as_weak();
         window.on_merge_main_chosen(move || {
-            if let Some(file) = rfd::FileDialog::new().pick_file() {
-                merge_state.lock().unwrap().select_main(file);
-            }
-        });
-    }
-    {
-        let merge_state = Arc::clone(&merge_state);
-        window.on_merge_additional_chosen(move || {
-            if let Some(files) = rfd::FileDialog::new().pick_files() {
-                merge_state.lock().unwrap().add_additional(files);
-            }
-        });
-    }
-    {
-        let merge_state = Arc::clone(&merge_state);
-        window.on_merge_output_chosen(move || {
-            if let Some(file) = rfd::FileDialog::new().save_file() {
-                merge_state.lock().unwrap().select_output(file);
+            if let Some(f) = native_file_dialog().pick_file()
+                && let Some(w) = weak.upgrade()
+            {
+                w.set_merge_main_path(f.to_string_lossy().into_owned().into());
             }
         });
     }
     {
         let weak = window.as_weak();
-        let state = Arc::clone(&state);
-        let merge_state = Arc::clone(&merge_state);
-        window.on_merge_accepted(move || {
-            let Some(window) = weak.upgrade() else {
+        window.on_merge_additional_chosen(move || {
+            if let Some(files) = native_file_dialog().pick_files()
+                && let Some(w) = weak.upgrade()
+            {
+                let text = files
+                    .iter()
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+                    .join(" | ");
+                w.set_merge_extra_path(text.into());
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        window.on_merge_requested(move || {
+            let Some(w) = weak.upgrade() else {
                 return;
             };
-            let message = {
-                let mut tool = merge_state.lock().unwrap();
-                tool.sort_by_code = window.get_merge_sort_by_code();
-                match tool.run() {
-                    Ok(outcome) => format!("合并完成，共 {} 条词条", outcome.entry_count),
-                    Err(error) => error.to_string(),
+            let main = w.get_merge_main_path().to_string();
+            let extra = w.get_merge_extra_path().to_string();
+            let sort = w.get_merge_sort_by_code();
+            match csharp_merge(&main, &extra, sort) {
+                Ok((content, count)) => {
+                    w.set_merge_logs(content.clone().into());
+                    let ask = format!("是否将合并的{count}条词库保存到本地硬盘上？");
+                    if message_box(&ask, "是否保存", MsgButtons::YesNo, MsgIcon::Question) == IDYES
+                        && let Some(path) = native_file_dialog().save_file()
+                    {
+                        let mut bytes = vec![0xFF, 0xFE];
+                        for u in content.encode_utf16() {
+                            bytes.extend_from_slice(&u.to_le_bytes());
+                        }
+                        let _ = std::fs::write(path, bytes);
+                    }
                 }
-            };
-            window.set_merge_visible(false);
-            let mut app = state.lock().unwrap();
-            app.status = message;
-            ui::push_state(&window, &app);
+                Err(e) => {
+                    show_info(&e, "词库合并", MsgIcon::Warning);
+                }
+            }
         });
     }
     {
         let weak = window.as_weak();
         window.on_merge_cancelled(move || {
-            if let Some(window) = weak.upgrade() {
-                window.set_merge_visible(false);
+            if let Some(w) = weak.upgrade() {
+                w.set_merge_visible(false);
+            }
+        });
+    }
+    // 格式配置窗体
+    {
+        let weak = window.as_weak();
+        let state = Arc::clone(&state);
+        let config = Arc::clone(&config);
+        let prefs = Arc::clone(&prefs);
+        let settings = Arc::clone(&settings);
+        window.on_format_config_accepted(move || {
+            let Some(w) = weak.upgrade() else {
+                return;
+            };
+            let kind = w.get_config_kind().to_string();
+            let mut cfg = config.lock().unwrap();
+            let mut p = prefs.lock().unwrap();
+            match kind.as_str() {
+                "rime" => {
+                    cfg.rime.set_index(w.get_rime_code_index());
+                    p.rime_os = w.get_rime_os_index();
+                }
+                "erbi" => {
+                    let ui = w.get_erbi_code_index();
+                    cfg.erbi.set_index(match ui {
+                        0 => 0,
+                        1 => 1,
+                        2 => 3,
+                        3 => 2,
+                        _ => 1,
+                    });
+                }
+                "xiaoxiao" => {
+                    let ui = w.get_xiaoxiao_code_index();
+                    cfg.xiaoxiao.set_index(match ui {
+                        0 => 1,
+                        1 => 5,
+                        2 => 2,
+                        3 => 0,
+                        _ => 7,
+                    });
+                }
+                "ld2" => {
+                    let ui = w.get_ld2_encoding_index();
+                    cfg.ld2.set_index(match ui {
+                        0 => 2,
+                        1 => 1,
+                        2 => 5,
+                        3 => 4,
+                        4 => 6,
+                        5 => 3,
+                        6 => 7,
+                        _ => 1,
+                    });
+                }
+                "pinyin" => {
+                    p.pinyin_scheme = w.get_pinyin_scheme_index();
+                    state.lock().unwrap().shuangpin_index = match p.pinyin_scheme {
+                        1 => 3,
+                        2 => 1,
+                        3 => 4,
+                        4 => 2,
+                        5 => 6,
+                        6 => 7,
+                        7 => 8,
+                        8 => 9,
+                        9 => 5,
+                        _ => 0,
+                    };
+                }
+                "phrase" => {
+                    cfg.phrase.preset =
+                        config_dialogs::PhrasePreset::from_index(w.get_phrase_preset_index());
+                    p.phrase_preset = w.get_phrase_preset_index();
+                    p.phrase_format = w.get_phrase_user_format().to_string();
+                    cfg.phrase.user_format = p.phrase_format.clone();
+                    cfg.phrase.code_type =
+                        config_dialogs::PhraseCodeType::from_index(w.get_phrase_code_index());
+                }
+                "self" => {
+                    p.self_code_type = w.get_self_code_type_index();
+                    p.self_code_format = w.get_self_code_format_index();
+                    p.self_encode_path = w.get_self_encode_path().to_string();
+                    p.self_text_encoding = w.get_self_text_encoding_index();
+                    p.self_include_code = w.get_self_include_code();
+                    p.self_include_rank = w.get_self_include_rank();
+                    p.self_order_code = w.get_self_order_code();
+                    p.self_order_hanzi = w.get_self_order_hanzi();
+                    p.self_order_rank = w.get_self_order_rank();
+                    p.self_split_before = w.get_self_split_before();
+                    p.self_split_behind = w.get_self_split_behind();
+                    p.self_code_split = w.get_self_code_split_index();
+                    p.self_field_split = w.get_self_field_split_index();
+                    p.self_line_split = w.get_self_line_split_index();
+                    p.self_code_format_text = w.get_self_code_format_text().to_string();
+                    let sd = &mut cfg.self_defining;
+                    sd.code_file = (!p.self_encode_path.trim().is_empty())
+                        .then(|| PathBuf::from(p.self_encode_path.trim()));
+                    sd.multi_code_format = if p.self_code_type == 1 {
+                        p.self_code_format_text.clone()
+                    } else {
+                        String::new()
+                    };
+                    sd.text_encoding_index = match p.self_text_encoding {
+                        0 => 2,
+                        1 => 1,
+                        2 => 5,
+                        3 => 4,
+                        4 => 6,
+                        5 => 3,
+                        6 => 7,
+                        _ => 0,
+                    };
+                    if p.self_include_code
+                        && p.self_include_rank
+                        && p.self_order_code == 1
+                        && p.self_order_hanzi == 2
+                        && p.self_order_rank == 3
+                        && p.self_field_split == 0
+                        && p.self_code_split == 3
+                        && p.self_line_split == 0
+                    {
+                        sd.format_spec = config_dialogs::DEFAULT_CUSTOM_FORMAT_SPEC.to_string();
+                    } else {
+                        let mut slots = [' '; 3];
+                        let oc = p.self_order_code.clamp(1, 3) as usize;
+                        let oh = p.self_order_hanzi.clamp(1, 3) as usize;
+                        let or = p.self_order_rank.clamp(1, 3) as usize;
+                        if p.self_include_code {
+                            slots[oc - 1] = '1';
+                        } else {
+                            slots[oc - 1] = '2';
+                        }
+                        if p.self_include_rank {
+                            slots[or - 1] = '3';
+                        }
+                        if slots[oh - 1] == ' ' {
+                            slots[oh - 1] = '2';
+                        }
+                        let order: String = slots.iter().collect();
+                        let csplit = match p.self_code_split {
+                            0 => " ",
+                            1 => "'",
+                            2 => "|",
+                            3 => ",",
+                            4 => "\t",
+                            _ => "",
+                        };
+                        let fsplit = match p.self_field_split {
+                            0 => " ",
+                            1 => "'",
+                            2 => "|",
+                            3 => ",",
+                            _ => "\t",
+                        };
+                        sd.format_spec = format!(
+                            "{order}{csplit}{fsplit}n{}{}{}",
+                            if p.self_include_code { 'y' } else { 'n' },
+                            if p.self_include_code || p.self_include_rank {
+                                'y'
+                            } else {
+                                'n'
+                            },
+                            if p.self_include_rank { 'y' } else { 'n' }
+                        );
+                    }
+                }
+                _ => {}
+            }
+            let _settings_guard = settings.lock().unwrap();
+            w.set_config_visible(false);
+        });
+    }
+    {
+        let weak = window.as_weak();
+        window.on_format_config_cancelled(move || {
+            if let Some(w) = weak.upgrade() {
+                w.set_config_visible(false);
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        let prefs = Arc::clone(&prefs);
+        window.on_self_define_browse(move || {
+            if let Some(f) = native_file_dialog().pick_file() {
+                prefs.lock().unwrap().self_encode_path = f.to_string_lossy().into_owned();
+                if let Some(w) = weak.upgrade() {
+                    w.set_self_encode_path(f.to_string_lossy().into_owned().into());
+                }
             }
         });
     }
 
-    // 首次填充弹窗文本
-    {
-        let filter = settings.lock().unwrap().filter.clone();
-        push_filter(&window, &filter);
-    }
     window.set_about_text(about::about_text().into());
     window.set_help_text(about::help_text().into());
-    window.set_donate_text(about::DONATE_INFO.into());
+    window.set_donate_text(about::donate_text().into());
+    window.show().expect("显示主窗口失败");
+    center_window_on_work_area(&window);
+    schedule_file_drop(&window, 0);
+    slint::run_event_loop().expect("运行主窗口失败");
+}
 
-    window.run().expect("运行主窗口失败");
+/// 窗口句柄要等事件循环启动（winit resumed）后才创建，因此用 0 延时定时器轮询安装拖放目标。
+fn schedule_file_drop(window: &MainWindow, attempt: u32) {
+    #[cfg(windows)]
+    {
+        let weak = window.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(25), move || {
+            if let Some(w) = weak.upgrade()
+                && !try_setup_file_drop(&w)
+                && attempt < 80
+            {
+                schedule_file_drop(&w, attempt + 1);
+            }
+        });
+    }
+    #[cfg(not(windows))]
+    let _ = (window, attempt);
+}
+
+/// 启用整窗文件拖放（Windows 上由自注册的 OLE IDropTarget 交付拖动路径）。
+/// 主窗口句柄尚未创建时返回 false，由定时器稍后重试。
+#[cfg(windows)]
+fn try_setup_file_drop(window: &MainWindow) -> bool {
+    {
+        let Some(hwnd) = main_window_hwnd() else {
+            return false;
+        };
+        let weak_accept = window.as_weak();
+        let can_accept: Box<dyn Fn() -> bool> = Box::new(move || {
+            weak_accept.upgrade().is_some_and(|w| {
+                !(w.get_filter_visible()
+                    || w.get_chinese_visible()
+                    || w.get_rank_visible()
+                    || w.get_split_visible()
+                    || w.get_merge_visible()
+                    || w.get_config_visible()
+                    || w.get_about_visible()
+                    || w.get_help_visible()
+                    || w.get_donate_visible()
+                    || w.get_dialog_visible())
+            })
+        });
+        let weak_hover = window.as_weak();
+        let on_hover: Box<dyn Fn(bool)> = Box::new(move |hover| {
+            let weak = weak_hover.clone();
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(w) = weak.upgrade() {
+                    w.set_drag_hover(hover);
+                }
+            });
+        });
+        let weak_drop = window.as_weak();
+        let on_drop: Box<dyn Fn(Vec<PathBuf>)> = Box::new(move |paths| {
+            let weak = weak_drop.clone();
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(w) = weak.upgrade() {
+                    let mut data = DataTransfer::default();
+                    data.set_file_paths(paths);
+                    w.invoke_files_dropped(data);
+                }
+            });
+        });
+        imewl_gui::file_drop::install(hwnd, can_accept, on_hover, on_drop);
+    }
+    true
+}
+
+/// 查找本进程带标题的可见主窗口句柄（跳过 winit 的隐藏事件窗口）。
+#[cfg(windows)]
+fn main_window_hwnd() -> Option<isize> {
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetWindowTextLengthW, GetWindowThreadProcessId, IsWindowVisible,
+    };
+    struct Search {
+        pid: u32,
+        found: isize,
+    }
+    unsafe extern "system" fn visit(hwnd: HWND, lparam: isize) -> i32 {
+        // SAFETY: lparam 指向 EnumWindows 调用期间存活的 Search。
+        let search = unsafe { &mut *(lparam as *mut Search) };
+        let mut pid = 0u32;
+        // SAFETY: hwnd 由系统在枚举回调中传入。
+        unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
+        if pid == search.pid
+            && unsafe { IsWindowVisible(hwnd) } != 0
+            && unsafe { GetWindowTextLengthW(hwnd) } > 0
+        {
+            search.found = hwnd as isize;
+            return 0;
+        }
+        1
+    }
+    let mut search = Search {
+        pid: std::process::id(),
+        found: 0,
+    };
+    // SAFETY: search 在 EnumWindows 返回前保持有效。
+    unsafe {
+        EnumWindows(Some(visit), (&raw mut search) as isize);
+    }
+    (search.found != 0).then_some(search.found)
+}
+
+/// 初始窗口居中到主屏工作区（排除任务栏），避免默认级联位置把底部状态栏挡在任务栏下。
+#[cfg(windows)]
+fn center_window_on_work_area(window: &MainWindow) {
+    #[repr(C)]
+    struct Rect {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+    }
+    let mut work = Rect {
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+    };
+    // SAFETY: work 是有效的可写 RECT 缓冲区，SPI_GETWORKAREA 不保留指针。
+    let ok = unsafe {
+        windows_sys::Win32::UI::WindowsAndMessaging::SystemParametersInfoW(
+            windows_sys::Win32::UI::WindowsAndMessaging::SPI_GETWORKAREA,
+            0,
+            (&raw mut work).cast(),
+            0,
+        )
+    };
+    if ok == 0 {
+        return;
+    }
+    let logical = window.window();
+    let size = logical.size();
+    let scale = logical.scale_factor();
+    let frame_w = (16.0 * scale).round() as i32;
+    let frame_h = (39.0 * scale).round() as i32;
+    // show() 之前窗口尚未映射，size() 可能为 0，退回 preferred 尺寸估算。
+    let (client_w, client_h) = if size.width == 0 || size.height == 0 {
+        (
+            (1000.0 * scale).round() as i32,
+            (720.0 * scale).round() as i32,
+        )
+    } else {
+        (size.width as i32, size.height as i32)
+    };
+    let work_w = work.right - work.left;
+    let work_h = work.bottom - work.top;
+    let outer_w = client_w + frame_w;
+    let outer_h = client_h + frame_h;
+    let x = work.left + ((work_w - outer_w) / 2).max(0);
+    let y = work.top + ((work_h - outer_h) / 2).max(0);
+    logical.set_position(slint::PhysicalPosition::new(x, y));
+}
+
+#[cfg(not(windows))]
+fn center_window_on_work_area(_window: &MainWindow) {}
+
+/// 转换完成后的交互流程（确认保存 → 另存为 → 写文件 → 结果提示）。
+/// 在独立线程执行，避免阻塞 Slint 事件循环。
+fn save_flow_after_finish(
+    owner: isize,
+    weak: slint::Weak<MainWindow>,
+    state: Arc<Mutex<AppState>>,
+    last_output: Arc<Mutex<Option<SaveDialogRequest>>>,
+    count: usize,
+    errors: String,
+    flags: JobFlags,
+) {
+    let info = |text: &str, title: &str, icon: MsgIcon| {
+        message_box_owned(owner, text, title, MsgButtons::Ok, icon);
+    };
+    let post_state = |preview: Option<String>, status: String| {
+        let weak = weak.clone();
+        let state = Arc::clone(&state);
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(w) = weak.upgrade() {
+                let mut app = state.lock().unwrap();
+                if let Some(p) = preview {
+                    app.preview = p;
+                }
+                app.status = status;
+                ui::push_state(&w, &app);
+            }
+        });
+    };
+    if !errors.is_empty() {
+        info(&errors, "错误日志", MsgIcon::Error);
+    }
+    if flags.dir_output {
+        let msg =
+            format!("已写入微信输入法，共 {count} 条。原词库已备份到同级目录，重启输入法后生效。");
+        post_state(Some(msg), "已写入微信输入法".to_string());
+        info("转换完成!", "深蓝词库转换", MsgIcon::Info);
+        return;
+    }
+    if !flags.merge_output {
+        info("转换完成!", "深蓝词库转换", MsgIcon::Info);
+        return;
+    }
+    if count == 0 {
+        info("转换失败，没有找到词条", "深蓝词库转换", MsgIcon::Warning);
+        return;
+    }
+    let ask = format!("是否将导入的{count}条词库保存到本地硬盘上？");
+    if message_box_owned(
+        owner,
+        &ask,
+        "是否保存",
+        MsgButtons::YesNo,
+        MsgIcon::Question,
+    ) != IDYES
+    {
+        return;
+    }
+    let filter_name = if flags.extension == ".txt" {
+        "文本文件".to_string()
+    } else {
+        flags.export_name.clone()
+    };
+    let ext_no_dot = flags.extension.trim_start_matches('.');
+    let mut dlg = rfd::FileDialog::new()
+        .set_title("请选择导出词库保存的文件位置")
+        .add_filter(&filter_name, &[ext_no_dot])
+        .add_filter("所有文件", &["*"]);
+    #[cfg(windows)]
+    {
+        let parent = DialogParent(owner);
+        dlg = dlg.set_parent(&parent);
+    }
+    let def_name = flags
+        .default_name
+        .clone()
+        .unwrap_or_else(|| format!("转换结果{}", flags.extension));
+    dlg = dlg.set_file_name(&def_name);
+    let Some(path) = dlg.save_file() else {
+        return;
+    };
+    let bytes = last_output
+        .lock()
+        .unwrap()
+        .clone()
+        .map(|r| r.bytes)
+        .unwrap_or_default();
+    let written = if !bytes.is_empty() {
+        std::fs::write(&path, &bytes).map_err(|e| format!("保存文件 {} 失败：{e}", path.display()))
+    } else if flags.stream_export && !flags.export_path.is_empty() {
+        // 直接导出/流式导出没有内存字节时从流式目标读取
+        std::fs::copy(&flags.export_path, &path)
+            .map(|_| ())
+            .map_err(|e| format!("保存文件 {} 失败：{e}", path.display()))
+    } else {
+        Ok(())
+    };
+    match written {
+        Ok(()) => {
+            let msg = format!("保存成功，词库路径：{}", path.display());
+            post_state(None, msg.clone());
+            info(&msg, "深蓝词库转换", MsgIcon::Info);
+        }
+        Err(e) => info(&e, "深蓝词库转换", MsgIcon::Error),
+    }
+}
+
+fn format_config_kind(id: &str) -> Option<&'static str> {
+    match id {
+        "rime" => Some("rime"),
+        "ld2" => Some("ld2"),
+        "xiaoxiao" => Some("xiaoxiao"),
+        "self" => Some("self"),
+        "erbi" => Some("erbi"),
+        "phrase" | "dy" | "qqdy" => Some("phrase"),
+        "win10mspy" | "gboard" => Some("pinyin"),
+        _ => None,
+    }
+}
+
+fn csharp_merge(
+    main_path: &str,
+    extra_text: &str,
+    sort_by_code: bool,
+) -> Result<(String, usize), String> {
+    fn read_text(path: &str) -> Result<String, String> {
+        let bytes = std::fs::read(path).map_err(|e| format!("读取文件 {path} 失败：{e}"))?;
+        if bytes.starts_with(&[0xFF, 0xFE]) {
+            let units: Vec<u16> = bytes[2..]
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|c| u16::from_le_bytes(*c))
+                .collect();
+            Ok(String::from_utf16_lossy(&units))
+        } else if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
+            Ok(String::from_utf8_lossy(&bytes[3..]).into_owned())
+        } else {
+            Ok(String::from_utf8_lossy(&bytes).into_owned())
+        }
+    }
+    fn parse_dict(text: &str) -> Vec<(String, Vec<String>)> {
+        let mut dict: Vec<(String, Vec<String>)> = Vec::new();
+        for line in text.split(['\r', '\n']).filter(|l| !l.is_empty()) {
+            let mut parts = line.split(' ');
+            let key = parts.next().unwrap_or("").to_string();
+            let pos = dict.iter().position(|(k, _)| *k == key);
+            let idx = match pos {
+                Some(i) => i,
+                None => {
+                    dict.push((key, Vec::new()));
+                    dict.len() - 1
+                }
+            };
+            for w in parts {
+                if !dict[idx].1.iter().any(|x| x == w) {
+                    dict[idx].1.push(w.to_string());
+                }
+            }
+        }
+        dict
+    }
+    let mut base = parse_dict(&read_text(main_path)?);
+    for extra in extra_text.split('|') {
+        let p = extra.trim();
+        if p.is_empty() {
+            continue;
+        }
+        for (k, words) in parse_dict(&read_text(p)?) {
+            if let Some((_, existing)) = base.iter_mut().find(|(key, _)| *key == k) {
+                for w in words {
+                    if !existing.contains(&w) {
+                        existing.push(w);
+                    }
+                }
+            } else {
+                base.push((k, words));
+            }
+        }
+    }
+    if sort_by_code {
+        base.sort_by(|a, b| a.0.cmp(&b.0));
+    }
+    let count = base.len();
+    let mut content = String::new();
+    for (k, words) in &base {
+        content.push_str(k);
+        if !words.is_empty() {
+            content.push(' ');
+            content.push_str(&words.join(" "));
+        }
+        content.push_str("\r\n");
+    }
+    Ok((content, count))
 }
 
 fn push_rank(window: &MainWindow, settings: &GuiSettings) {
-    window.set_rank_mode(settings.rank.mode.index());
+    window.set_rank_mode(match settings.rank.mode {
+        RankMode::Default => 0,
+        RankMode::Fixed => 1,
+        RankMode::Llm => 2,
+    });
     window.set_fixed_rank(settings.rank.fixed_rank.to_string().into());
     window.set_force_overwrite(settings.rank.force_overwrite);
     window.set_llm_endpoint(settings.llm.endpoint.clone().into());
     window.set_llm_model(settings.llm.model.clone().into());
     window.set_llm_api_key(settings.llm.masked_key().into());
+}
+
+fn push_filter_prefs(window: &MainWindow, p: &UiPrefs) {
+    let _ = p;
+    window.set_keep_english(true);
+    window.set_keep_number(false);
+    window.set_keep_punctuation(false);
+    window.set_keep_english_alt(false);
+    window.set_keep_number_alt(true);
+    window.set_keep_punctuation_alt(true);
+    window.set_keep_space(false);
+    window.set_keep_space_alt(true);
+    window.set_full_width(true);
+    window.set_chs_number(false);
+    window.set_prefix_english(true);
 }
 
 fn push_filter(window: &MainWindow, filter: &imewl_core::options::FilterConfig) {
@@ -567,7 +1623,6 @@ fn push_filter(window: &MainWindow, filter: &imewl_core::options::FilterConfig) 
     window.set_replace_space(filter.replace_space);
     window.set_replace_punctuation(filter.replace_punctuation);
 }
-
 fn collect_filter(window: &MainWindow) -> imewl_core::options::FilterConfig {
     imewl_core::options::FilterConfig {
         no_filter: window.get_no_filter(),
@@ -589,17 +1644,6 @@ fn collect_filter(window: &MainWindow) -> imewl_core::options::FilterConfig {
     }
 }
 
-enum Dialog {
-    About,
-    Help,
-    Donate,
-    Chinese,
-    Rank,
-    Split,
-    Merge,
-}
-
-/// 用平台默认方式打开 URL（macOS/Linux/Windows 均支持）。
 fn open_url(url: &str) -> std::io::Result<()> {
     #[cfg(target_os = "macos")]
     {
@@ -624,48 +1668,25 @@ fn open_url(url: &str) -> std::io::Result<()> {
     }
 }
 
-/// 转换完成后弹出保存对话框并写出导出字节。
-fn show_save_dialog(
-    window: &MainWindow,
-    state: &Arc<Mutex<AppState>>,
-    request: &SaveDialogRequest,
-) {
-    let suggested = request.suggested_name.clone();
-    let result = rfd::FileDialog::new().set_file_name(&suggested).save_file();
-    let Some(path) = result else {
-        return;
-    };
-    match request.save_to(&path) {
-        Ok(()) => {
-            let mut app = state.lock().unwrap();
-            app.status = format!("保存成功，词库路径：{}", path.display());
-            ui::push_state(window, &app);
-        }
-        Err(message) => {
-            let mut app = state.lock().unwrap();
-            app.status = message;
-            ui::push_state(window, &app);
-        }
-    }
-}
-
 fn detect_first_file(files: &[PathBuf]) -> Option<String> {
     if files.len() != 1 {
         return None;
     }
     let first = files.first()?;
+    if first.is_dir() {
+        return None;
+    }
     let bytes = std::fs::read(first).ok()?;
     let text = text_encoding::decode(&bytes, None).ok()?;
     FormatDetectionService::detect(first, &text).map(str::to_string)
 }
 
 struct GuiBackend;
-
 impl ConversionBackend for GuiBackend {
     fn convert(
         &self,
         job: WorkerJob,
-        _cancel: CancelSignal,
+        cancel: CancelSignal,
         progress: Arc<dyn imewl_core::pipeline::ProgressSink>,
     ) -> ConvertFuture {
         Box::pin(async move {
@@ -675,52 +1696,31 @@ impl ConversionBackend for GuiBackend {
             let bindings = build_bindings(importer, exporter, &request);
             let pipeline = ConversionPipeline::new(bindings).with_rank_generator(rank_generator);
             let token = CancellationToken::new();
-            pipeline
+            // 把“取消转换”按钮的 CancelSignal 桥接到管道 CancellationToken。
+            let watch_token = token.clone();
+            let watch_cancel = cancel.clone();
+            let done = Arc::new(AtomicBool::new(false));
+            let watch_done = Arc::clone(&done);
+            std::thread::spawn(move || {
+                while !watch_done.load(Ordering::Relaxed) {
+                    if watch_cancel.is_cancelled() {
+                        watch_token.cancel();
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(30));
+                }
+            });
+            let result = pipeline
                 .execute(&request, Some(progress), token)
                 .await
-                .map_err(|err| err.to_string())
+                .map_err(|err| err.to_string());
+            done.store(true, Ordering::Relaxed);
+            result
         })
     }
 }
 
-fn build_job(
-    state: &AppState,
-    settings: &GuiSettings,
-    config: &FormatEncodingConfig,
-) -> Result<WorkerJob, String> {
-    let target = state.output_target();
-    let base = default_output_path(state, target);
-    let mut params: RequestParams = state.request_params(Some(base));
-    let factory = ConversionRequestFactory::create(&params).map_err(|err| err.message)?;
-    let mut request = factory.request;
-    settings.apply_to(&mut params, &mut request);
-    config.apply_to(&mut params, &mut request);
-    let mut job = WorkerJob::new(request);
-    job.direct_export = state.direct_export;
-    job.show_less = state.show_less;
-    job.rank_generator = settings.rank_generator();
-    if let Some(export_id) = state.export_id() {
-        if let Some(meta) = registry::find(export_id)
-            && let Some(info) = meta.info(Direction::Export)
-        {
-            job.extension = Some(info.extension.to_string());
-            job.is_binary = info.is_binary;
-        }
-        job.fixed_default_name =
-            imewl_gui::worker::fixed_default_name(export_id).map(str::to_string);
-    }
-    Ok(job)
-}
-
-fn default_output_path(state: &AppState, _target: OutputTarget) -> String {
-    let base = std::env::current_dir()
-        .unwrap_or_else(|_| PathBuf::from("."))
-        .join("转换结果");
-    state.output_value(&base)
-}
-
 type FormatInstancePair = (Arc<dyn FormatImporter>, Arc<dyn FormatExporter>);
-
 fn format_instances(request: &ConversionRequest) -> Result<FormatInstancePair, String> {
     let mut importers: HashMap<String, Arc<dyn FormatImporter>> = HashMap::new();
     for boxed in special_formats::importers()
@@ -776,13 +1776,25 @@ fn build_bindings(
             })
         },
     );
-    let extension = registry::find(&request.output_format_id)
-        .and_then(|meta| meta.info(Direction::Export))
+    let meta =
+        registry::find(&request.output_format_id).and_then(|meta| meta.info(Direction::Export));
+    let extension = meta
         .map(|info| info.extension.to_string())
         .unwrap_or_else(|| ".txt".to_string());
+    let is_binary = meta.is_some_and(|info| info.is_binary);
+    // 流导出预览要按导出编码解码（WinForm 用 StreamReader + OutputEncoding），
+    // 否则 UTF-16LE/GB18030 词库只会被当成二进制显示一句摘要。
+    let encoding_name = request.options.export.encoding_name.clone();
+    let text_decoder: Arc<TextDecodeFn> = Arc::new(move |bytes: &[u8]| {
+        if is_binary {
+            return None;
+        }
+        text_encoding::decode(bytes, encoding_name.as_deref()).ok()
+    });
     FormatBindings::new(importer, exporter)
         .with_directory_check(directory_check)
         .with_export_extension(extension)
         .with_directory_importer(directory_importer)
         .with_directory_exporter(directory_exporter)
+        .with_text_decoder(text_decoder)
 }

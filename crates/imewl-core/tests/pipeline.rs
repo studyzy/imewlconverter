@@ -14,7 +14,7 @@ use imewl_core::model::{ChineseConversionMode, CodeType, SortType, WordCode, Wor
 use imewl_core::options::{ExportOptions, FilterConfig, ImportOptions};
 use imewl_core::pipeline::{
     ConversionPipeline, EntryStageService, FormatBindings, PipelineStage, ProgressEvent,
-    ProgressSink, sort_entries,
+    ProgressSink, TextDecodeFn, sort_entries,
 };
 use imewl_core::request::ConversionRequest;
 use imewl_core::shuangpin::ShuangpinConverter;
@@ -141,6 +141,23 @@ fn write_input(dir: &TestDir, key: &str) -> PathBuf {
 
 fn bindings(importer: &StubImporter, exporter: &StubExporter) -> FormatBindings {
     FormatBindings::new(Arc::new(importer.clone()), Arc::new(exporter.clone()))
+}
+
+/// 输出 UTF-16LE + BOM 的词库字节，模拟非 UTF-8 编码的文本格式。
+struct Utf16Exporter;
+
+impl FormatExporter for Utf16Exporter {
+    fn id(&self) -> &'static str {
+        "stub"
+    }
+
+    fn export(&self, entries: &[WordEntry], _options: &ExportOptions) -> Result<ExportOutcome> {
+        // "中文" 的 UTF-16LE 码元，带 BOM
+        Ok(ExportOutcome {
+            entry_count: entries.len(),
+            bytes: vec![0xFF, 0xFE, 0x2D, 0x4E, 0x87, 0x65],
+        })
+    }
 }
 
 fn base_request(inputs: Vec<PathBuf>) -> ConversionRequest {
@@ -509,6 +526,52 @@ async fn stream_and_file_outputs_are_equivalent() {
     assert_eq!(file_result.filtered_count, stream_result.filtered_count);
     assert_eq!(file_result.exported_count, stream_result.exported_count);
     assert!(stream_result.errors.is_empty());
+}
+
+/// 回归：GUI 预览曾因 execute_stream 只用 from_utf8 而把 UTF-16LE/GB18030
+/// 词库误判为二进制，只显示摘要。app 层注入的解码回调应给出预览文本。
+#[tokio::test]
+async fn stream_output_decodes_non_utf8_bytes_with_injected_decoder() {
+    let dir = TestDir::new("stream-decode");
+    let a = write_input(&dir, "a");
+    let importer = StubImporter::default();
+    *importer.data.lock().unwrap() =
+        HashMap::from([("a".to_string(), vec![entry("甲", &["jia"], 1)])]);
+    let mut request = base_request(vec![a]);
+    request.stream_output = true;
+    let utf16_bytes = [0xFF, 0xFE, 0x2D, 0x4E, 0x87, 0x65];
+
+    let plain = ConversionPipeline::new(FormatBindings::new(
+        Arc::new(importer.clone()),
+        Arc::new(Utf16Exporter),
+    ))
+    .execute(&request, None, CancellationToken::new())
+    .await
+    .unwrap();
+    assert!(plain.export_content.is_none());
+    assert_eq!(plain.export_data.as_deref(), Some(utf16_bytes.as_slice()));
+
+    let decoder: Arc<TextDecodeFn> = Arc::new(|bytes: &[u8]| {
+        if !bytes.starts_with(&[0xFF, 0xFE]) {
+            return None;
+        }
+        let units: Vec<u16> = bytes[2..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|chunk| u16::from_le_bytes(*chunk))
+            .collect();
+        String::from_utf16(&units).ok()
+    });
+    let decoded = ConversionPipeline::new(
+        FormatBindings::new(Arc::new(importer.clone()), Arc::new(Utf16Exporter))
+            .with_text_decoder(decoder),
+    )
+    .execute(&request, None, CancellationToken::new())
+    .await
+    .unwrap();
+    assert_eq!(decoded.export_content.as_deref(), Some("中文"));
+    assert_eq!(decoded.export_data.as_deref(), Some(utf16_bytes.as_slice()));
 }
 
 #[tokio::test]

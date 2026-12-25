@@ -1,12 +1,14 @@
 //! 任务 6.6 单元测试：参数分流、AttachConsole 回退、版本一致性与帮助/关于/官网/捐赠入口。
 //! 本机无显示环境，故只覆盖纯逻辑，不实例化窗口、不启动事件循环。
 
+#![allow(dead_code)]
+
 use std::cell::Cell;
 
 #[path = "../src/about.rs"]
 mod about;
 
-use about::{APP_NAME, DONATE_INFO, DONATE_URL, Entry, HELP_URL, LaunchMode, WEBSITE_URL};
+use about::{APP_NAME, DONATE_INFO, DONATE_URL, Entry, LaunchMode, WEBSITE_URL};
 
 #[test]
 fn no_args_launch_gui_without_attaching_console() {
@@ -59,15 +61,23 @@ fn about_version_matches_cli_version_and_build_injection() {
     assert_eq!(about::version_text(), imewl_core::VERSION);
     let text = about::about_text();
     assert!(text.contains(APP_NAME));
-    assert!(text.contains(imewl_core::VERSION));
-    assert!(text.contains(WEBSITE_URL));
+    assert!(text.contains(&about::display_version()));
+    assert!(text.contains("github.com/studyzy/imewlconverter"));
+    assert_eq!(
+        about::window_title(),
+        format!("{APP_NAME} {}", about::display_version())
+    );
+    assert_ne!(about::display_version(), "0.0.0");
+    // 命令行帮助仍复用 imewl-app 的 CLI 帮助文本
+    assert!(imewl_app::cli::help_text().contains("Usage:"));
 }
 
 #[test]
-fn help_entry_reuses_cli_help() {
-    assert_eq!(about::help_text(), imewl_app::cli::help_text());
-    assert!(about::help_text().contains("Usage:"));
-    assert_eq!(Entry::Help.content(), imewl_app::cli::help_text());
+fn help_entry_uses_changelog_text() {
+    let text = about::help_text();
+    assert!(text.contains("版本更新记录"));
+    assert!(text.contains("3.5版"));
+    assert_eq!(Entry::Help.content(), text);
 }
 
 #[test]
@@ -110,5 +120,6 @@ fn entries_have_labels_and_content() {
         Entry::Donate.content(),
         format!("{DONATE_URL}\n{DONATE_INFO}")
     );
-    assert!(about::about_text().contains(HELP_URL));
+    assert!(about::about_text().contains("github.com/studyzy/imewlconverter"));
+    assert_eq!(Entry::Help.content(), about::help_text());
 }
