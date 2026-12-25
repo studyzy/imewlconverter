@@ -1,0 +1,909 @@
+suite_name: "7-options"
+description: "配置项全覆盖 - 双拼/全拼、编码类型、自定义格式、过滤、词频、自定义码表、导出元数据"
+enabled: true
+format_options: ""
+test_cases:
+- name: "O-SP-full"
+  description: "双拼方案 full 作用于全拼编码"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-sp-full.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--shuangpin"'
+  - '"full"'
+- name: "O-SP-quanpin"
+  description: "双拼方案 quanpin 作用于全拼编码"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-sp-quanpin.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--shuangpin"'
+  - '"quanpin"'
+- name: "O-SP-全拼"
+  description: "双拼方案 全拼 作用于全拼编码"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-sp-全拼.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--shuangpin"'
+  - '"全拼"'
+- name: "O-SP-xiaohe"
+  description: "双拼方案 xiaohe 作用于全拼编码"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-sp-xiaohe.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--shuangpin"'
+  - '"xiaohe"'
+- name: "O-SP-ziranma"
+  description: "双拼方案 ziranma 作用于全拼编码"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-sp-ziranma.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--shuangpin"'
+  - '"ziranma"'
+- name: "O-SP-microsoft"
+  description: "双拼方案 microsoft 作用于全拼编码"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-sp-microsoft.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--shuangpin"'
+  - '"microsoft"'
+- name: "O-SP-ms"
+  description: "双拼方案 ms 作用于全拼编码"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-sp-ms.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--shuangpin"'
+  - '"ms"'
+- name: "O-SP-abc"
+  description: "双拼方案 abc 作用于全拼编码"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-sp-abc.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--shuangpin"'
+  - '"abc"'
+- name: "O-SP-ziguang"
+  description: "双拼方案 ziguang 作用于全拼编码"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-sp-ziguang.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--shuangpin"'
+  - '"ziguang"'
+- name: "O-SP-pyjj"
+  description: "双拼方案 pyjj 作用于全拼编码"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-sp-pyjj.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--shuangpin"'
+  - '"pyjj"'
+- name: "O-SP-xingkong"
+  description: "双拼方案 xingkong 作用于全拼编码"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-sp-xingkong.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--shuangpin"'
+  - '"xingkong"'
+- name: "O-SP-daniu"
+  description: "双拼方案 daniu 作用于全拼编码"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-sp-daniu.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--shuangpin"'
+  - '"daniu"'
+- name: "O-SP-xiaolang"
+  description: "双拼方案 xiaolang 作用于全拼编码"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-sp-xiaolang.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--shuangpin"'
+  - '"xiaolang"'
+- name: "O-SP-小鹤双拼"
+  description: "双拼方案 小鹤双拼 作用于全拼编码"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-sp-小鹤双拼.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--shuangpin"'
+  - '"小鹤双拼"'
+- name: "O-SP-自然码"
+  description: "双拼方案 自然码 作用于全拼编码"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-sp-自然码.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--shuangpin"'
+  - '"自然码"'
+- name: "O-SP-微软双拼"
+  description: "双拼方案 微软双拼 作用于全拼编码"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-sp-微软双拼.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--shuangpin"'
+  - '"微软双拼"'
+- name: "O-CT-pinyin"
+  description: "编码类型 -t pinyin"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/words.txt"
+    format: word
+  output:
+    format: self
+    expected: "expected/o-ct-pinyin.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-t"'
+  - '"pinyin"'
+- name: "O-CT-wubi"
+  description: "编码类型 -t wubi"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/words.txt"
+    format: word
+  output:
+    format: self
+    expected: "expected/o-ct-wubi.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-t"'
+  - '"wubi"'
+- name: "O-CT-wubi86"
+  description: "编码类型 -t wubi86"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/words.txt"
+    format: word
+  output:
+    format: self
+    expected: "expected/o-ct-wubi86.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-t"'
+  - '"wubi86"'
+- name: "O-CT-wubi98"
+  description: "编码类型 -t wubi98"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/words.txt"
+    format: word
+  output:
+    format: self
+    expected: "expected/o-ct-wubi98.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-t"'
+  - '"wubi98"'
+- name: "O-CT-wubinage"
+  description: "编码类型 -t wubinage"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/words.txt"
+    format: word
+  output:
+    format: self
+    expected: "expected/o-ct-wubinage.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-t"'
+  - '"wubinage"'
+- name: "O-CT-wubi_newage"
+  description: "编码类型 -t wubi_newage"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/words.txt"
+    format: word
+  output:
+    format: self
+    expected: "expected/o-ct-wubi_newage.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-t"'
+  - '"wubi_newage"'
+- name: "O-CT-zhengma"
+  description: "编码类型 -t zhengma"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/words.txt"
+    format: word
+  output:
+    format: self
+    expected: "expected/o-ct-zhengma.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-t"'
+  - '"zhengma"'
+- name: "O-CT-cangjie"
+  description: "编码类型 -t cangjie"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/words.txt"
+    format: word
+  output:
+    format: self
+    expected: "expected/o-ct-cangjie.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-t"'
+  - '"cangjie"'
+- name: "O-CT-cangjie5"
+  description: "编码类型 -t cangjie5"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/words.txt"
+    format: word
+  output:
+    format: self
+    expected: "expected/o-ct-cangjie5.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-t"'
+  - '"cangjie5"'
+- name: "O-CT-zhuyin"
+  description: "编码类型 -t zhuyin"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/words.txt"
+    format: word
+  output:
+    format: self
+    expected: "expected/o-ct-zhuyin.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-t"'
+  - '"zhuyin"'
+- name: "O-CT-terra"
+  description: "编码类型 -t terra"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/words.txt"
+    format: word
+  output:
+    format: self
+    expected: "expected/o-ct-terra.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-t"'
+  - '"terra"'
+- name: "O-CT-terra_pinyin"
+  description: "编码类型 -t terra_pinyin"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/words.txt"
+    format: word
+  output:
+    format: self
+    expected: "expected/o-ct-terra_pinyin.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-t"'
+  - '"terra_pinyin"'
+- name: "O-CT-wanxiang"
+  description: "编码类型 -t wanxiang"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/words.txt"
+    format: word
+  output:
+    format: self
+    expected: "expected/o-ct-wanxiang.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-t"'
+  - '"wanxiang"'
+- name: "O-CT-wanxiang_pinyin"
+  description: "编码类型 -t wanxiang_pinyin"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/words.txt"
+    format: word
+  output:
+    format: self
+    expected: "expected/o-ct-wanxiang_pinyin.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-t"'
+  - '"wanxiang_pinyin"'
+- name: "O-CT-userdefine"
+  description: "编码类型 userdefine 配合 -c 码表与 -m 规则"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/words.txt"
+    format: word
+  output:
+    format: self
+    expected: "expected/o-ct-userdefine.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-t"'
+  - '"userdefine"'
+  - '"-c"'
+  - '"test-cases/7-options/source/code-table.txt"'
+  - '"-m"'
+  - '"code_e2=p11+p12+p21+p22"'
+- name: "O-CODE-file-multi"
+  description: "自定义码表 -c 与多字词规则 -m"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/words.txt"
+    format: word
+  output:
+    format: self
+    expected: "expected/o-code-file-multi.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-c"'
+  - '"test-cases/7-options/source/code-table.txt"'
+  - '"-m"'
+  - '"code_e2=p11+p12+p21+p22,code_e3=p11+p21+p31+p32,code_a4=p11+p21+p31+n11"'
+- name: "O-CODE-multi-a4"
+  description: "多字词规则 code_a4 / code_e3 组合"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/words.txt"
+    format: word
+  output:
+    format: self
+    expected: "expected/o-code-multi-a4.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-c"'
+  - '"test-cases/7-options/source/code-table.txt"'
+  - '"-m"'
+  - '"code_e3=p11+p21+p31+p32,code_a4=p11+p21+p31+n11"'
+- name: "O-F-base"
+  description: "自定义格式 -F 213 ,nyyy"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-f-base.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+- name: "O-F-order-123"
+  description: "自定义格式 -F 123 ,yyy"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-f-order-123.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"123 ,yyy"'
+- name: "O-F-order-312"
+  description: "自定义格式 -F 312 ,yyy"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-f-order-312.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"312 ,yyy"'
+- name: "O-F-word-only"
+  description: "自定义格式 -F 213 ,nny"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-f-word-only.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nny"'
+- name: "O-F-rank-only"
+  description: "自定义格式 -F 213 ,yny"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-f-rank-only.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,yny"'
+- name: "O-F-short-spec"
+  description: "自定义格式 -F 213 ,yy"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-f-short-spec.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,yy"'
+- name: "O-FILTER-00"
+  description: "过滤规则 -f len:1-2"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/filter-data.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-filter-00.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-f"'
+  - '"len:1-2"'
+- name: "O-FILTER-01"
+  description: "过滤规则 -f len:3-9999"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/filter-data.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-filter-01.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-f"'
+  - '"len:3-9999"'
+- name: "O-FILTER-02"
+  description: "过滤规则 -f len:1"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/filter-data.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-filter-02.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-f"'
+  - '"len:1"'
+- name: "O-FILTER-03"
+  description: "过滤规则 -f rank:50-999999"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/filter-data.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-filter-03.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-f"'
+  - '"rank:50-999999"'
+- name: "O-FILTER-04"
+  description: "过滤规则 -f rank:1-40"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/filter-data.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-filter-04.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-f"'
+  - '"rank:1-40"'
+- name: "O-FILTER-05"
+  description: "过滤规则 -f rank:100"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/filter-data.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-filter-05.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-f"'
+  - '"rank:100"'
+- name: "O-FILTER-06"
+  description: "过滤规则 -f rm:eng"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/filter-data.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-filter-06.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-f"'
+  - '"rm:eng"'
+- name: "O-FILTER-07"
+  description: "过滤规则 -f rm:num"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/filter-data.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-filter-07.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-f"'
+  - '"rm:num"'
+- name: "O-FILTER-08"
+  description: "过滤规则 -f rm:space"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/filter-data.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-filter-08.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-f"'
+  - '"rm:space"'
+- name: "O-FILTER-09"
+  description: "过滤规则 -f rm:pun"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/filter-data.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-filter-09.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-f"'
+  - '"rm:pun"'
+- name: "O-FILTER-10"
+  description: "过滤规则 -f len:1-4/rank:40-9999/rm:eng/rm:num/rm:space/rm:pun"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/filter-data.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-filter-10.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-f"'
+  - '"len:1-4|rank:40-9999|rm:eng|rm:num|rm:space|rm:pun"'
+- name: "O-RANK-100"
+  description: "固定词频 -r 100 强制覆盖所有词条"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-rank-100.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-r"'
+  - '"100"'
+- name: "O-RANK-1"
+  description: "固定词频 -r 1"
+  enabled: true
+  timeout: 30
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: self
+    expected: "expected/o-rank-1.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"-r"'
+  - '"1"'
+- name: "O-DICT-metadata"
+  description: "scel 元数据 --dict-id/--dict-name/--dict-category/--dict-description"
+  enabled: true
+  timeout: 30
+  compare_mask: "expected/masks/o-dict-metadata.mask"
+  input:
+    file: "source/shuangpin.csv"
+    format: self
+  output:
+    format: scel
+    expected: "expected/o-dict-metadata.expected"
+  tags:
+  - options
+  extra_args:
+  - '"-F"'
+  - '"213 ,nyyy"'
+  - '"--dict-id"'
+  - '"IMEWL02"'
+  - '"--dict-name"'
+  - '"集成测试词库"'
+  - '"--dict-category"'
+  - '"测试"'
+  - '"--dict-description"'
+  - '"覆盖度验证"'

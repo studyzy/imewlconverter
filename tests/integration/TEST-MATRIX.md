@@ -43,18 +43,58 @@
 
 ```
 test-cases/
-├── 1-imports/      # 9 个用例：各格式 → self CSV
-├── 2-exports/      # 13 个用例：CSV → 各导出格式
-├── 3-advanced/     # 3 个用例：过滤
-└── 4-regression/   # 4 个用例：五笔编码回归
+├── 1-imports/       #   9 个用例：真实样本，各格式 → self CSV（历史基线）
+├── 2-exports/       #  13 个用例：CSV → 各导出格式（历史基线）
+├── 3-advanced/      #   3 个用例：过滤
+├── 4-regression/    #   4 个用例：五笔编码回归
+├── 5-imports-all/   #  57 个用例：全部可导入格式 → self CSV 金样
+├── 6-exports-all/   #  50 个用例：统一 CSV → 全部可导出格式金样
+├── 7-options/       #  53 个用例：双拼/编码/过滤/词频/自定义格式/元数据
+└── 8-cli-contract/  #  26 个用例：退出码、--json、帮助、格式清单、参数错误
 ```
 
-每个套件一个 `test-config.yaml`，`suite_name` 与目录名一致；`./run-tests.sh --all` 运行全部 29 个用例，`-s <套件名>` 运行单个套件。
+每个套件一个 `test-config.yaml`，`suite_name` 与目录名一致；`./run-tests.sh --all` 运行全部 215 个用例，`-s <套件名>` 运行单个套件。
 
-## 优化后的优势
+## 全覆盖套件（5–8）
 
-1. 测试数量：当前 4 个套件共 29 个用例（1-imports 9 / 2-exports 13 / 3-advanced 3 / 4-regression 4）
-2. **维护成本降低**：单一配置文件，统一管理
-3. **覆盖率不变**：仍然覆盖所有主要格式
-4. **执行速度更快**：减少重复的设置开销
-5. **更清晰的测试目的**：每个测试明确一条转换路径
+设计目标：**同一批静态用例与金样可直接用于验证任意 CLI 实现**（例如 Rust 重写版），无需改动用例。
+`IMEWL_CLI` 环境变量指定被测二进制，未设置时默认调用 `target/release/imewlconverter`。
+
+- **统一规范数据**：`6-exports-all/source/canon.csv`，6 条词条覆盖多字词、单字、英文、空格、繁体字，
+  以 `-F "213 ,nyyy"`（词语,拼音空格分隔,词频）作为统一中间表示。
+- **样本来源**：`5-imports-all/source/gen/*.sample` 由 6-exports-all 的导出金样复制而来，
+  构成"导出 → 导入"回读链路；仅导入格式（bdpybin/qcel/qpyd/bdict/rimedb/uwl/jdmb/ld2）
+  使用 `source/real/` 下提交的真实样本，emoji 用合成样本。所有样本都放在套件目录内，
+  因此用例不依赖各分支的 `src/ImeWlConverterCoreTest/Test/` 或 `data/fixtures/` 路径。
+- **金样**：文本/二进制产物逐字节比对；含时间戳等动态字节的格式用 `compare_mask` 指向
+  `expected/masks/*.mask` 所列字节偏移（比较前两侧统一清零）；微软拼音 `.dctx` 的随机 GUID
+  由 `compare_mspy_files` 归一化。
+- **重生成**：`scripts/regenerate-all-goldens.sh` 依据 `test-config.yaml` 重跑全部用例并写入金样与掩码；
+  `coverage-report.sh [--check]` 依据 `--list-formats --json` 计算格式与参数覆盖度。
+
+### 覆盖矩阵
+
+| 维度 | 覆盖 | 用例来源 |
+|------|------|---------|
+| 导入格式 | 57/58（98.3%） | 5-imports-all + 历史套件 |
+| 导出格式 | 50/51（98.0%） | 6-exports-all + 历史套件 |
+| CLI 选项 | 24/24（100%） | 7-options、8-cli-contract、`cli-baseline.sh` |
+| 双拼/全拼 | 9 种方案 + 别名 + 中文表头名 + full/quanpin/全拼 | 7-options (O-SP-*) |
+| 编码类型 `-t` | pinyin / wubi86 / wubi98 / WubiNewAge / zhengma / cangjie5 / zhuyin / TerraPinyin / WanxiangPinyin / userdefine | 7-options (O-CT-*) |
+| 自定义格式 `-F` | 6 种字段顺序/显示开关组合 | 7-options (O-F-*) |
+| 过滤 `-f` | len / rank / rm:eng / rm:num / rm:space / rm:pun 及其组合 | 7-options (O-FILTER-*) |
+| 编码生成 | `-c` 码表、`-m` 多字词规则、`-t` 各生成器 | 7-options (O-CODE-*、O-CT-*) |
+| 词频 `-r` | 固定词频、llm 参数接线、非法值 | 7-options、8-cli-contract |
+| 导出元数据 | `--dict-id/--dict-name/--dict-category/--dict-description` | 7-options (O-DICT-metadata) |
+| CLI 契约 | 退出码 0/1/2、`--json` schema 与各 `error.code`、帮助/版本/格式清单/旧参数迁移、多文件合并与目录输出 | 8-cli-contract、`cli-baseline.sh` |
+
+### 已知缺口
+
+| 缺口 | 原因 |
+|------|------|
+| `wetype` 导入/导出 | 目录型 LevelDB 格式，需要真实的微信输入法用户词库目录与进程环境，CLI 黑盒不可达 |
+| 简繁转换 | C# 与 Rust 两版 CLI 都无对应参数，仅 WinForms/macOS GUI 通过 `ChineseConversionMode` 提供；不为测试改动实现代码 |
+| `-r llm` 真实在线词频 | 需要真实 LLM API Key 与网络；已覆盖参数接线与缺 Key 的 `invalid-rank` 错误路径 |
+| 退出码 3（部分成功）/ 4（内部错误）的精确触发 | 3 需要"运行中"的逐文件失败，4 需要未捕获异常；契约已由文档与 `cli-baseline.sh` 固化 |
+
+`coverage-report.sh --check` 会把除已登记缺口外的任何未覆盖格式视为失败，可用于 CI 门禁。

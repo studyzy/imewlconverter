@@ -15,15 +15,54 @@ TEST_HELPERS_LOADED=true
 # 全局变量
 # ============================================================================
 
-# CLI 二进制路径（Rust 原生二进制）
-# 由 IMEWL_CLI 指定（Makefile 的 integration-test 目标传入绝对路径）；
-# 相对路径按仓库根目录解析，默认 release 产物。
-resolve_converter_cli() {
-    local cli_path="${IMEWL_CLI:-target/release/imewlconverter}"
-    if [[ "${cli_path}" != /* && ! "${cli_path}" =~ ^[A-Za-z]:[/\\] ]]; then
-        cli_path="$(get_repo_root)/${cli_path}"
+# CLI 二进制路径（Rust 原生二进制，相对于仓库根目录）
+# 设置 IMEWL_CLI 后可对任意实现跑同一套用例。
+# IMEWL_CLI 可以是绝对路径、相对仓库根目录的路径，或 PATH 中的命令名。
+readonly CONVERTER_CLI="target/release/imewlconverter"
+
+# 函数：输出 CLI 命令前缀（每行一个 argv 元素）
+cli_command() {
+    local cli="${IMEWL_CLI:-${CONVERTER_CLI}}"
+    if [[ "${cli}" != /* && ! "${cli}" =~ ^[A-Za-z]:[/\\] && "${cli}" == */* ]]; then
+        cli="$(get_repo_root)/${cli}"
     fi
-    echo "${cli_path}"
+    echo "${cli}"
+}
+
+# 函数：校验 CLI 是否可用
+check_cli() {
+    local cli="${IMEWL_CLI:-}"
+    if [[ -n "${cli}" && "${cli}" != /* && ! "${cli}" =~ ^[A-Za-z]:[/\\] && "${cli}" != */* ]]; then
+        if ! command -v "${cli}" >/dev/null 2>&1; then
+            echo "错误: PATH 中找不到 CLI 命令: ${cli}" >&2
+            return 1
+        fi
+    elif [[ ! -x "$(cli_command)" ]]; then
+        echo "错误: CLI工具不存在或不可执行: $(cli_command)" >&2
+        echo "请先构建项目: make build-cli-release（或设置 IMEWL_CLI）" >&2
+        return 1
+    fi
+    return 0
+}
+
+# 函数：按超时调用 CLI（参数原样透传）
+# 参数：$1 - 超时秒数；其余为 CLI 参数
+invoke_cli() {
+    local timeout="$1"
+    shift
+    local -a cli_cmd=()
+    while IFS= read -r part; do
+        cli_cmd+=("${part}")
+    done < <(cli_command)
+
+    if command -v timeout >/dev/null 2>&1; then
+        timeout "${timeout}s" "${cli_cmd[@]}" "$@" 2>&1
+    elif command -v gtimeout >/dev/null 2>&1; then
+        gtimeout "${timeout}s" "${cli_cmd[@]}" "$@" 2>&1
+    else
+        "${cli_cmd[@]}" "$@" 2>&1
+    fi
+    return $?
 }
 
 # 超时时间（秒）
@@ -95,16 +134,9 @@ run_converter() {
     local format_options="${6:-}"
     shift 6  # 移除前6个参数，剩下的都是额外参数
     
-    local cli_path
-    cli_path="$(resolve_converter_cli)"
-    
     # 检查CLI工具是否存在
-    if [[ ! -x "${cli_path}" ]]; then
-        echo "错误: CLI工具不存在或不可执行: ${cli_path}" >&2
-        echo "请先构建项目: make build-cli-release（或设置 IMEWL_CLI）" >&2
-        return 1
-    fi
-    
+    check_cli || return 1
+
     # 检查输入文件是否存在
     if [[ ! -f "${input_file}" ]]; then
         echo "错误: 输入文件不存在: ${input_file}" >&2
@@ -135,19 +167,16 @@ run_converter() {
     
     # 调用转换器（使用timeout命令限制执行时间）
     # CLI工具新格式：-i 格式 -o 格式 -O 输出文件 [额外参数] 输入文件
-    # 注意：macOS和Linux的timeout命令可能不同，需要处理兼容性
-    if command -v timeout >/dev/null 2>&1; then
-        # Linux/Git Bash有timeout命令
-        timeout "${timeout}s" "${cli_path}" "${cmd_args[@]}" 2>&1
-    elif command -v gtimeout >/dev/null 2>&1; then
-        # macOS可能需要安装coreutils: brew install coreutils
-        gtimeout "${timeout}s" "${cli_path}" "${cmd_args[@]}" 2>&1
-    else
-        # 如果没有timeout命令，直接运行（无超时控制）
-        "${cli_path}" "${cmd_args[@]}" 2>&1
-    fi
-    
-    return $?
+    invoke_cli "${timeout}" "${cmd_args[@]}"
+}
+
+# 函数：以原始参数调用 CLI（用于 --help / --json / 退出码等契约测试）
+# 参数：$1 - 超时秒数；其余原样作为 CLI 参数，不追加 -i/-o/-O 与输入文件
+run_cli_raw() {
+    local timeout="$1"
+    shift
+    check_cli || return 1
+    invoke_cli "${timeout}" "$@"
 }
 
 # ============================================================================
@@ -250,6 +279,34 @@ compare_mspy_files() {
         rm -f "${temp_expected}" "${temp_actual}"
         return 1
     fi
+}
+
+# 函数：按字节掩码比较含时间戳等动态字段的二进制文件
+# 掩码文件每行一个十进制字节偏移；比较前把两侧这些偏移统一清零。
+compare_masked_files() {
+    local expected_file="$1"
+    local actual_file="$2"
+    local mask_file="$3"
+    local temp_expected
+    temp_expected=$(mktemp)
+    local temp_actual
+    temp_actual=$(mktemp)
+
+    python3 - "$expected_file" "$temp_expected" "$actual_file" "$temp_actual" "$mask_file" <<'PY'
+import sys
+offsets = [int(x) for x in open(sys.argv[5], encoding='utf-8') if x.strip()]
+for src, dst in ((sys.argv[1], sys.argv[2]), (sys.argv[3], sys.argv[4])):
+    data = bytearray(open(src, 'rb').read())
+    for off in offsets:
+        if off < len(data):
+            data[off] = 0
+    open(dst, 'wb').write(data)
+PY
+
+    local result=0
+    compare_files "${temp_expected}" "${temp_actual}" || result=1
+    rm -f "${temp_expected}" "${temp_actual}"
+    return "${result}"
 }
 
 # 函数：生成文件的详细比较报告

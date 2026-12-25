@@ -1,0 +1,14 @@
+# Rime dictionary
+# encoding: utf-8
+
+---
+name: wanxiang
+version: "LTS"
+sort: by_weight
+...
+繁體字	fán tǐ zì	6
+hello	h e l l o	5
+测试	cè shì	4
+你好	nǐ hǎo	3
+中国	zhōng guó	2
+深蓝词库转换器	shēn lán cí kù zhuǎn huàn qì	1

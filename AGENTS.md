@@ -38,7 +38,7 @@ make build              # cargo build --workspace（同 build-all；构建 5 个
 make build-release      # cargo build --workspace --release
 make build-cli-release  # 构建 host 原生 Release CLI（集成测试使用）
 make test               # cargo test --workspace（单元、快照与 CLI 契约测试）
-make integration-test   # 运行集成测试 (4 个套件共 29 个用例：1-imports 9、2-exports 13、3-advanced 3、4-regression 4；先 build-cli-release，再以 IMEWL_CLI 指向该二进制)
+make integration-test   # 运行集成测试 (8 个套件共 215 个用例：1-imports 9、2-exports 13、3-advanced 3、4-regression 4、5-imports-all 57、6-exports-all 50、7-options 53、8-cli-contract 26；先 build-cli-release，再以 IMEWL_CLI 指向该二进制)。覆盖度用 tests/integration/coverage-report.sh 查看
 make lint               # cargo fmt --all -- --check + cargo clippy --workspace --all-targets -- -D warnings
 make format             # cargo fmt --all
 make package            # build-target 后调用 scripts/package.sh 生成发布包

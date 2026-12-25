@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "ok": true,
+  "result": {
+    "imported": 9,
+    "exported": 9,
+    "filtered": 0,
+    "outputs": [
+      {
+        "path": "test-output/dir-out/",
+        "entries": 9
+      }
+    ],
+    "errors": []
+  }
+}

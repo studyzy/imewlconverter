@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "ok": false,
+  "error": {
+    "code": "missing-option",
+    "target": "--input-format",
+    "message": "缺少必填选项 --input-format"
+  }
+}

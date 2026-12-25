@@ -189,7 +189,10 @@ validate_yaml_config() {
 
 # 由于Bash不支持复杂的数据结构，我们使用简化的方法：
 # 每个测试用例信息存储为一个字符串，格式如下：
-# NAME|DESCRIPTION|ENABLED|TIMEOUT|INPUT_FILE|INPUT_FORMAT|OUTPUT_FORMAT|EXPECTED_FILE|TAGS|EXTRA_ARGS
+# 记录分隔符为 ASCII US (0x1F)，EXTRA_ARGS 内部分隔符为 ASCII RS (0x1E)；
+# 两者都不会出现在 CLI 参数中，因此 -f 过滤串里的 | 可被原样保留。
+# 字段顺序: NAME,DESCRIPTION,ENABLED,TIMEOUT,INPUT_FILE,INPUT_FORMAT,OUTPUT_FORMAT,
+#           EXPECTED_FILE,TAGS,EXPECT_EXIT,CLI_MODE,STDOUT_EXPECTED,COMPARE_MASK,EXTRA_ARGS
 
 # 函数：从YAML文件中提取测试用例列表（简化版）
 # 参数：$1 - test-config.yaml文件路径
@@ -211,6 +214,7 @@ extract_test_cases_simple() {
     BEGIN {
         in_test_case = 0
         in_extra_args = 0
+        in_tags = 0
         name = ""
         description = ""
         enabled = "true"
@@ -221,16 +225,21 @@ extract_test_cases_simple() {
         expected_file = ""
         tags = ""
         extra_args = ""
+        expect_exit = "0"
+        cli_mode = "false"
+        stdout_expected = ""
+        compare_mask = ""
     }
-    
+
     /^- name:/ || /^  - name:/ {
         # 如果有前一个测试用例，先输出
         if (name != "") {
-            print name "|" description "|" enabled "|" timeout "|" input_file "|" input_format "|" output_format "|" expected_file "|" tags "|" extra_args
+            print name sprintf("%c", 31) description sprintf("%c", 31) enabled sprintf("%c", 31) timeout sprintf("%c", 31) input_file sprintf("%c", 31) input_format sprintf("%c", 31) output_format sprintf("%c", 31) expected_file sprintf("%c", 31) tags sprintf("%c", 31) expect_exit sprintf("%c", 31) cli_mode sprintf("%c", 31) stdout_expected sprintf("%c", 31) compare_mask sprintf("%c", 31) extra_args
         }
         # 开始新的测试用例
         in_test_case = 1
         in_extra_args = 0
+        in_tags = 0
         name = $0
         sub(/^[- ]*name:[[:space:]]*/, "", name)
         gsub(/^["'\''"]/, "", name)
@@ -244,9 +253,13 @@ extract_test_cases_simple() {
         expected_file = ""
         tags = ""
         extra_args = ""
+        expect_exit = "0"
+        cli_mode = "false"
+        stdout_expected = ""
+        compare_mask = ""
         next
     }
-    
+
     in_test_case && /^  description:/ {
         description = $0
         sub(/^  description:[[:space:]]*/, "", description)
@@ -292,8 +305,8 @@ extract_test_cases_simple() {
         # 移除尾部空格
         sub(/[[:space:]]*$/, "", input_format)
         # 移除引号
-        gsub(/^["'\''\"]+/, "", input_format)
-        gsub(/["'\''\"]+$/, "", input_format)
+        gsub(/^["'\''"]+/, "", input_format)
+        gsub(/["'\''"]+$/, "", input_format)
         next
     }
 
@@ -305,8 +318,8 @@ extract_test_cases_simple() {
         # 移除尾部空格
         sub(/[[:space:]]*$/, "", output_format)
         # 移除引号
-        gsub(/^["'\''\"]+/, "", output_format)
-        gsub(/["'\''\"]+$/, "", output_format)
+        gsub(/^["'\''"]+/, "", output_format)
+        gsub(/["'\''"]+$/, "", output_format)
         next
     }
 
@@ -319,25 +332,61 @@ extract_test_cases_simple() {
         next
     }
     
+    in_test_case && /^  expect_exit:/ {
+        expect_exit = $0
+        sub(/^  expect_exit:[[:space:]]*/, "", expect_exit)
+        sub(/[[:space:]]*#.*$/, "", expect_exit)
+        sub(/[[:space:]]*$/, "", expect_exit)
+        next
+    }
+
+    in_test_case && /^  cli_mode:/ {
+        cli_mode = $0
+        sub(/^  cli_mode:[[:space:]]*/, "", cli_mode)
+        sub(/[[:space:]]*#.*$/, "", cli_mode)
+        sub(/[[:space:]]*$/, "", cli_mode)
+        next
+    }
+
+    in_test_case && /^  compare_mask:/ {
+        compare_mask = $0
+        sub(/^  compare_mask:[[:space:]]*/, "", compare_mask)
+        gsub(/^["'\''"]/, "", compare_mask)
+        gsub(/["'\''"]$/, "", compare_mask)
+        next
+    }
+
+    in_test_case && /^  stdout_expected:/ {
+        stdout_expected = $0
+        sub(/^  stdout_expected:[[:space:]]*/, "", stdout_expected)
+        gsub(/^["'\''"]/, "", stdout_expected)
+        gsub(/["'\''"]$/, "", stdout_expected)
+        next
+    }
+
     in_test_case && /^  tags:/ {
-        # 标签在下一行
-        getline
-        while ($0 ~ /^[ ]+-/) {
-            tag = $0
-            sub(/^[ ]+- /, "", tag)
-            gsub(/^["'\''"]/, "", tag)
-            gsub(/["'\''"]$/, "", tag)
-            if (tags == "") {
-                tags = tag
-            } else {
-                tags = tags "," tag
-            }
-            getline
+        # 标签列表按普通规则逐行解析，不用 getline：否则会吞掉紧随其后的 - name: 行
+        in_tags = 1
+        in_extra_args = 0
+        next
+    }
+
+    in_tags && /^  - / {
+        tag = $0
+        sub(/^[ ]+- /, "", tag)
+        gsub(/^["'\''"]/, "", tag)
+        gsub(/["'\''"]$/, "", tag)
+        if (tags == "") {
+            tags = tag
+        } else {
+            tags = tags "," tag
         }
+        next
     }
 
     in_test_case && /^  extra_args:/ {
         in_extra_args = 1
+        in_tags = 0
         next
     }
 
@@ -358,8 +407,8 @@ extract_test_cases_simple() {
         if (extra_args == "") {
             extra_args = arg
         } else {
-            # 使用竖线 | 作为分隔符，而不是空格
-            extra_args = extra_args "|" arg
+            # ASCII RS (0x1E) 不会出现在 CLI 参数里，也不会与记录分隔符冲突
+            extra_args = extra_args sprintf("%c", 30) arg
         }
         next
     }
@@ -368,14 +417,19 @@ extract_test_cases_simple() {
     in_extra_args && /^    [a-z]/ && !/^      / {
         in_extra_args = 0
     }
-    
+
+    # 标签列表遇到非列表行即结束（不 next，后续规则仍可处理该行）
+    in_tags && !/^  - / {
+        in_tags = 0
+    }
+
     END {
         # 输出最后一个测试用例
         if (name != "") {
-            print name "|" description "|" enabled "|" timeout "|" input_file "|" input_format "|" output_format "|" expected_file "|" tags "|" extra_args
+            print name sprintf("%c", 31) description sprintf("%c", 31) enabled sprintf("%c", 31) timeout sprintf("%c", 31) input_file sprintf("%c", 31) input_format sprintf("%c", 31) output_format sprintf("%c", 31) expected_file sprintf("%c", 31) tags sprintf("%c", 31) expect_exit sprintf("%c", 31) cli_mode sprintf("%c", 31) stdout_expected sprintf("%c", 31) compare_mask sprintf("%c", 31) extra_args
         }
     }
-    ' "${yaml_file}" | while IFS='|' read -r name description enabled timeout input_file input_format output_format expected_file tags extra_args; do
+    ' "${yaml_file}" | while IFS=$'\x1f' read -r name description enabled timeout input_file input_format output_format expected_file tags expect_exit cli_mode stdout_expected compare_mask extra_args; do
         # 规范化路径（从config_dir开始解析相对路径）
         if [[ -n "${input_file}" ]] && [[ "${input_file}" != /* ]]; then
             # 相对路径，拼接后规范化
@@ -384,7 +438,13 @@ extract_test_cases_simple() {
         if [[ -n "${expected_file}" ]] && [[ "${expected_file}" != /* ]]; then
             expected_file=$(python3 -c "import os; print(os.path.normpath('${config_dir}/${expected_file}'))" 2>/dev/null || echo "${config_dir}/${expected_file}")
         fi
-        
+        if [[ -n "${stdout_expected}" ]] && [[ "${stdout_expected}" != /* ]]; then
+            stdout_expected=$(python3 -c "import os; print(os.path.normpath('${config_dir}/${stdout_expected}'))" 2>/dev/null || echo "${config_dir}/${stdout_expected}")
+        fi
+        if [[ -n "${compare_mask}" ]] && [[ "${compare_mask}" != /* ]]; then
+            compare_mask=$(python3 -c "import os; print(os.path.normpath('${config_dir}/${compare_mask}'))" 2>/dev/null || echo "${config_dir}/${compare_mask}")
+        fi
+
         # 对 extra_args 中的相对路径进行规范化（针对 -c: 参数）
         if [[ -n "${extra_args}" ]]; then
             # 注意：-c: 和 -mc: 参数的路径应该保持原样，不进行路径转换
@@ -392,7 +452,7 @@ extract_test_cases_simple() {
             :  # 空命令，保留 extra_args 不变
         fi
         
-        echo "${name}|${description}|${enabled}|${timeout}|${input_file}|${input_format}|${output_format}|${expected_file}|${tags}|${extra_args}"
+        echo "${name}"$'\x1f'"${description}"$'\x1f'"${enabled}"$'\x1f'"${timeout}"$'\x1f'"${input_file}"$'\x1f'"${input_format}"$'\x1f'"${output_format}"$'\x1f'"${expected_file}"$'\x1f'"${tags}"$'\x1f'"${expect_exit}"$'\x1f'"${cli_mode}"$'\x1f'"${stdout_expected}"$'\x1f'"${compare_mask}"$'\x1f'"${extra_args}"
     done
 }
 
@@ -406,7 +466,7 @@ extract_test_cases_simple() {
 parse_test_case_string() {
     local test_case_str="$1"
     
-    IFS='|' read -r name description enabled timeout input_file input_format output_format expected_file tags <<< "${test_case_str}"
+    IFS=$'\x1f' read -r name description enabled timeout input_file input_format output_format expected_file tags <<< "${test_case_str}"
     
     echo "name=${name}"
     echo "description=${description}"

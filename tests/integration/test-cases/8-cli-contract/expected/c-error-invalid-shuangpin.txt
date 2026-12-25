@@ -1,0 +1,2 @@
+错误: 未知双拼方案: "bogus"（可用: full, xiaohe, ziranma, microsoft, abc, ziguang, pyjj, xingkong, daniu, xiaolang，或 Shuangpin.txt 表头中文名）
+使用 --help 查看帮助信息

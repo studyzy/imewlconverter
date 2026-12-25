@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "ok": false,
+  "error": {
+    "code": "invalid-spec",
+    "message": "--wetype-mode 只接受 merge 或 replace，实际为：bogus"
+  }
+}

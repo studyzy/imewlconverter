@@ -1,0 +1,8 @@
+中	ab
+国	cd
+你	ef
+好	gh
+深	ij
+蓝	kl
+测	mn
+试	op
