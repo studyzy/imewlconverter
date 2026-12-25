@@ -6,7 +6,7 @@
 import { ScrollView } from "std-widgets.slint";
 import {
     Theme, ControlRow, Card, SectionTitle, FieldLabel, HintText,
-    AppButton, AppTextBox, AppComboBox, ConvertButton, OptionButton, MenuTrigger, MenuPanel,
+    AppButton, AppTextBox, AppComboBox, ConvertButton, MenuTrigger, MenuPanel,
     IconDoc, Chevron, ArrowRightGlyph,
 } from "widgets.slint";
 import {
@@ -28,6 +28,8 @@ export component MainWindow inherits Window {
 
     in property <[string]> import-model: ["（请选择）"];
     in property <[string]> export-model: ["（请选择）"];
+    in property <[image]> import-icons: [];
+    in property <[image]> export-icons: [];
     in-out property <int> import-index: 0;
     in-out property <int> export-index: 0;
     in-out property <bool> import-open: false;
@@ -333,6 +335,7 @@ export component MainWindow inherits Window {
                                 width: 100%;
                                 popup-w: 380px;
                                 model: root.import-model;
+                                icons: root.import-icons;
                                 current-index <=> root.import-index;
                                 open <=> root.import-open;
                                 selected(i) => { root.import-index-changed(i); }
@@ -374,6 +377,7 @@ export component MainWindow inherits Window {
                                 width: 100%;
                                 popup-w: 380px;
                                 model: root.export-model;
+                                icons: root.export-icons;
                                 current-index <=> root.export-index;
                                 open <=> root.export-open;
                                 selected(i) => { root.export-index-changed(i); }
@@ -403,61 +407,6 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                ControlRow {
-                    spacing: 8px;
-                    OptionButton { badge: "滤"; text: "词条过滤"; w: 104px; clicked => { root.menu-action("filter-config"); } }
-                    OptionButton { badge: "频"; text: "词频生成"; w: 104px; clicked => { root.menu-action("rank-generate"); } }
-                    OptionButton { badge: "繁"; text: "简繁体"; w: 92px; clicked => { root.menu-action("chinese-convert"); } }
-                    Rectangle { horizontal-stretch: 1; }
-                    Rectangle {
-                        width: 292px;
-                        height: 30px;
-                        border-radius: 8px;
-                        background: summary-touch.has-hover ? Theme.surface-tint : Theme.surface-alt;
-                        border-width: 1px;
-                        border-color: summary-touch.has-hover ? Theme.accent-border : Theme.border;
-
-                        ControlRow {
-                            width: 100%;
-                            height: 100%;
-                            padding-left: 10px;
-                            padding-right: 8px;
-                            spacing: 6px;
-                            Rectangle {
-                                width: 6px;
-                                height: 6px;
-                                border-radius: 3px;
-                                background: root.can-convert || root.converting ? Theme.accent : Theme.text-muted;
-                            }
-                            Text {
-                                text: (root.can-convert || root.converting)
-                                    ? ((root.merge-output ? "合并为单个文件" : "逐文件分别导出")
-                                        + " · "
-                                        + (root.direct-export ? "直接导出" : (root.stream-export ? "边读边导出" : "预览后保存")))
-                                    : "选择源文件与导入、导出格式后即可开始转换";
-                                horizontal-stretch: 1;
-                                font-family: Theme.ui-font;
-                                font-size: 12px;
-                                color: root.can-convert || root.converting ? Theme.text-secondary : Theme.text-muted;
-                                vertical-alignment: center;
-                                overflow: elide;
-                            }
-                            Chevron { ink: Theme.text-muted; }
-                        }
-
-                        summary-touch := TouchArea {
-                            width: 100%;
-                            height: 100%;
-                            mouse-cursor: pointer;
-                            clicked => {
-                                root.help-open = false;
-                                root.import-open = false;
-                                root.export-open = false;
-                                root.advanced-open = !root.advanced-open;
-                            }
-                        }
-                    }
-                }
             }
 
             // 转换结果预览（占据中间大块区域）

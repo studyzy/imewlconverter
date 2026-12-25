@@ -301,6 +301,7 @@ export component AppTextBox inherits Rectangle {
 
 export component AppComboBox inherits Rectangle {
     in property <[string]> model: ["（请选择）"];
+    in property <[image]> icons: [];
     in-out property <int> current-index: 0;
     in property <bool> enabled: true;
     in property <string> placeholder: "";
@@ -321,10 +322,19 @@ export component AppComboBox inherits Rectangle {
     border-width: 1px;
     border-color: root.open ? Theme.accent : (touch.has-hover && root.enabled ? #9db6e8 : Theme.border-strong);
 
+    if root.current-index > 0 && root.current-index < root.icons.length : Image {
+        x: 10px;
+        y: (parent.height - 16px) / 2;
+        width: 16px;
+        height: 16px;
+        source: root.icons[root.current-index];
+        image-fit: contain;
+    }
+
     Text {
-        x: 12px;
+        x: root.current-index > 0 && root.current-index < root.icons.length ? 34px : 12px;
         y: 0px;
-        width: parent.width - 40px;
+        width: parent.width - (root.current-index > 0 && root.current-index < root.icons.length ? 62px : 40px);
         height: parent.height;
         text: (root.current-index >= 0 && root.current-index < root.model.length)
             ? root.model[root.current-index] : root.placeholder;
@@ -384,10 +394,19 @@ export component AppComboBox inherits Rectangle {
                         ? Theme.accent-soft
                         : (item-touch.has-hover ? Theme.surface-tint : transparent);
 
-                    Text {
+                    if index > 0 && index < root.icons.length : Image {
                         x: 10px;
+                        y: (parent.height - 16px) / 2;
+                        width: 16px;
+                        height: 16px;
+                        source: root.icons[index];
+                        image-fit: contain;
+                    }
+
+                    Text {
+                        x: index > 0 && index < root.icons.length ? 34px : 10px;
                         y: 0px;
-                        width: parent.width - 38px;
+                        width: parent.width - (index > 0 && index < root.icons.length ? 62px : 38px);
                         height: parent.height;
                         text: item;
                         font-family: Theme.ui-font;
@@ -1019,60 +1038,3 @@ export component DialogFooter inherits VerticalLayout {
 }
 
 
-// 转换选项入口按钮（徽标 + 文案），主界面格式卡片内使用。
-export component OptionButton inherits Rectangle {
-    in property <string> badge: "";
-    in property <string> text: "";
-    in property <length> w: 122px;
-    callback clicked();
-
-    width: root.w;
-    height: 30px;
-    border-radius: 8px;
-    border-width: 1px;
-    background: touch.has-hover ? Theme.accent-soft : Theme.surface-alt;
-    border-color: touch.has-hover ? Theme.accent-border : Theme.border;
-
-    ControlRow {
-        x: 8px;
-        y: 0px;
-        width: parent.width - 16px;
-        height: parent.height;
-        spacing: 6px;
-
-        Rectangle {
-            width: 18px;
-            height: 18px;
-            border-radius: 5px;
-            background: Theme.accent-soft;
-            border-width: 1px;
-            border-color: Theme.accent-border;
-            Text {
-                text: root.badge;
-                width: 100%;
-                height: 100%;
-                font-family: Theme.ui-font;
-                font-size: 10px;
-                font-weight: 600;
-                color: Theme.accent;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-        }
-
-        Text {
-            text: root.text;
-            font-family: Theme.ui-font;
-            font-size: 12px;
-            color: touch.has-hover ? Theme.accent : Theme.text-secondary;
-            vertical-alignment: center;
-        }
-    }
-
-    touch := TouchArea {
-        width: 100%;
-        height: 100%;
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}

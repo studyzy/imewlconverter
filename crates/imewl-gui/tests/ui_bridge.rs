@@ -28,3 +28,89 @@ fn preview_display_caps_very_long_text() {
     assert!(text.contains("完整结果请保存到文件"));
     assert!(text.chars().count() < 20_100);
 }
+
+#[test]
+fn format_icon_source_maps_brands_and_falls_back_to_generic() {
+    // 同品牌/同系格式共享同一图标，避免 SVG 重复内嵌。
+    assert_eq!(
+        ui::format_icon_source("sgpy"),
+        ui::format_icon_source("scel")
+    );
+    assert_eq!(
+        ui::format_icon_source("qqpy"),
+        ui::format_icon_source("qqwb")
+    );
+    // 谷歌拼音与 Gboard 已分拆为各自图标（Gboard 不再复用 Google G）。
+    assert_eq!(
+        ui::format_icon_source("gboard"),
+        ui::format_icon_source("gboardbin")
+    );
+    assert_ne!(
+        ui::format_icon_source("ggpy"),
+        ui::format_icon_source("gboard")
+    );
+    assert_eq!(
+        ui::format_icon_source("win10mspy"),
+        ui::format_icon_source("win10mswb")
+    );
+    assert_eq!(
+        ui::format_icon_source("bdpy"),
+        ui::format_icon_source("bdsj")
+    );
+    assert_eq!(
+        ui::format_icon_source("rime"),
+        ui::format_icon_source("rimedb")
+    );
+    // 不同品牌图标互不相同。
+    assert_ne!(
+        ui::format_icon_source("sgpy"),
+        ui::format_icon_source("bdpy")
+    );
+    // 无官方图标的格式归到通用图标，且与所有品牌图标不同。
+    let generic = ui::format_icon_source("generic-probe");
+    for brand in [
+        "sgpy", "qqpy", "wetype", "ggpy", "bing", "mspy", "plist", "rime", "bdpy", "ifly",
+    ] {
+        assert_ne!(
+            generic,
+            ui::format_icon_source(brand),
+            "{brand} 不应与通用图标相同"
+        );
+    }
+    assert_eq!(generic, ui::format_icon_source("self"));
+    assert_eq!(generic, ui::format_icon_source("word"));
+    // Emoji 使用笑脸 emoji 图标，不再是通用图标。
+    assert_ne!(generic, ui::format_icon_source("emoji"));
+    // 五笔86/98/新世纪共用一个图标；极点五笔有自己的官方图标（jd/jdmb 共用）。
+    assert_eq!(
+        ui::format_icon_source("wb86"),
+        ui::format_icon_source("wb98")
+    );
+    assert_eq!(ui::format_icon_source("jd"), ui::format_icon_source("jdmb"));
+    assert_ne!(ui::format_icon_source("wb86"), ui::format_icon_source("jd"));
+    assert_ne!(ui::format_icon_source("jd"), generic);
+    assert_ne!(
+        ui::format_icon_source("wb86"),
+        ui::format_icon_source("sxpy")
+    );
+    assert_ne!(
+        ui::format_icon_source("sxpy"),
+        ui::format_icon_source("xywb")
+    );
+    assert_ne!(ui::format_icon_source("xiaoxiao"), generic);
+}
+
+#[test]
+fn format_icons_model_matches_format_list_length() {
+    let formats = app_state::Formats::load();
+    for (list, model) in [
+        (&formats.import, ui::format_icons(&formats.import)),
+        (&formats.export, ui::format_icons(&formats.export)),
+    ] {
+        assert_eq!(slint::Model::row_count(&model), list.len() + 1);
+        // 每个格式都有图标源（占位符行除外）。
+        for item in list {
+            assert!(!ui::format_icon_source(&item.id).is_empty());
+        }
+    }
+}

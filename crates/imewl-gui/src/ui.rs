@@ -3,9 +3,11 @@
 //! `slint::include_modules!()` 引入 `build.rs` 编译 `ui/main-window.slint` 生成的
 //! `MainWindow`；主线程只需 `mod ui;` 并在回调里调用 `pull_state` / `push_state`。
 
-use slint::{ModelRc, SharedString, VecModel};
+use std::collections::HashMap;
 
-use crate::app_state::AppState;
+use slint::{Image, ModelRc, SharedString, VecModel};
+
+use crate::app_state::{AppState, FormatItem};
 
 slint::include_modules!();
 
@@ -13,6 +15,8 @@ slint::include_modules!();
 pub fn push_state(ui: &MainWindow, state: &AppState) {
     ui.set_import_model(strings(&state.formats.import_model()));
     ui.set_export_model(strings(&state.formats.export_model()));
+    ui.set_import_icons(format_icons(&state.formats.import));
+    ui.set_export_icons(format_icons(&state.formats.export));
     ui.set_import_index(state.import_combo_index());
     ui.set_export_index(state.export_combo_index());
     ui.set_file_paths(state.file_paths_text().into());
@@ -78,4 +82,106 @@ fn strings(values: &[String]) -> ModelRc<SharedString> {
         .map(|value| SharedString::from(value.as_str()))
         .collect();
     ModelRc::new(VecModel::from(items))
+}
+
+/// 格式下拉每项的图标（首项占位符无图标）。
+///
+/// 映射到「品牌牌标」：同厂商/同系格式复用同一图标，未找到官方图标的格式
+/// 统一归到通用输入法图标。图标 SVG 以 48x48 归一化后随 crate 内嵌。
+pub fn format_icon_source(format_id: &str) -> &'static [u8] {
+    match format_id {
+        // 搜狗
+        "sgpy" | "sgpybin" | "scel" | "dy" => include_bytes!("../ui/icons/sogou.svg"),
+        // 腾讯 QQ
+        "qqpy" | "qqdy" | "qcel" | "qpyd" | "qqwb" | "qqpye" | "qqsj" => {
+            include_bytes!("../ui/icons/qq.png")
+        }
+        // 微信输入法
+        "wetype" => include_bytes!("../ui/icons/wetype.png"),
+        // 谷歌拼音
+        "ggpy" => include_bytes!("../ui/icons/google.svg"),
+        // Gboard
+        "gboard" | "gboardbin" => include_bytes!("../ui/icons/gboard.png"),
+        // 必应
+        "bing" => include_bytes!("../ui/icons/bing.svg"),
+        // 微软拼音 / 微软五笔
+        "mspy" | "win10mspy" | "win10mspyss" | "win10mswb" => {
+            include_bytes!("../ui/icons/microsoft.svg")
+        }
+        // 苹果 / 系统自带（Mac 拼音等）
+        "plist" => include_bytes!("../ui/icons/apple.svg"),
+        "fit" => include_bytes!("../ui/icons/macos.svg"),
+        // Rime 中州韵
+        "rime" | "rimedb" => include_bytes!("../ui/icons/rime.svg"),
+        // 百度
+        "bdpy" | "bdpybin" | "bdict" | "bdsj" | "bdsje" | "bcd" => {
+            include_bytes!("../ui/icons/baidu.png")
+        }
+        // 讯飞
+        "ifly" => include_bytes!("../ui/icons/iflytek.svg"),
+        // 腾讯系（超音速录等）
+        "cysl" => include_bytes!("../ui/icons/tencent.svg"),
+        // Linux 系
+        "libpy" | "pyim" | "libimetxt" | "libimebin" => include_bytes!("../ui/icons/linux.svg"),
+        // 手心输入法
+        "sxpy" => include_bytes!("../ui/icons/shouxin.png"),
+        // 五笔系（五笔86/98/新世纪）
+        "wb86" | "wb98" | "wbnewage" => include_bytes!("../ui/icons/wubi.png"),
+        // 极点五笔（.mb 与词库格式共用）
+        "jd" | "jdmb" => include_bytes!("../ui/icons/jidian.png"),
+        // 小鸭五笔
+        "xywb" => include_bytes!("../ui/icons/xywb.png"),
+        // 小小输入法（Yong）
+        "xiaoxiao" => include_bytes!("../ui/icons/xiaoxiao.png"),
+        // 灵格斯词霸
+        "ld2" => include_bytes!("../ui/icons/lingoes.png"),
+        // 青简（TSV 与 .qj 词库共用）
+        "qingjiantsv" | "qj" => include_bytes!("../ui/icons/qingjian.svg"),
+        // 华宇紫光拼音 / 紫光拼音词库
+        "zgpy" | "uwl" => include_bytes!("../ui/icons/ziguang.png"),
+        // 雅虎奇摩
+        "yahoo" => include_bytes!("../ui/icons/yahoo.png"),
+        // Emoji
+        "emoji" => include_bytes!("../ui/icons/emoji.svg"),
+        // 拼音加加
+        "pyjj" => include_bytes!("../ui/icons/pyjj.png"),
+        // 水杉输入法（msime）
+        "sspy" => include_bytes!("../ui/icons/msime.png"),
+        // 其余（自定义、纯汉字、Emoji、仓颉、二笔、紫光、拼音加加、水杉、灵格斯、
+        // 雅虎奇摩、新浪拼音、青简、万象拼音等无官方牌标的格式）统一通用图标
+        _ => include_bytes!("../ui/icons/generic.svg"),
+    }
+}
+
+/// 按格式列表生成与下拉项一一对应的图标模型（首项占位符为空图）。
+pub fn format_icons(formats: &[FormatItem]) -> ModelRc<Image> {
+    let mut items = Vec::with_capacity(formats.len() + 1);
+    items.push(Image::default());
+    for item in formats {
+        items.push(icon_image(format_icon_source(&item.id)));
+    }
+    ModelRc::new(VecModel::from(items))
+}
+
+/// 把内嵌图标字节解析成 Slint Image；同一资源只解析一次。
+///
+/// 资源以 PNG 魔数开头按 PNG 处理，否则按 SVG 文本解析。
+fn icon_image(source: &'static [u8]) -> Image {
+    thread_local! {
+        static CACHE: std::cell::RefCell<HashMap<&'static [u8], Image>> =
+            std::cell::RefCell::new(HashMap::new());
+    }
+    CACHE.with(|cache| {
+        if let Some(image) = cache.borrow().get(source) {
+            return image.clone();
+        }
+        let image = if source.starts_with(&[0x89, b'P', b'N', b'G']) {
+            Image::load_from_data(source, Some("png"))
+        } else {
+            Image::load_from_svg_data(source)
+        }
+        .unwrap_or_else(|_| Image::default());
+        cache.borrow_mut().insert(source, image.clone());
+        image
+    })
 }
