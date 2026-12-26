@@ -77,8 +77,9 @@ bash scripts/create-app-bundle.sh target/aarch64-apple-darwin/release "深蓝词
 ```
 
 图标路径由 `IMEWL_APP_ICON` 指定，缺省为仓库根 `assets/AppIcon.icns`；文件缺失时调用
-`scripts/create-icon.sh [output-icns-path]`（仅 macOS 有 `sips`/`iconutil` 时生成，
-其他平台打印警告并跳过，`.app` 仍完整可用）。`CFBundleIconFile` 仅在图标存在时写入。
+`scripts/create-icon.sh [output-icns-path]`，以仓库 Logo `assets/logo.png` 生成 iconset
+（仅 macOS 有 `sips`/`iconutil` 时生成，其他平台打印警告并跳过，`.app` 仍完整可用）。
+`CFBundleIconFile` 仅在图标存在时写入。
 
 ## 与 Release workflow（7.3）的约定
 

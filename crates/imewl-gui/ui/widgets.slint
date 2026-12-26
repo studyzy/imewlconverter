@@ -4,29 +4,31 @@
 import { ScrollView } from "std-widgets.slint";
 
 export global Theme {
-    out property <color> bg: #f4f6fb;
+    out property <color> bg: #f3f5f9;
     out property <color> surface: #ffffff;
     out property <color> surface-alt: #f8fafc;
     out property <color> surface-tint: #f1f5fb;
-    out property <color> border: #e3e8f0;
+    out property <color> border: #e4e8ef;
     out property <color> border-strong: #cbd5e1;
     out property <color> text: #0f172a;
     out property <color> text-secondary: #475569;
-    out property <color> text-muted: #64748b;
+    out property <color> text-muted: #5b6b82;
+    out property <color> text-placeholder: #64748b;
     out property <color> accent: #1d4ed8;
     out property <color> accent-hover: #2563eb;
     out property <color> accent-pressed: #1e40af;
-    out property <color> accent-soft: #eef3ff;
-    out property <color> accent-border: #bfd3fb;
+    out property <color> accent-soft: #eef4ff;
+    out property <color> accent-border: #c7d9fb;
     out property <color> danger: #dc2626;
     out property <color> danger-hover: #ef4444;
     out property <color> danger-pressed: #b91c1c;
-    out property <color> success: #16a34a;
-    out property <color> overlay: #0f172a73;
-    out property <length> radius: 14px;
+    out property <color> success: #15803d;
+    out property <color> track: #e7edf5;
+    out property <color> overlay: #0f172a66;
+    out property <length> radius: 12px;
     out property <length> radius-sm: 8px;
     out property <length> control-h: 36px;
-    out property <string> ui-font: "Microsoft YaHei UI";
+    in-out property <string> ui-font: "Microsoft YaHei UI";
     out property <length> ui-font-size: 13px;
 
     public function to-int(text: string) -> int {
@@ -147,6 +149,49 @@ export component ArrowRightGlyph inherits Path {
     fill: transparent;
 }
 
+// 分区标题图标（16px 线框）
+export component IconFolder inherits Path {
+    in property <color> ink: #1d4ed8;
+    width: 16px;
+    height: 16px;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    commands: "M 1.8 4.2 C 1.8 3.5 2.3 3 3 3 H 6.1 L 7.7 4.8 H 13 C 13.7 4.8 14.2 5.3 14.2 6 V 11.8 C 14.2 12.5 13.7 13 13 13 H 3 C 2.3 13 1.8 12.5 1.8 11.8 Z";
+    stroke: ink;
+    stroke-width: 1.5px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+}
+
+export component IconSwap inherits Path {
+    in property <color> ink: #1d4ed8;
+    width: 16px;
+    height: 16px;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    commands: "M 2 5.2 H 12.4 M 9.4 2.2 L 12.4 5.2 L 9.4 8.2 M 14 10.8 H 3.6 M 6.6 7.8 L 3.6 10.8 L 6.6 13.8";
+    stroke: ink;
+    stroke-width: 1.5px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+}
+
+export component IconList inherits Path {
+    in property <color> ink: #1d4ed8;
+    width: 16px;
+    height: 16px;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    commands: "M 2.5 3.5 H 13.5 M 2.5 8 H 13.5 M 2.5 12.5 H 8.5";
+    stroke: ink;
+    stroke-width: 1.5px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+}
+
 export component IconSliders inherits Path {
     in property <color> ink: #475569;
     width: 16px;
@@ -221,6 +266,8 @@ export component AppButton inherits Rectangle {
         : root.danger ? Theme.danger
         : root.soft ? Theme.accent-border
         : (touch.has-hover ? #9db6e8 : Theme.border-strong);
+    animate background { duration: 120ms; }
+    animate border-color { duration: 120ms; }
 
     label := Text {
         x: (parent.width - self.width) / 2;
@@ -229,7 +276,7 @@ export component AppButton inherits Rectangle {
         text: root.text;
         font-family: Theme.ui-font;
         font-size: Theme.ui-font-size;
-        font-weight: root.primary ? 600 : 400;
+        font-weight: root.primary ? 600 : 500;
         color: !root.enabled ? #94a3b8
             : (root.primary || root.danger ? #ffffff
             : root.soft ? Theme.accent
@@ -263,11 +310,12 @@ export component AppTextBox inherits Rectangle {
     border-radius: Theme.radius-sm;
     border-width: 1px;
     border-color: input.has-focus ? Theme.accent : Theme.border-strong;
+    animate border-color { duration: 120ms; }
 
     input := TextInput {
-        x: 11px;
+        x: 12px;
         y: 0px;
-        width: parent.width - 22px;
+        width: parent.width - 24px;
         height: parent.height;
         text <=> root.text;
         enabled: root.enabled;
@@ -286,13 +334,13 @@ export component AppTextBox inherits Rectangle {
     }
 
     Text {
-        x: 11px;
+        x: 12px;
         y: 0px;
         height: parent.height;
         text: root.placeholder;
         font-family: Theme.ui-font;
         font-size: Theme.ui-font-size;
-        color: #94a3b8;
+        color: Theme.text-placeholder;
         vertical-alignment: center;
         visible: root.text == "" && root.placeholder != "" && !input.has-focus;
     }
@@ -321,6 +369,7 @@ export component AppComboBox inherits Rectangle {
     border-radius: Theme.radius-sm;
     border-width: 1px;
     border-color: root.open ? Theme.accent : (touch.has-hover && root.enabled ? #9db6e8 : Theme.border-strong);
+    animate border-color { duration: 120ms; }
 
     if root.current-index > 0 && root.current-index < root.icons.length : Image {
         x: 10px;
@@ -372,7 +421,7 @@ export component AppComboBox inherits Rectangle {
         border-width: 1px;
         border-color: Theme.border;
         drop-shadow-blur: 24px;
-        drop-shadow-color: #0f172a33;
+        drop-shadow-color: #0f172a26;
         drop-shadow-offset-y: 8px;
 
         ScrollView {
@@ -460,6 +509,8 @@ export component AppCheckBox inherits Rectangle {
         border-width: 1px;
         background: root.checked ? Theme.accent : (root.enabled ? Theme.surface : #f4f6fa);
         border-color: root.checked ? Theme.accent : (touch.has-hover && root.enabled ? Theme.accent : (root.enabled ? Theme.border-strong : Theme.border));
+        animate background { duration: 100ms; }
+        animate border-color { duration: 100ms; }
 
         if root.checked : CheckMark {
             x: 3px;
@@ -547,15 +598,15 @@ export component AppRadioButton inherits Rectangle {
 export component Card inherits Rectangle {
     vertical-stretch: 0;
     in property <length> pad: 16px;
-    in property <length> gap: 10px;
+    in property <length> gap: 12px;
 
     background: Theme.surface;
     border-radius: Theme.radius;
     border-width: 1px;
     border-color: Theme.border;
-    drop-shadow-blur: 18px;
-    drop-shadow-color: #0f172a14;
-    drop-shadow-offset-y: 4px;
+    drop-shadow-blur: 16px;
+    drop-shadow-color: #0f172a0f;
+    drop-shadow-offset-y: 3px;
 
     VerticalLayout {
         padding: root.pad;
@@ -589,26 +640,26 @@ export component ConvertButton inherits Rectangle {
     in property <bool> converting: false;
     callback clicked();
 
-    height: 42px;
-    border-radius: 10px;
+    height: 36px;
+    border-radius: Theme.radius-sm;
     border-width: 1px;
     border-color: !root.enabled ? #dbe3ee
         : root.converting ? (touch.pressed ? #991b1b : Theme.danger)
-        : (touch.pressed ? Theme.accent-pressed : Theme.accent);
+        : Theme.accent;
     background: !root.enabled ? #e8edf5
         : root.converting ? (touch.pressed ? #991b1b : (touch.has-hover ? Theme.danger-hover : Theme.danger))
-        : (touch.pressed ? @linear-gradient(180deg, #1e40af 0%, #1e3a8a 100%)
-            : (touch.has-hover ? @linear-gradient(180deg, #3b82f6 0%, #2563eb 100%)
-            : @linear-gradient(180deg, #2f6bf0 0%, #1d4ed8 100%)));
-    drop-shadow-blur: root.enabled && !touch.pressed ? 12px : 0px;
-    drop-shadow-color: root.converting ? #dc26264d : #1d4ed84d;
-    drop-shadow-offset-y: 3px;
+        : (touch.pressed ? Theme.accent-pressed : (touch.has-hover ? Theme.accent-hover : Theme.accent));
+    animate background { duration: 120ms; }
+    animate border-color { duration: 120ms; }
+    drop-shadow-blur: root.enabled && !touch.pressed ? 10px : 0px;
+    drop-shadow-color: root.converting ? #dc26264d : #1d4ed840;
+    drop-shadow-offset-y: 2px;
 
     ControlRow {
         width: 100%;
         height: 100%;
         alignment: center;
-        spacing: 8px;
+        spacing: 7px;
         if root.converting : IconStop { ink: #ffffff; }
         if !root.converting : IconPlay { ink: root.enabled ? #ffffff : #94a3b8; }
         Text {
@@ -776,9 +827,10 @@ export component MenuTrigger inherits Rectangle {
     callback clicked();
 
     width: root.w;
-    height: 34px;
+    height: 32px;
     border-radius: Theme.radius-sm;
     background: root.open ? Theme.accent-soft : (touch.has-hover ? Theme.surface-tint : transparent);
+    animate background { duration: 120ms; }
 
     ControlRow {
         width: 100%;
@@ -815,12 +867,12 @@ export component MenuPanel inherits Rectangle {
     callback activated(string);
 
     background: Theme.surface;
-    border-radius: 12px;
+    border-radius: 10px;
     border-width: 1px;
     border-color: Theme.border;
-    drop-shadow-blur: 28px;
-    drop-shadow-color: #0f172a38;
-    drop-shadow-offset-y: 10px;
+    drop-shadow-blur: 24px;
+    drop-shadow-color: #0f172a30;
+    drop-shadow-offset-y: 8px;
 
     VerticalLayout {
         padding: 6px;
@@ -912,12 +964,12 @@ export component DialogCard inherits Rectangle {
         width: min(root.card-w, parent.width - 48px);
         height: min(root.card-h, parent.height - 48px);
         background: Theme.surface;
-        border-radius: 14px;
+        border-radius: 12px;
         border-width: 1px;
         border-color: Theme.border;
         drop-shadow-blur: 36px;
-        drop-shadow-color: #0f172a4d;
-        drop-shadow-offset-y: 14px;
+        drop-shadow-color: #0f172a40;
+        drop-shadow-offset-y: 12px;
 
         VerticalLayout {
             padding: 0px;
@@ -1001,6 +1053,7 @@ export component DialogCard inherits Rectangle {
 // 弹窗底部按钮栏：分隔线 + 右对齐的取消/确定。
 export component DialogFooter inherits VerticalLayout {
     in property <bool> show-cancel: true;
+    in property <bool> ok-primary: true;
     in property <string> ok-text: "确定";
     in property <string> cancel-text: "取消";
     callback accepted();
@@ -1030,7 +1083,7 @@ export component DialogFooter inherits VerticalLayout {
         }
         AppButton {
             text: root.ok-text;
-            primary: true;
+            primary: root.ok-primary;
             min-w: 96px;
             clicked => { root.accepted(); }
         }

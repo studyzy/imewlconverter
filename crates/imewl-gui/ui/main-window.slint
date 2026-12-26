@@ -7,18 +7,20 @@ import { ScrollView } from "std-widgets.slint";
 import {
     Theme, ControlRow, Card, SectionTitle, FieldLabel, HintText,
     AppButton, AppTextBox, AppComboBox, ConvertButton, MenuTrigger, MenuPanel,
-    IconDoc, Chevron, ArrowRightGlyph,
+    IconDoc, IconFolder, IconSwap, IconList, Chevron, ArrowRightGlyph,
 } from "widgets.slint";
 import {
     ChineseConversionDialog, RimeDialog, ErbiDialog, XiaoxiaoDialog, Ld2Dialog, PinyinDialog, PhraseDialog,
     SelfDefiningDialog, FilterConfigDialog, RankDialog, SplitFileDialog, MergeWLDialog, InfoDialog, AboutDialog,
 } from "dialogs.slint";
 
+export { Theme }
+
 // =========================================================================
 export component MainWindow inherits Window {
     in property <string> window-title: "深蓝词库转换";
     title: root.window-title;
-    // 窗口标题栏/任务栏图标（与顶栏品牌方块一致：深蓝圆角底 + 白色"深"）
+    // 窗口标题栏/任务栏图标（与顶栏品牌 Logo、关于对话框 Logo 共用同一图标）
     icon: @image-url("app-icon.png");
     min-width: 960px;
     min-height: 640px;
@@ -185,44 +187,30 @@ export component MainWindow inherits Window {
 
         // ---- 顶栏：品牌 + 菜单（C# 版顶部菜单区）----
         Rectangle {
-            height: 58px;
+            height: 56px;
             background: Theme.surface;
 
             ControlRow {
-                padding-left: 20px;
-                padding-right: 16px;
+                padding-left: 24px;
+                padding-right: 20px;
                 spacing: 6px;
 
-                Rectangle {
-                    width: 34px;
-                    height: 34px;
-                    border-radius: 9px;
-                    background: @linear-gradient(135deg, #3b82f6 0%, #1d4ed8 55%, #1e3a8a 100%);
-                    drop-shadow-blur: 10px;
-                    drop-shadow-color: #1d4ed84d;
-                    drop-shadow-offset-y: 3px;
-                    Text {
-                        text: "深";
-                        width: 100%;
-                        height: 100%;
-                        font-family: Theme.ui-font;
-                        font-size: 17px;
-                        font-weight: 700;
-                        color: #ffffff;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                    }
+                Image {
+                    width: 40px;
+                    height: 40px;
+                    source: @image-url("app-icon.png");
+                    image-fit: contain;
                 }
 
                 VerticalLayout {
                     spacing: 0px;
-                    padding-left: 6px;
-                    padding-right: 10px;
+                    padding-left: 8px;
+                    padding-right: 12px;
                     Text {
                         text: "深蓝词库转换";
                         font-family: Theme.ui-font;
                         font-size: 15px;
-                        font-weight: 700;
+                        font-weight: 600;
                         color: Theme.text;
                     }
                     Text {
@@ -270,21 +258,27 @@ export component MainWindow inherits Window {
 
         // ---- 主体：经典纵向布局（源词库路径 → 格式转换 → 结果预览）----
         VerticalLayout {
-            padding-left: 20px;
-            padding-right: 20px;
-            padding-top: 14px;
-            padding-bottom: 14px;
-            spacing: 10px;
+            padding-left: 24px;
+            padding-right: 24px;
+            padding-top: 16px;
+            padding-bottom: 16px;
+            spacing: 12px;
             vertical-stretch: 1;
 
             // 源词库路径
             Card {
-                pad: 14px;
-                gap: 8px;
+                pad: 16px;
+                gap: 10px;
 
                 ControlRow {
-                    spacing: 8px;
-                    Rectangle { width: 4px; height: 16px; border-radius: 2px; background: Theme.accent; }
+                    spacing: 10px;
+                    Rectangle {
+                        width: 26px;
+                        height: 26px;
+                        border-radius: 7px;
+                        background: Theme.accent-soft;
+                        IconFolder { x: 5px; y: 5px; }
+                    }
                     SectionTitle { text: "源词库文件"; horizontal-stretch: 1; }
                     HintText { text: root.file-summary; }
                 }
@@ -311,18 +305,24 @@ export component MainWindow inherits Window {
 
             // 源词库类型 / 目标词库类型 + 转换按钮
             Card {
-                pad: 14px;
-                gap: 10px;
+                pad: 16px;
+                gap: 12px;
                 z: root.import-open || root.export-open ? 1200 : 0;
 
                 ControlRow {
-                    spacing: 8px;
-                    Rectangle { width: 4px; height: 16px; border-radius: 2px; background: Theme.accent; }
+                    spacing: 10px;
+                    Rectangle {
+                        width: 26px;
+                        height: 26px;
+                        border-radius: 7px;
+                        background: Theme.accent-soft;
+                        IconSwap { x: 5px; y: 5px; }
+                    }
                     SectionTitle { text: "词库格式转换"; horizontal-stretch: 1; }
                 }
 
                 HorizontalLayout {
-                    spacing: 10px;
+                    spacing: 12px;
 
                     VerticalLayout {
                         spacing: 5px;
@@ -345,6 +345,7 @@ export component MainWindow inherits Window {
 
                     VerticalLayout {
                         alignment: end;
+                        horizontal-stretch: 0;
                         ControlRow {
                             spacing: 0px;
                             Rectangle {
@@ -387,6 +388,7 @@ export component MainWindow inherits Window {
 
                     VerticalLayout {
                         alignment: end;
+                        horizontal-stretch: 0;
                         ControlRow {
                             alignment: end;
                             ConvertButton {
@@ -411,14 +413,20 @@ export component MainWindow inherits Window {
 
             // 转换结果预览（占据中间大块区域）
             Card {
-                pad: 14px;
-                gap: 10px;
+                pad: 16px;
+                gap: 12px;
                 vertical-stretch: 1;
                 horizontal-stretch: 1;
 
                 ControlRow {
-                    spacing: 8px;
-                    Rectangle { width: 4px; height: 16px; border-radius: 2px; background: Theme.accent; }
+                    spacing: 10px;
+                    Rectangle {
+                        width: 26px;
+                        height: 26px;
+                        border-radius: 7px;
+                        background: Theme.accent-soft;
+                        IconList { x: 5px; y: 5px; }
+                    }
                     SectionTitle { text: "转换结果预览"; horizontal-stretch: 1; }
                     HintText { text: "支持把词库文件拖到窗口任意位置"; }
                 }
@@ -508,7 +516,7 @@ export component MainWindow inherits Window {
                                 width: 240px;
                                 height: 6px;
                                 border-radius: 3px;
-                                background: #e2e8f0;
+                                background: Theme.track;
                                 clip: true;
                                 Rectangle {
                                     x: 0px;
@@ -558,7 +566,7 @@ export component MainWindow inherits Window {
 
         // ---- 状态栏 ----
         Rectangle {
-            height: 36px;
+            height: 34px;
             background: Theme.surface;
 
             Rectangle {
@@ -569,15 +577,15 @@ export component MainWindow inherits Window {
             }
 
             ControlRow {
-                padding-left: 20px;
-                padding-right: 20px;
+                padding-left: 24px;
+                padding-right: 24px;
                 spacing: 10px;
 
                 Rectangle {
-                    width: 8px;
-                    height: 8px;
-                    border-radius: 4px;
-                    background: !root.converting && root.progress >= 1.0 ? Theme.success : Theme.accent;
+                    width: 7px;
+                    height: 7px;
+                    border-radius: 3.5px;
+                    background: root.converting ? Theme.accent : (root.progress >= 1.0 ? Theme.success : #94a3b8);
                 }
 
                 Text {
@@ -604,7 +612,7 @@ export component MainWindow inherits Window {
                     width: 160px;
                     height: 6px;
                     border-radius: 3px;
-                    background: #e8edf5;
+                    background: Theme.track;
                     clip: true;
                     visible: root.converting || root.progress > 0;
 
@@ -622,8 +630,8 @@ export component MainWindow inherits Window {
     }
     // ---- 菜单面板（根层级定位，避免被后续卡片遮挡）----
     if root.advanced-open : MenuPanel {
-        x: root.width - 374px;
-        y: 64px;
+        x: root.width - 378px;
+        y: 60px;
         width: 268px;
         height: 7 * 34px + 13px + 12px;
         z: 1100;
@@ -637,8 +645,8 @@ export component MainWindow inherits Window {
     }
 
     if root.help-open : MenuPanel {
-        x: root.width - 224px;
-        y: 64px;
+        x: root.width - 228px;
+        y: 60px;
         width: 208px;
         height: 6 * 34px + 13px + 12px;
         z: 1100;

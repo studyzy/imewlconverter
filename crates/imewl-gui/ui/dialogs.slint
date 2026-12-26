@@ -1004,6 +1004,7 @@ export component SplitFileDialog inherits DialogCard {
 
         DialogFooter {
             show-cancel: false;
+            ok-primary: false;
             ok-text: "关闭";
             accepted => { root.cancelled(); }
             cancelled => { root.cancelled(); }
@@ -1110,6 +1111,7 @@ export component MergeWLDialog inherits DialogCard {
 
         DialogFooter {
             show-cancel: false;
+            ok-primary: false;
             ok-text: "关闭";
             accepted => { root.cancelled(); }
             cancelled => { root.cancelled(); }
@@ -1178,25 +1180,11 @@ export component AboutDialog inherits DialogCard {
 
             ControlRow {
                 spacing: 18px;
-                Rectangle {
-                    width: 64px;
-                    height: 64px;
-                    border-radius: 16px;
-                    background: @linear-gradient(135deg, #3b82f6 0%, #1d4ed8 55%, #1e3a8a 100%);
-                    drop-shadow-blur: 14px;
-                    drop-shadow-color: #1d4ed84d;
-                    drop-shadow-offset-y: 4px;
-                    Text {
-                        text: "深";
-                        width: 100%;
-                        height: 100%;
-                        font-family: Theme.ui-font;
-                        font-size: 28px;
-                        font-weight: 700;
-                        color: #ffffff;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                    }
+                Image {
+                    width: 72px;
+                    height: 72px;
+                    source: @image-url("app-icon.png");
+                    image-fit: contain;
                 }
                 Text {
                     text: root.body;

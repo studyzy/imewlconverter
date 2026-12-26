@@ -29,7 +29,7 @@ use imewl_gui::about::{self, LaunchMode};
 use imewl_gui::app_state::AppState;
 use imewl_gui::config_dialogs::{self, FormatEncodingConfig};
 use imewl_gui::settings::{GuiSettings, RankMode};
-use imewl_gui::ui::{self, MainWindow};
+use imewl_gui::ui::{self, MainWindow, Theme};
 use imewl_gui::worker::{
     CancelSignal, ConversionBackend, ConvertFuture, Worker, WorkerState, spawn_event_dispatch,
 };
@@ -360,8 +360,22 @@ fn push_config_dialog(
     window.set_config_visible(true);
 }
 
+/// 各平台优先使用系统自带的中文界面字体，避免回退到混排字体。
+fn ui_font_family() -> &'static str {
+    if cfg!(target_os = "windows") {
+        "Microsoft YaHei UI"
+    } else if cfg!(target_os = "macos") {
+        "PingFang SC"
+    } else {
+        "Noto Sans SC"
+    }
+}
+
 fn run_gui() {
     let window = MainWindow::new().expect("创建主窗口失败");
+    window
+        .global::<Theme>()
+        .set_ui_font(ui_font_family().into());
     let state = Arc::new(Mutex::new(AppState::new()));
     let settings = Arc::new(Mutex::new(GuiSettings::load().unwrap_or_default()));
     let config = Arc::new(Mutex::new(FormatEncodingConfig::default()));
