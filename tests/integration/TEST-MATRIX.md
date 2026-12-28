@@ -53,7 +53,7 @@ test-cases/
 └── 8-cli-contract/  #  26 个用例：退出码、--json、帮助、格式清单、参数错误
 ```
 
-每个套件一个 `test-config.yaml`，`suite_name` 与目录名一致；`./run-tests.sh --all` 运行全部 215 个用例，`-s <套件名>` 运行单个套件。
+每个套件一个 `test-config.yaml`，`suite_name` 与目录名一致；`./run-tests.sh --all` 运行全部 213 个用例，`-s <套件名>` 运行单个套件。
 
 ## 全覆盖套件（5–8）
 
@@ -76,8 +76,8 @@ test-cases/
 
 | 维度 | 覆盖 | 用例来源 |
 |------|------|---------|
-| 导入格式 | 57/58（98.3%） | 5-imports-all + 历史套件 |
-| 导出格式 | 50/51（98.0%） | 6-exports-all + 历史套件 |
+| 导入格式 | 56/57（98.2%） | 5-imports-all + 历史套件 |
+| 导出格式 | 49/50（98.0%） | 6-exports-all + 历史套件 |
 | CLI 选项 | 24/24（100%） | 7-options、8-cli-contract、`cli-baseline.sh` |
 | 双拼/全拼 | 9 种方案 + 别名 + 中文表头名 + full/quanpin/全拼 | 7-options (O-SP-*) |
 | 编码类型 `-t` | pinyin / wubi86 / wubi98 / WubiNewAge / zhengma / cangjie5 / zhuyin / TerraPinyin / WanxiangPinyin / userdefine | 7-options (O-CT-*) |

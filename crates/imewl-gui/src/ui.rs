@@ -148,7 +148,7 @@ pub fn format_icon_source(format_id: &str) -> &'static [u8] {
         // 水杉输入法（msime）
         "sspy" => include_bytes!("../ui/icons/msime.png"),
         // 其余（自定义、纯汉字、Emoji、仓颉、二笔、紫光、拼音加加、水杉、灵格斯、
-        // 雅虎奇摩、新浪拼音、青简、万象拼音等无官方牌标的格式）统一通用图标
+        // 雅虎奇摩、青简、万象拼音等无官方牌标的格式）统一通用图标
         _ => include_bytes!("../ui/icons/generic.svg"),
     }
 }

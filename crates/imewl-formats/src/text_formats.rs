@@ -339,7 +339,6 @@ const SXPY: &[Field] = &[
     Field::Lit("\t"),
     Field::Rank,
 ];
-const XLPY: &[Field] = &[Field::Code("'"), Field::Lit(" "), Field::Word];
 const CYSL: &[Field] = &[
     Field::Code(""),
     Field::Lit(" = "),
@@ -573,7 +572,6 @@ static TEXT_FORMATS: &[TextFormat] = &[
         .comment(';')
         .import_rank(1),
     TextFormat::new("sxpy", TextEncoding::Utf16LeBom, simple(SXPY)).crlf(),
-    TextFormat::new("xlpy", TextEncoding::Gbk, simple(XLPY)).import_rank(1),
     TextFormat::new("cysl", TextEncoding::Utf16LeBom, simple(CYSL))
         .crlf()
         .code_type(CodeType::Chaoyin)
@@ -1505,19 +1503,6 @@ fn parse_line(
                 false,
             )]
         }
-        "xlpy" => {
-            let parts: Vec<&str> = line.split(' ').collect();
-            if parts.len() < 2 {
-                return Vec::new();
-            }
-            vec![make_entry(
-                spec,
-                parts[1],
-                Some(make_code(parts[0], '\'')),
-                None,
-                false,
-            )]
-        }
         "cysl" => {
             let Some(eq) = line.find(" = ") else {
                 return Vec::new();
@@ -1952,6 +1937,6 @@ mod tests {
         for id in expected {
             assert!(find_format(id).is_some(), "缺少文本格式 {id}");
         }
-        assert_eq!(TEXT_FORMATS.len(), 43);
+        assert_eq!(TEXT_FORMATS.len(), 42);
     }
 }

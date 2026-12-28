@@ -274,7 +274,7 @@ fn round_trip_selected_text_formats() {
 
 #[test]
 fn content_sniff_styles_are_importable() {
-    // format-support 规格「文本内容嗅探」的 9 种样式。
+    // format-support 规格「文本内容嗅探」的 8 种样式。
     let cases = [
         ("sgpy", "ni'hao 你好"),
         ("fit", "ni'hao,你好"),
@@ -284,7 +284,6 @@ fn content_sniff_styles_are_importable() {
         ("ggpy", "你好\t100ni hao"),
         ("bdsj", "你好 ni|hao 100"),
         ("jd", "abcd 你好"),
-        ("xlpy", "nihao 你好"),
     ];
     for (id, line) in cases {
         let importer = text_formats::importer(id).unwrap();
@@ -406,6 +405,6 @@ fn importers_and_exporters_cover_text_formats() {
             "缺少导出器 {id}"
         );
     }
-    assert_eq!(importer_ids.len(), 41);
-    assert_eq!(exporter_ids.len(), 41);
+    assert_eq!(importer_ids.len(), 40);
+    assert_eq!(exporter_ids.len(), 40);
 }

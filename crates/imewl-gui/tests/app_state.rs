@@ -32,8 +32,8 @@ fn ids_of(text: &str) -> Vec<&str> {
 fn format_models_follow_list_formats_order() {
     assert_eq!(WINDOW_TITLE, "深蓝词库转换");
     let formats = Formats::load();
-    assert_eq!(formats.import.len(), 58);
-    assert_eq!(formats.export.len(), 51);
+    assert_eq!(formats.import.len(), 57);
+    assert_eq!(formats.export.len(), 50);
 
     let text = list_formats_text();
     let (import_text, export_text) = text.split_once("支持的输出格式：").unwrap();

@@ -32,7 +32,7 @@
 # 进入测试目录
 cd tests/integration
 
-# 运行所有测试（8 个套件，215 个用例）
+# 运行所有测试（8 个套件，213 个用例）
 ./run-tests.sh --all
 
 # 运行单个测试套件（套件名必须与 test-cases/ 下的目录名一致）
@@ -104,7 +104,7 @@ tests/integration/
 │   └── regenerate-expected-exports.sh
 ├── docs/                     # 文档
 │   └── adding-tests.md       # 添加测试用例指南
-├── test-cases/               # 测试用例目录（8 个套件，共 215 个用例）
+├── test-cases/               # 测试用例目录（8 个套件，共 213 个用例）
 │   ├── 1-imports/            # 导入测试（→ self CSV，9 个用例）
 │   ├── 2-exports/            # 导出测试（CSV → 各格式，13 个用例）
 │   ├── 3-advanced/           # 过滤等高级功能（3 个用例）
@@ -314,7 +314,7 @@ diff -u expected.txt actual.txt
 ### 预期性能指标
 
 - **单个测试**（文件<1MB）: <10秒
-- **完整测试套件**（8 个套件、215 个用例）: <2分钟
+- **完整测试套件**（8 个套件、213 个用例）: <2分钟
 - **单套件执行时间**：以 `./run-tests.sh -s 1-imports` 的实际输出为准
 - **大文件测试**（诗词名句大全.scel ~3MB）: <60秒
 
@@ -351,7 +351,7 @@ diff -u expected.txt actual.txt
 
 ## 测试覆盖范围
 
-当前共 8 个测试套件、215 个用例（`./run-tests.sh --all` 全部执行）：
+当前共 8 个测试套件、213 个用例（`./run-tests.sh --all` 全部执行）：
 
 | 套件 | 用例数 | 说明 |
 |------|--------|------|
@@ -359,8 +359,8 @@ diff -u expected.txt actual.txt
 | 2-exports | 13 | CSV → sgpy/qqpy/rime/mspy/ggpy/bdpy/pyjj/zgpy/libpy/fit/plist/scel 等格式 |
 | 3-advanced | 3 | 词频过滤、短词过滤、长词过滤 |
 | 4-regression | 4 | Issue #395：纯汉字 → wb98/wb86/jd/wbnewage |
-| 5-imports-all | 57 | 57/58 种导入格式 → 统一 CSV 金样（静态样本放在套件内） |
-| 6-exports-all | 50 | 50/51 种导出格式的逐字节金样（含动态字节掩码） |
+| 5-imports-all | 56 | 56/57 种导入格式 → 统一 CSV 金样（静态样本放在套件内） |
+| 6-exports-all | 49 | 49/50 种导出格式的逐字节金样（含动态字节掩码） |
 | 7-options | 53 | 双拼/全拼、编码类型、自定义格式、过滤、词频、自定义码表、导出元数据 |
 | 8-cli-contract | 26 | 退出码、--json schema 与 error.code、帮助/版本/格式清单、旧参数迁移、多文件与目录输出 |
 

@@ -445,19 +445,6 @@ test_cases:
   tags:
   - import-all
   - sxpy
-- name: "I-xlpy-导入到统一CSV"
-  description: "xlpy 导入格式 → 统一 CSV 金样校验"
-  enabled: true
-  timeout: 30
-  input:
-    file: "source/gen/xlpy.sample"
-    format: xlpy
-  output:
-    format: self
-    expected: "expected/i-xlpy.expected"
-  tags:
-  - import-all
-  - xlpy
 - name: "I-cysl-导入到统一CSV"
   description: "cysl 导入格式 → 统一 CSV 金样校验"
   enabled: true

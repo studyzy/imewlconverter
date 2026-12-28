@@ -28,6 +28,7 @@ use tokio_util::sync::CancellationToken;
 use imewl_gui::about::{self, LaunchMode};
 use imewl_gui::app_state::AppState;
 use imewl_gui::config_dialogs::{self, FormatEncodingConfig};
+#[cfg(target_os = "macos")]
 use imewl_gui::macos;
 use imewl_gui::settings::{GuiSettings, RankMode};
 use imewl_gui::ui::{self, MainWindow, Theme};
@@ -50,23 +51,6 @@ const IMPORT_FILE_FILTERS: [(&str, &str); 11] = [
     ("灵格斯词库", "ld2"),
     ("所有文件", "*"),
 ];
-
-#[cfg(test)]
-mod tests {
-    use super::IMPORT_FILE_FILTERS;
-
-    #[test]
-    fn import_filters_are_bare_extensions() {
-        for (name, ext) in IMPORT_FILE_FILTERS {
-            assert!(!ext.contains('.'), "{name} 的过滤器带了点: {ext}");
-            assert!(
-                !ext.contains('*') || ext == "*",
-                "{name} 的过滤器带了通配符: {ext}"
-            );
-        }
-        assert_eq!(IMPORT_FILE_FILTERS.last().unwrap().1, "*");
-    }
-}
 
 #[derive(Clone, Copy)]
 enum MsgButtons {
@@ -1830,4 +1814,21 @@ fn build_bindings(
         .with_directory_importer(directory_importer)
         .with_directory_exporter(directory_exporter)
         .with_text_decoder(text_decoder)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::IMPORT_FILE_FILTERS;
+
+    #[test]
+    fn import_filters_are_bare_extensions() {
+        for (name, ext) in IMPORT_FILE_FILTERS {
+            assert!(!ext.contains('.'), "{name} 的过滤器带了点: {ext}");
+            assert!(
+                !ext.contains('*') || ext == "*",
+                "{name} 的过滤器带了通配符: {ext}"
+            );
+        }
+        assert_eq!(IMPORT_FILE_FILTERS.last().unwrap().1, "*");
+    }
 }

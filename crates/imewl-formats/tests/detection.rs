@@ -28,7 +28,7 @@ const ALIASES: &[(&str, &str)] = &[
     (".mb", "jdmb"),
 ];
 
-/// 场景「文本内容嗅探」的 9 组期望（首行样式 → 格式 ID）。
+/// 场景「文本内容嗅探」的 8 组期望（首行样式 → 格式 ID）。
 const SNIFF_SAMPLES: &[(&str, &str)] = &[
     ("ni'hao 你好", "sgpy"),
     ("ni'hao,你好", "fit"),
@@ -38,7 +38,6 @@ const SNIFF_SAMPLES: &[(&str, &str)] = &[
     ("你好\t100ni hao", "ggpy"),
     ("你好 ni|hao 100", "bdsj"),
     ("abcd 你好", "jd"),
-    ("nihao 你好", "xlpy"),
 ];
 
 #[test]
@@ -75,7 +74,7 @@ fn extension_aliases_are_case_insensitive() {
 
 #[test]
 fn content_sniffing_styles_are_detected() {
-    assert_eq!(SNIFF_SAMPLES.len(), 9);
+    assert_eq!(SNIFF_SAMPLES.len(), 8);
     for (line, expected) in SNIFF_SAMPLES {
         assert_eq!(
             FormatDetectionService::detect_content(line),
@@ -166,9 +165,9 @@ fn unknown_extension_and_content_returns_empty_result() {
 fn all_detected_ids_belong_to_registry() {
     // 识别结果不得引入注册表之外的格式 ID（单一信息源）。
     let ids: HashSet<&str> = FORMATS.iter().map(|meta| meta.id).collect();
-    assert_eq!(ids.len(), 60);
+    assert_eq!(ids.len(), 59);
     for (_, id) in ALIASES.iter().chain(SNIFF_SAMPLES.iter()) {
-        assert!(ids.contains(*id), "识别结果 {id} 不在注册表 60 个 ID 中");
+        assert!(ids.contains(*id), "识别结果 {id} 不在注册表 59 个 ID 中");
     }
     for (name, expected) in [
         ("词库.dict.yaml", "wanxiang"),

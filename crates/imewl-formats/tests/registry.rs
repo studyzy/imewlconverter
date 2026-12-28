@@ -12,7 +12,7 @@ const GOLDEN: &str = include_str!(concat!(
     "/../../tests/golden/formats/list-formats.json"
 ));
 
-/// 格式清单与参考基线一致的 60 个 ID。
+/// 格式清单与参考基线一致的 59 个 ID。
 const SPEC_IDS: &[&str] = &[
     "bcd",
     "bdict",
@@ -70,7 +70,6 @@ const SPEC_IDS: &[&str] = &[
     "win10mswb",
     "word",
     "xiaoxiao",
-    "xlpy",
     "xywb",
     "yahoo",
     "zgpy",
@@ -181,11 +180,11 @@ fn golden_projections_match_exactly() {
 }
 
 #[test]
-fn ids_are_unique_and_cover_all_60_spec_ids() {
+fn ids_are_unique_and_cover_all_59_spec_ids() {
     let ids: HashSet<&str> = FORMATS.iter().map(|meta| meta.id).collect();
-    assert_eq!(FORMATS.len(), 60);
-    assert_eq!(ids.len(), 60, "IDs must be unique");
-    assert_eq!(SPEC_IDS.len(), 60);
+    assert_eq!(FORMATS.len(), 59);
+    assert_eq!(ids.len(), 59, "IDs must be unique");
+    assert_eq!(SPEC_IDS.len(), 59);
     assert_eq!(ids, SPEC_IDS.iter().copied().collect());
 }
 
@@ -193,13 +192,13 @@ fn ids_are_unique_and_cover_all_60_spec_ids() {
 fn direction_capabilities_match_baseline() {
     let imports: Vec<&str> = import_formats().map(|m| m.id).collect();
     let exports: Vec<&str> = export_formats().map(|m| m.id).collect();
-    assert_eq!(imports.len(), 58);
-    assert_eq!(exports.len(), 51);
+    assert_eq!(imports.len(), 57);
+    assert_eq!(exports.len(), 50);
 
     let i: HashSet<&str> = imports.iter().copied().collect();
     let e: HashSet<&str> = exports.iter().copied().collect();
-    assert_eq!(i.union(&e).count(), 60);
-    assert_eq!(i.intersection(&e).count(), 49);
+    assert_eq!(i.union(&e).count(), 59);
+    assert_eq!(i.intersection(&e).count(), 48);
 
     let import_only: BTreeSet<&str> = i.difference(&e).copied().collect();
     let export_only: BTreeSet<&str> = e.difference(&i).copied().collect();
@@ -221,7 +220,7 @@ fn direction_capabilities_match_baseline() {
 #[test]
 fn sort_order_is_strictly_ascending_and_stable() {
     let orders: Vec<u16> = FORMATS.iter().map(|meta| meta.sort_order).collect();
-    assert_eq!(orders, (0..60_u16).collect::<Vec<_>>());
+    assert_eq!(orders, (0..59_u16).collect::<Vec<_>>());
     assert!(orders.windows(2).all(|w| w[0] < w[1]));
 
     let mut sorted = FORMATS.to_vec();

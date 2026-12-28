@@ -248,13 +248,6 @@
       "isDirectory": false
     },
     {
-      "id": "xlpy",
-      "name": "新浪拼音",
-      "isBinary": false,
-      "extension": ".txt",
-      "isDirectory": false
-    },
-    {
       "id": "cysl",
       "name": "超音速录",
       "isBinary": false,
@@ -623,13 +616,6 @@
     {
       "id": "sxpy",
       "name": "手心输入法",
-      "isBinary": false,
-      "extension": ".txt",
-      "isDirectory": false
-    },
-    {
-      "id": "xlpy",
-      "name": "新浪拼音",
       "isBinary": false,
       "extension": ".txt",
       "isDirectory": false

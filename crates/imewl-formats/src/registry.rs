@@ -1,7 +1,7 @@
 //! 声明式静态格式注册表。
 //!
 //! 元数据取自契约金样 `tests/golden/formats/list-formats.json`（任务 1.3 基线）：
-//! 60 个 ID、58 个可导入、51 个可导出，数组顺序即 `sort_order` 升序。
+//! 59 个 ID、57 个可导入、50 个可导出，数组顺序即 `sort_order` 升序。
 //! 同一 ID 的导入/导出方向可有不同的 `is_binary` 与 `extension`，故用
 //! `Option<DirectionInfo>` 分别表达方向能力与方向相关元数据。
 
@@ -114,29 +114,28 @@ pub const FORMATS: &[FormatMetadata] = declare_formats!(
     "libpy", "libpinyin", 34, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
     "pyim", "Chinese-pyim", 35, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
     "sxpy", "手心输入法", 36, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "xlpy", "新浪拼音", 37, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "cysl", "超音速录", 38, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "jd", "极点五笔", 39, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "jdzm", "极点郑码", 40, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "jdmb", "极点五笔.mb文件", 41, false, Some(direction(true, ".txt")), None;
-    "xywb", "小鸭五笔", 42, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "ld2", "灵格斯ld2", 43, false, Some(direction(true, ".txt")), None;
-    "yahoo", "雅虎奇摩", 44, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "wb86", "五笔86版", 45, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "wb98", "五笔98版", 46, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "wbnewage", "五笔新世纪版", 47, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "cjpt", "仓颉平台", 48, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "libimetxt", "LibIME 拼音词库（文本格式）", 49, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "libimebin", "LibIME 拼音词库（二进制）", 50, false, Some(direction(true, ".dict")), Some(direction(true, ".dict"));
-    "sspy", "水杉输入法（全拼）", 51, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "emoji", "Emoji", 52, false, Some(direction(false, ".txt")), None;
-    "bdsj", "百度手机或Mac版百度拼音", 53, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "bdsje", "百度手机英文", 54, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "bcd", "百度手机bcd", 55, false, Some(direction(true, ".txt")), Some(direction(true, ".bcd"));
-    "qqsj", "QQ手机", 56, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "ifly", "讯飞输入法", 57, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "self", "自定义", 58, false, Some(direction(true, ".txt")), Some(direction(false, ".txt"));
-    "word", "无拼音纯汉字", 59, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "cysl", "超音速录", 37, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "jd", "极点五笔", 38, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "jdzm", "极点郑码", 39, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "jdmb", "极点五笔.mb文件", 40, false, Some(direction(true, ".txt")), None;
+    "xywb", "小鸭五笔", 41, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "ld2", "灵格斯ld2", 42, false, Some(direction(true, ".txt")), None;
+    "yahoo", "雅虎奇摩", 43, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "wb86", "五笔86版", 44, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "wb98", "五笔98版", 45, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "wbnewage", "五笔新世纪版", 46, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "cjpt", "仓颉平台", 47, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "libimetxt", "LibIME 拼音词库（文本格式）", 48, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "libimebin", "LibIME 拼音词库（二进制）", 49, false, Some(direction(true, ".dict")), Some(direction(true, ".dict"));
+    "sspy", "水杉输入法（全拼）", 50, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "emoji", "Emoji", 51, false, Some(direction(false, ".txt")), None;
+    "bdsj", "百度手机或Mac版百度拼音", 52, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "bdsje", "百度手机英文", 53, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "bcd", "百度手机bcd", 54, false, Some(direction(true, ".txt")), Some(direction(true, ".bcd"));
+    "qqsj", "QQ手机", 55, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "ifly", "讯飞输入法", 56, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "self", "自定义", 57, false, Some(direction(true, ".txt")), Some(direction(false, ".txt"));
+    "word", "无拼音纯汉字", 58, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
 );
 
 pub fn find(id: &str) -> Option<&'static FormatMetadata> {

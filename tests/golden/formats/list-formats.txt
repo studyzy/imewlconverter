@@ -34,7 +34,6 @@
   libpy           libpinyin
   pyim            Chinese-pyim
   sxpy            手心输入法
-  xlpy            新浪拼音
   cysl            超音速录
   jd              极点五笔
   jdzm            极点郑码
@@ -90,7 +89,6 @@
   libpy           libpinyin
   pyim            Chinese-pyim
   sxpy            手心输入法
-  xlpy            新浪拼音
   cysl            超音速录
   jd              极点五笔
   jdzm            极点郑码

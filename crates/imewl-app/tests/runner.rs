@@ -488,8 +488,8 @@ fn list_formats_json_mode_exits_zero_with_schema_and_both_directions() {
     let value: serde_json::Value = serde_json::from_str(&captured.stdout).unwrap();
     assert_eq!(value["schema"], 1);
     assert_eq!(value["ok"], true);
-    assert_eq!(value["importFormats"].as_array().unwrap().len(), 58);
-    assert_eq!(value["exportFormats"].as_array().unwrap().len(), 51);
+    assert_eq!(value["importFormats"].as_array().unwrap().len(), 57);
+    assert_eq!(value["exportFormats"].as_array().unwrap().len(), 50);
     assert_eq!(captured.stderr, "");
     assert_eq!(captured.progress, "");
 }

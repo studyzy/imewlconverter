@@ -12,7 +12,7 @@
 [![Release](https://badgen.net/github/release/studyzy/imewlconverter)](https://github.com/studyzy/imewlconverter/releases)
 ![Downloads](https://badgen.net/github/assets-dl/studyzy/imewlconverter)
 
-一款输入法词库转换软件，支持 60 种词库格式（58 种可导入、51 种可导出）
+一款输入法词库转换软件，支持 59 种词库格式（57 种可导入、50 种可导出）
 
 </div>
 
@@ -95,7 +95,6 @@ PC 端：
 - [微软拼音 2010](https://github.com/studyzy/imewlconverter/wiki/Ms_Pinyin)
 - [小小输入法（拼音、五笔、郑码、二笔）](https://github.com/studyzy/imewlconverter/wiki/Xiaoxiao)
 - [小鸭五笔](https://github.com/studyzy/imewlconverter/wiki/Xiaoya_Wubi)
-- [新浪拼音](https://github.com/studyzy/imewlconverter/wiki/Sina_Pinyin)
 - [雅虎奇摩输入法（注音）](https://github.com/studyzy/imewlconverter/wiki/Yahoo)
 - [紫光拼音（文本词库和 uwl 格式分类词库）](https://github.com/studyzy/imewlconverter/wiki/Ziguang_Pinyin)
 - 自定义格式
@@ -157,7 +156,7 @@ imewlconverter -i <输入格式> -o <输出格式> -O <输出文件> <输入文�
 
 ### 格式代码速查表
 
-下表列出当前代码注册的全部 60 个格式代码（58 个可导入、51 个可导出），按格式代码排序：
+下表列出当前代码注册的全部 59 个格式代码（57 个可导入、50 个可导出），按格式代码排序：
 
 | 格式代码 | 说明 | 文件扩展名 | 支持导入 | 支持导出 |
 |---------|------|-----------|:-------:|:-------:|
@@ -217,7 +216,6 @@ imewlconverter -i <输入格式> -o <输出格式> -O <输出文件> <输入文�
 | `win10mswb` | Win10 微软五笔（用户自定义短语） | .dat | ✅ | ✅ |
 | `word` | 无拼音纯汉字 | .txt | ✅ | ✅ |
 | `xiaoxiao` | 小小输入法 | .txt | ✅ | ✅ |
-| `xlpy` | 新浪拼音 | .txt | ✅ | ✅ |
 | `xywb` | 小鸭五笔 | .txt | ✅ | ✅ |
 | `yahoo` | 雅虎奇摩输入法（注音） | .txt | ✅ | ✅ |
 | `zgpy` | 华宇紫光拼音 | .txt | ✅ | ✅ |

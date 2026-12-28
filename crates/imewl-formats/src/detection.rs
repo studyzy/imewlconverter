@@ -34,8 +34,8 @@ struct SniffStyle {
 }
 
 /// 已知文本词库样式，按判别优先级排列，全行锚定。
-/// 特征更强的样式（交错拼音、制表符、词频、逗号）先判；短码 jd 与长码 xlpy
-/// 需在泛化的带撇拼音 sgpy 之前，否则 `abcd 你好` / `nihao 你好` 会被误判。
+/// 特征更强的样式（交错拼音、制表符、词频、逗号）先判；
+/// 短码 jd 需在泛化的带撇拼音 sgpy 之前，否则 `abcd 你好` 会被误判。
 const SNIFF_STYLES: &[SniffStyle] = &[
     // 拼音加加：汉字与拼音交错且无分隔符，如 `你ni好hao`
     SniffStyle {
@@ -71,11 +71,6 @@ const SNIFF_STYLES: &[SniffStyle] = &[
     SniffStyle {
         id: "jd",
         pattern: r"^[a-z]{1,4}\s+\p{Han}+\s*$",
-    },
-    // 新浪拼音：≥5 字母全拼 词，如 `nihao 你好`
-    SniffStyle {
-        id: "xlpy",
-        pattern: r"^[a-z]{5,}\s+\p{Han}+\s*$",
     },
     // 搜狗拼音txt：带撇拼音 词，如 `ni'hao 你好`
     SniffStyle {

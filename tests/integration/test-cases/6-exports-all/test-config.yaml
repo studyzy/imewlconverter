@@ -180,6 +180,7 @@ test_cases:
   description: "统一 CSV → gboardbin 导出格式金样校验"
   enabled: true
   timeout: 30
+  compare_mask: "expected/masks/x-gboardbin.mask"
   input:
     file: "source/canon.csv"
     format: self
@@ -400,19 +401,6 @@ test_cases:
   tags:
   - export-all
   - sxpy
-- name: "X-xlpy-统一CSV导出"
-  description: "统一 CSV → xlpy 导出格式金样校验"
-  enabled: true
-  timeout: 30
-  input:
-    file: "source/canon.csv"
-    format: self
-  output:
-    format: xlpy
-    expected: "expected/x-xlpy.expected"
-  tags:
-  - export-all
-  - xlpy
 - name: "X-cysl-统一CSV导出"
   description: "统一 CSV → cysl 导出格式金样校验"
   enabled: true

@@ -23,7 +23,7 @@
 
 ## 项目一句话描述
 
-深蓝词库转换（IME WL Converter）是一个跨平台的输入法词库格式转换工具，支持 60 种词库格式（58 种可导入、51 种可导出）之间的相互转换。
+深蓝词库转换（IME WL Converter）是一个跨平台的输入法词库格式转换工具，支持 59 种词库格式（57 种可导入、50 种可导出）之间的相互转换。
 
 - **语言**: Rust 2024 edition（Cargo workspace，resolver 3，5 个 crate）
 - **测试框架**: `cargo test` + `insta`（快照）+ `assert_cmd`（CLI 进程契约）
@@ -38,7 +38,7 @@ make build              # cargo build --workspace（同 build-all；构建 5 个
 make build-release      # cargo build --workspace --release
 make build-cli-release  # 构建 host 原生 Release CLI（集成测试使用）
 make test               # cargo test --workspace（单元、快照与 CLI 契约测试）
-make integration-test   # 运行集成测试 (8 个套件共 215 个用例：1-imports 9、2-exports 13、3-advanced 3、4-regression 4、5-imports-all 57、6-exports-all 50、7-options 53、8-cli-contract 26；先 build-cli-release，再以 IMEWL_CLI 指向该二进制)。覆盖度用 tests/integration/coverage-report.sh 查看
+make integration-test   # 运行集成测试 (8 个套件共 213 个用例：1-imports 9、2-exports 13、3-advanced 3、4-regression 4、5-imports-all 56、6-exports-all 49、7-options 53、8-cli-contract 26；先 build-cli-release，再以 IMEWL_CLI 指向该二进制)。覆盖度用 tests/integration/coverage-report.sh 查看
 make lint               # cargo fmt --all -- --check + cargo clippy --workspace --all-targets -- -D warnings
 make format             # cargo fmt --all
 make package            # build-target 后调用 scripts/package.sh 生成发布包
@@ -54,7 +54,7 @@ make help               # 查看全部目标
 crates/
 ├── imewl-core/         # 领域模型、选项 DTO、格式 trait、转换管道、过滤、编码生成、简繁转换、词频、错误与版本常量
 ├── imewl-codedata/     # 10 个码表/简繁映射（include_str! + OnceLock 只读表，数据零依赖）
-├── imewl-formats/      # 60 种格式的 Importer/Exporter、格式识别与 macro_rules! 静态注册表
+├── imewl-formats/      # 59 种格式的 Importer/Exporter、格式识别与 macro_rules! 静态注册表
 ├── imewl-app/          # 共享应用服务 + clap CLI（imewlconverter 二进制）
 └── imewl-gui/          # Slint GUI（imewlconverter-gui 二进制）
 data/codetables/        # 内嵌码表与 S2T/T2S 映射数据文件
@@ -130,7 +130,7 @@ tests/integration/      # 保留的集成测试脚本、用例与期望输出
 
 ### Layer 3: 格式实现 (`crates/imewl-formats/`)
 
-60 种格式（58 导入 / 51 导出）的 Importer/Exporter 实现 `imewl-core` 定义的格式 trait；`src/registry.rs` 用 `macro_rules!` 的 `declare_formats!` 集中清单生成编译期静态元数据表（ID、名称、`sort_order`、`is_directory`、各方向的 `is_binary`/`extension`），`src/detection.rs` 负责扩展名别名与前 5 行内容嗅探。无运行时反射、无 DI 容器、无动态插件加载。
+59 种格式（57 导入 / 50 导出）的 Importer/Exporter 实现 `imewl-core` 定义的格式 trait；`src/registry.rs` 用 `macro_rules!` 的 `declare_formats!` 集中清单生成编译期静态元数据表（ID、名称、`sort_order`、`is_directory`、各方向的 `is_binary`/`extension`），`src/detection.rs` 负责扩展名别名与前 5 行内容嗅探。无运行时反射、无 DI 容器、无动态插件加载。
 
 | 类别 | 用途 |
 |------|------|
