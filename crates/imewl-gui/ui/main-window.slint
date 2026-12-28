@@ -179,6 +179,23 @@ export component MainWindow inherits Window {
     property <[string]> help-action-ids: ["split-file","merge-wl","","donate","help","about","website"];
 
 
+    // 原生菜单栏（仅 macOS 显示）：把系统默认英文应用菜单替换为中文，
+    // 并将“关于”接到应用内 AboutDialog（未打包运行时系统关于面板无内容）。
+    in property <bool> native-menu: false;
+
+    MenuBar {
+        visible: root.native-menu;
+        Menu {
+            title: "深蓝词库转换";
+            MenuItem { title: "关于深蓝词库转换"; role: about; activated => { root.menu-action("about"); } }
+            MenuItem { title: "服务"; role: services; }
+            MenuItem { title: "隐藏深蓝词库转换"; role: hide; }
+            MenuItem { title: "隐藏其他"; role: hide-others; }
+            MenuItem { title: "显示全部"; role: show-all; }
+            MenuItem { title: "退出深蓝词库转换"; role: quit; activated => { root.menu-action("quit"); } }
+        }
+    }
+
     VerticalLayout {
         padding: 0px;
         spacing: 0px;

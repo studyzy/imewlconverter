@@ -24,5 +24,9 @@ serde_json.workspace = true
 windows-sys.workspace = true
 raw-window-handle.workspace = true
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation.workspace = true
+objc2-app-kit.workspace = true
+
 [build-dependencies]
 slint-build.workspace = true

@@ -50,6 +50,8 @@ slint = "1"
 i-slint-common = { version = "1.19", features = ["fontconfig-dlopen"] }
 rfd = "0.16"
 raw-window-handle = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSData", "NSString"] }
+objc2-app-kit = { version = "0.3", features = ["NSApplication", "NSImage", "NSMenu", "NSMenuItem"] }
 directories = "6"
 
 # 平台与构建

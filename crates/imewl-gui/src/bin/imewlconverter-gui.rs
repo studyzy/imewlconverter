@@ -28,6 +28,7 @@ use tokio_util::sync::CancellationToken;
 use imewl_gui::about::{self, LaunchMode};
 use imewl_gui::app_state::AppState;
 use imewl_gui::config_dialogs::{self, FormatEncodingConfig};
+use imewl_gui::macos;
 use imewl_gui::settings::{GuiSettings, RankMode};
 use imewl_gui::ui::{self, MainWindow, Theme};
 use imewl_gui::worker::{
@@ -376,6 +377,7 @@ fn run_gui() {
     window
         .global::<Theme>()
         .set_ui_font(ui_font_family().into());
+    window.set_native_menu(cfg!(target_os = "macos"));
     let state = Arc::new(Mutex::new(AppState::new()));
     let settings = Arc::new(Mutex::new(GuiSettings::load().unwrap_or_default()));
     let config = Arc::new(Mutex::new(FormatEncodingConfig::default()));
@@ -757,6 +759,9 @@ fn run_gui() {
                 }
                 "website" => {
                     let _ = open_url(about::WEBSITE_URL);
+                }
+                "quit" => {
+                    let _ = slint::quit_event_loop();
                 }
                 "chinese-convert" => {
                     if let Some(w) = weak.upgrade() {
@@ -1236,8 +1241,22 @@ fn run_gui() {
     window.show().expect("显示主窗口失败");
     center_window_on_work_area(&window);
     schedule_file_drop(&window, 0);
+    schedule_macos_appearance();
     slint::run_event_loop().expect("运行主窗口失败");
 }
+
+/// Slint 在事件循环启动时才安装 macOS 原生菜单栏，延迟修正首个菜单标题与应用图标；
+/// 未打包运行时系统默认显示进程名 imewlconverter-gui 与通用 exec 图标。
+#[cfg(target_os = "macos")]
+fn schedule_macos_appearance() {
+    slint::Timer::single_shot(std::time::Duration::from_millis(100), || {
+        macos::set_app_menu_title(about::APP_NAME);
+        macos::set_dock_icon();
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+fn schedule_macos_appearance() {}
 
 /// 窗口句柄要等事件循环启动（winit resumed）后才创建，因此用 0 延时定时器轮询安装拖放目标。
 fn schedule_file_drop(window: &MainWindow, attempt: u32) {

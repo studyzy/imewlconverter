@@ -940,6 +940,8 @@ export component MenuPanel inherits Rectangle {
 export component DialogCard inherits Rectangle {
     in property <string> title: "";
     in property <string> badge: "";
+    // 为 true 时标题栏显示应用 Logo 图标（关于对话框）而不是文字徽标
+    in property <bool> badge-logo: false;
     in property <length> card-w: 480px;
     in property <length> card-h: 360px;
     callback close-requested();
@@ -982,7 +984,14 @@ export component DialogCard inherits Rectangle {
                 padding-bottom: 13px;
                 spacing: 10px;
 
-                if root.badge != "" : Rectangle {
+                if root.badge-logo : Image {
+                    width: 30px;
+                    height: 30px;
+                    source: @image-url("app-icon.png");
+                    image-fit: contain;
+                }
+
+                if !root.badge-logo && root.badge != "" : Rectangle {
                     width: 28px;
                     height: 28px;
                     border-radius: 8px;
