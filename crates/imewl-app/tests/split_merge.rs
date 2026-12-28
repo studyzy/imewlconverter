@@ -350,3 +350,61 @@ fn merge_missing_file_returns_io_error() {
     assert!(matches!(err, MergeError::Io(_)));
     assert!(!dir.join("out.txt").exists());
 }
+
+/// GUI 合并工具采用 `decode_text` → `merge_texts` → `render_entries` 的纯函数组合
+/// （先预览再决定是否保存），这里验证该组合与 `merge_files` 产物逐字节一致，
+/// 覆盖 UTF-8 BOM / UTF-16LE 输入、多附加词库、排序开关与去重。
+#[test]
+fn preview_composition_matches_merge_files_byte_for_byte() {
+    let dir = TempDir::new("preview");
+    let main = dir.join("main.txt");
+    let extra_a = dir.join("extra-a.txt");
+    let extra_b = dir.join("extra-b.txt");
+    // 主词库：UTF-8 BOM + CRLF，含重复行与注释行。
+    let mut main_bytes = b"\xEF\xBB\xBF".to_vec();
+    main_bytes.extend_from_slice("xyz\t测试\r\nabc\t深蓝\r\nabc\t深蓝\r\n# 注释\r\n".as_bytes());
+    fs::write(&main, &main_bytes).unwrap();
+    fs::write(&extra_a, "xyz\t新增\nabc\t深蓝\n").unwrap();
+    // 附加词库：UTF-16LE + BOM。
+    let mut u16 = vec![0xFF, 0xFE];
+    for unit in "qq\t青简\r\n".encode_utf16() {
+        u16.extend_from_slice(&unit.to_le_bytes());
+    }
+    fs::write(&extra_b, &u16).unwrap();
+
+    let main_text = decode_text(&fs::read(&main).unwrap());
+    let additional: Vec<String> = [&extra_a, &extra_b]
+        .iter()
+        .map(|path| decode_text(&fs::read(path).unwrap()))
+        .collect();
+    let refs: Vec<&str> = additional.iter().map(String::as_str).collect();
+
+    for sort_by_code in [false, true] {
+        let entries = merge_texts(&main_text, &refs, sort_by_code);
+        let preview_bytes = render_entries(&entries);
+        assert_eq!(&preview_bytes[..2], &[0xFF, 0xFE]);
+        let text = utf16le_text(&preview_bytes);
+        assert_eq!(text.lines().count(), 4, "去重后应为 4 条词条");
+        assert!(text.contains("qq\t青简"));
+        assert!(!text.contains("注释"));
+
+        let out = dir.join(if sort_by_code {
+            "merged-sorted.txt"
+        } else {
+            "merged-unsorted.txt"
+        });
+        let result = merge_files(
+            &main,
+            &[extra_a.clone(), extra_b.clone()],
+            &out,
+            sort_by_code,
+        )
+        .unwrap();
+        assert_eq!(result.entry_count, entries.len());
+        assert_eq!(
+            fs::read(&out).unwrap(),
+            preview_bytes,
+            "sort_by_code={sort_by_code} 时预览组合应与 merge_files 逐字节一致"
+        );
+    }
+}

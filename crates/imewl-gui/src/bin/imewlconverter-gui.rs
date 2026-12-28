@@ -965,7 +965,7 @@ fn run_gui() {
             }
         });
     }
-    // 词库合并（C# MergeSplitService 语义）
+    // 词库合并（复用 imewl-app 共享的解析/去重/排序/序列化）
     {
         let weak = window.as_weak();
         window.on_merge_main_chosen(move || {
@@ -1000,18 +1000,17 @@ fn run_gui() {
             let main = w.get_merge_main_path().to_string();
             let extra = w.get_merge_extra_path().to_string();
             let sort = w.get_merge_sort_by_code();
-            match csharp_merge(&main, &extra, sort) {
-                Ok((content, count)) => {
-                    w.set_merge_logs(content.clone().into());
-                    let ask = format!("是否将合并的{count}条词库保存到本地硬盘上？");
+            match merge_dictionaries(&main, &extra, sort) {
+                Ok(preview) => {
+                    w.set_merge_logs(preview.text.into());
+                    let ask = format!(
+                        "是否将合并的{}条词库保存到本地硬盘上？",
+                        preview.entry_count
+                    );
                     if message_box(&ask, "是否保存", MsgButtons::YesNo, MsgIcon::Question) == IDYES
                         && let Some(path) = native_file_dialog().save_file()
                     {
-                        let mut bytes = vec![0xFF, 0xFE];
-                        for u in content.encode_utf16() {
-                            bytes.extend_from_slice(&u.to_le_bytes());
-                        }
-                        let _ = std::fs::write(path, bytes);
+                        let _ = std::fs::write(path, &preview.bytes);
                     }
                 }
                 Err(e) => {
@@ -1518,80 +1517,50 @@ fn format_config_kind(id: &str) -> Option<&'static str> {
     }
 }
 
-fn csharp_merge(
+/// 词库合并预览结果：展示文本、词条数与可直接写盘的 Unicode 字节。
+struct MergePreview {
+    text: String,
+    entry_count: usize,
+    bytes: Vec<u8>,
+}
+
+/// 合并主词库与附加词库；解析、去重、排序与序列化全部委托
+/// `imewl_app::split_merge` 的共享纯函数，本函数只做读文件与预览投影。
+fn merge_dictionaries(
     main_path: &str,
     extra_text: &str,
     sort_by_code: bool,
-) -> Result<(String, usize), String> {
+) -> Result<MergePreview, String> {
+    use imewl_app::split_merge::{decode_text, merge_texts, render_entries};
+
     fn read_text(path: &str) -> Result<String, String> {
         let bytes = std::fs::read(path).map_err(|e| format!("读取文件 {path} 失败：{e}"))?;
-        if bytes.starts_with(&[0xFF, 0xFE]) {
-            let units: Vec<u16> = bytes[2..]
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|c| u16::from_le_bytes(*c))
-                .collect();
-            Ok(String::from_utf16_lossy(&units))
-        } else if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
-            Ok(String::from_utf8_lossy(&bytes[3..]).into_owned())
-        } else {
-            Ok(String::from_utf8_lossy(&bytes).into_owned())
-        }
+        Ok(decode_text(&bytes))
     }
-    fn parse_dict(text: &str) -> Vec<(String, Vec<String>)> {
-        let mut dict: Vec<(String, Vec<String>)> = Vec::new();
-        for line in text.split(['\r', '\n']).filter(|l| !l.is_empty()) {
-            let mut parts = line.split(' ');
-            let key = parts.next().unwrap_or("").to_string();
-            let pos = dict.iter().position(|(k, _)| *k == key);
-            let idx = match pos {
-                Some(i) => i,
-                None => {
-                    dict.push((key, Vec::new()));
-                    dict.len() - 1
-                }
-            };
-            for w in parts {
-                if !dict[idx].1.iter().any(|x| x == w) {
-                    dict[idx].1.push(w.to_string());
-                }
-            }
-        }
-        dict
-    }
-    let mut base = parse_dict(&read_text(main_path)?);
+
+    let main = read_text(main_path)?;
+    let mut additional = Vec::new();
     for extra in extra_text.split('|') {
-        let p = extra.trim();
-        if p.is_empty() {
-            continue;
-        }
-        for (k, words) in parse_dict(&read_text(p)?) {
-            if let Some((_, existing)) = base.iter_mut().find(|(key, _)| *key == k) {
-                for w in words {
-                    if !existing.contains(&w) {
-                        existing.push(w);
-                    }
-                }
-            } else {
-                base.push((k, words));
-            }
+        let path = extra.trim();
+        if !path.is_empty() {
+            additional.push(read_text(path)?);
         }
     }
-    if sort_by_code {
-        base.sort_by(|a, b| a.0.cmp(&b.0));
-    }
-    let count = base.len();
-    let mut content = String::new();
-    for (k, words) in &base {
-        content.push_str(k);
-        if !words.is_empty() {
-            content.push(' ');
-            content.push_str(&words.join(" "));
-        }
-        content.push_str("\r\n");
-    }
-    Ok((content, count))
+    let refs: Vec<&str> = additional.iter().map(String::as_str).collect();
+    let entries = merge_texts(&main, &refs, sort_by_code);
+    let bytes = render_entries(&entries);
+    // 预览区展示去掉 BOM 的 UTF-16LE 文本；保存时直接使用 bytes。
+    let units: Vec<u16> = bytes[2..]
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|unit| u16::from_le_bytes(*unit))
+        .collect();
+    Ok(MergePreview {
+        text: String::from_utf16_lossy(&units),
+        entry_count: entries.len(),
+        bytes,
+    })
 }
 
 fn push_rank(window: &MainWindow, settings: &GuiSettings) {

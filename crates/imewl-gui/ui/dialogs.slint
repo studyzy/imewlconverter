@@ -1016,7 +1016,7 @@ export component MergeWLDialog inherits DialogCard {
     in-out property <string> main-path: "";
     in-out property <string> extra-path: "";
     in-out property <bool> sort-by-code: false;
-    in-out property <string> logs: "请保证主词库和附加词库中每一行的格式为：\n编码 词1 词2 词3\n不要保留任何注释备注等。\n主词库只可选择一个，附加词库可多选";
+    in-out property <string> logs: "请保证主词库和附加词库中每一行的格式为：\n编码<tab>词条\n不要保留任何注释备注等。\n主词库只可选择一个，附加词库可多选";
     callback choose-main();
     callback choose-additional();
     callback merge-requested();

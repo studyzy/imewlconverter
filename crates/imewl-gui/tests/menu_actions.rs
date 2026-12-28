@@ -9,6 +9,7 @@
 use std::collections::BTreeSet;
 
 const MAIN_WINDOW: &str = include_str!("../ui/main-window.slint");
+const DIALOGS: &str = include_str!("../ui/dialogs.slint");
 const GUI_BIN: &str = include_str!("../src/bin/imewlconverter-gui.rs");
 
 /// 从 `.slint` 里抽取 `property <[string]> <name>: [ ... ];` 的字符串数组。
@@ -157,48 +158,85 @@ fn split_menu_delegates_to_shared_split_service() {
 }
 
 #[test]
-fn merge_menu_is_wired_to_csharp_merge() {
+fn merge_menu_is_wired_to_shared_service() {
     let body = dispatch_body();
     assert!(arm_slice(&body, "merge-wl").contains("set_merge_visible(true)"));
     let handler = handler_body("window.on_merge_requested(");
     assert!(
-        handler.contains("csharp_merge(&main, &extra, sort)"),
-        "合并按钮应调用 bin 内的 csharp_merge"
+        handler.contains("merge_dictionaries(&main, &extra, sort)"),
+        "合并按钮应调用复用共享服务的新函数"
     );
     assert!(handler.contains("message_box("), "合并后应询问是否保存");
     assert!(handler.contains("native_file_dialog().save_file()"));
+    assert!(
+        !handler.contains("encode_utf16()"),
+        "不应再由 GUI 自行序列化 Unicode"
+    );
 }
 
 #[test]
-fn csharp_merge_semantics_are_characterized() {
-    // `csharp_merge` 是 bin 内私有函数（无法 #[path] 包含整个 bin 源码），
-    // 这里以静态契约锁住其与 C# 时代一致的关键语义，防止接线/算法被无意改写。
-    let body = function_body("fn csharp_merge(");
+fn merge_delegates_parsing_dedup_sort_and_rendering_to_shared_pure_functions() {
+    // `merge_dictionaries` 是 bin 内私有函数（无法 #[path] 包含整个 bin 源码），
+    // 这里以静态契约锁住「只做读文件 + 组合共享纯函数」的接线。
+    let body = function_body("fn merge_dictionaries(");
     for expected in [
-        "0xFF, 0xFE",            // UTF-16LE BOM 输入
-        "0xEF, 0xBB, 0xBF",      // UTF-8 BOM 输入
+        "imewl_app::split_merge::{decode_text, merge_texts, render_entries}",
+        "decode_text(&bytes)",
+        "merge_texts(&main, &refs, sort_by_code)",
+        "render_entries(&entries)",
         "extra_text.split('|')", // 多文件以 ` | ` 分隔，按 | 拆分
-        "parse_dict",            // 按编码分组 → 多词
-        "sort_by_code",          // 按编码排序
-        "\\r\\n",                // CRLF 行尾
-        "words.join(\" \")",     // 输出 `编码 词1 词2`
     ] {
         assert!(
             body.contains(expected),
-            "csharp_merge 缺少语义特征 {expected:?}"
+            "merge_dictionaries 缺少共享服务调用 {expected:?}"
         );
     }
-    // 去重：同一编码下重复词只保留一次。
-    assert!(body.contains("!existing.contains(&w)") || body.contains("iter().any(|x| x == w)"));
+    // 旧实现里自己做的解析/分组/去重/排序必须已移除。
+    for forbidden in [
+        "parse_dict",
+        "String::from_utf16_lossy(&bytes",
+        "words.join(\" \")",
+    ] {
+        assert!(
+            !body.contains(forbidden),
+            "merge_dictionaries 不应再自行实现 {forbidden:?}"
+        );
+    }
+    assert!(
+        !GUI_BIN.contains("csharp_merge"),
+        "仓库已是 Rust 实现，不应残留 csharp 命名"
+    );
 }
 
 #[test]
-fn merge_save_writes_utf16le_with_bom() {
+fn merge_save_writes_shared_rendered_bytes() {
     let handler = handler_body("window.on_merge_requested(");
-    assert!(handler.contains("vec![0xFF, 0xFE]"));
-    assert!(handler.contains("encode_utf16()"));
-    assert!(handler.contains("to_le_bytes()"));
-    assert!(handler.contains("std::fs::write(path, bytes)"));
+    assert!(handler.contains("std::fs::write(path, &preview.bytes)"));
+    let body = function_body("fn merge_dictionaries(");
+    assert!(body.contains("entry_count: entries.len()"));
+    assert!(
+        GUI_BIN.contains("struct MergePreview"),
+        "预览结果应携带共享 render_entries 的字节供保存使用"
+    );
+    assert!(GUI_BIN.contains("bytes: Vec<u8>"));
+}
+
+#[test]
+fn merge_logs_hint_matches_shared_entry_format() {
+    // main-window 的 merge-logs 与 MergeWLDialog 的 logs 双向绑定，两处默认值须一致。
+    for (name, source) in [
+        ("main-window.slint", MAIN_WINDOW),
+        ("dialogs.slint", DIALOGS),
+    ] {
+        assert!(
+            source.contains("编码<tab>词条"),
+            "{name} 的合并提示应与共享服务的 `编码\\t词条` 输出格式一致"
+        );
+        assert!(
+            !source.contains("编码 词1 词2 词3"),
+            "{name} 不应残留旧的「编码 词1 词2 词3」分组格式提示"
+        );
+    }
 }
 
 // ---------------------------------------------------------------- 文本解析辅助
