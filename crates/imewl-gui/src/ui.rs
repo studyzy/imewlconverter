@@ -119,16 +119,14 @@ pub fn format_icon_source(format_id: &str) -> &'static [u8] {
         }
         // 讯飞
         "ifly" => include_bytes!("../ui/icons/iflytek.svg"),
-        // 腾讯系（超音速录等）
-        "cysl" => include_bytes!("../ui/icons/tencent.svg"),
         // Linux 系
         "libpy" | "pyim" | "libimetxt" | "libimebin" => include_bytes!("../ui/icons/linux.svg"),
         // 手心输入法
         "sxpy" => include_bytes!("../ui/icons/shouxin.png"),
         // 五笔系（五笔86/98/新世纪）
         "wb86" | "wb98" | "wbnewage" => include_bytes!("../ui/icons/wubi.png"),
-        // 极点五笔（.mb 与词库格式共用）
-        "jd" | "jdmb" => include_bytes!("../ui/icons/jidian.png"),
+        // 极点五笔 / 极点郑码 / 极点五笔 .mb 共用同一牌标
+        "jd" | "jdzm" | "jdmb" => include_bytes!("../ui/icons/jidian.png"),
         // 小鸭五笔
         "xywb" => include_bytes!("../ui/icons/xywb.png"),
         // 小小输入法（Yong）
@@ -137,6 +135,8 @@ pub fn format_icon_source(format_id: &str) -> &'static [u8] {
         "ld2" => include_bytes!("../ui/icons/lingoes.png"),
         // 青简（TSV 与 .qj 词库共用）
         "qingjiantsv" | "qj" => include_bytes!("../ui/icons/qingjian.svg"),
+        // 仓颉平台
+        "cjpt" => include_bytes!("../ui/icons/cangjie.png"),
         // 华宇紫光拼音 / 紫光拼音词库
         "zgpy" | "uwl" => include_bytes!("../ui/icons/ziguang.png"),
         // 雅虎奇摩
@@ -147,8 +147,7 @@ pub fn format_icon_source(format_id: &str) -> &'static [u8] {
         "pyjj" => include_bytes!("../ui/icons/pyjj.png"),
         // 水杉输入法（msime）
         "sspy" => include_bytes!("../ui/icons/msime.png"),
-        // 其余（自定义、纯汉字、Emoji、仓颉、二笔、紫光、拼音加加、水杉、灵格斯、
-        // 雅虎奇摩、青简、万象拼音等无官方牌标的格式）统一通用图标
+        // 其余（自定义、纯汉字、二笔、万象拼音、超音速录等无官方牌标的格式）统一通用图标
         _ => include_bytes!("../ui/icons/generic.svg"),
     }
 }

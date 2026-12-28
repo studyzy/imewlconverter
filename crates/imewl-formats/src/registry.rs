@@ -78,18 +78,18 @@ macro_rules! declare_formats {
 /// 按 `sort_order` 升序排列的编译期静态表。
 pub const FORMATS: &[FormatMetadata] = declare_formats!(
     "sgpy", "搜狗拼音txt", 0, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "bdpybin", "百度拼音备份词库bin", 1, false, Some(direction(true, ".txt")), None;
-    "dy", "搜狗用户自定义短语", 2, false, None, Some(direction(false, ".txt"));
-    "scel", "搜狗细胞词库scel", 3, false, Some(direction(true, ".txt")), Some(direction(true, ".scel"));
-    "sgpybin", "搜狗拼音备份词库bin", 4, false, Some(direction(true, ".txt")), Some(direction(true, ".bin"));
-    "qqpy", "QQ拼音", 5, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "qqdy", "QQ输入法自定义短语", 6, false, Some(direction(false, ".ini")), Some(direction(false, ".ini"));
-    "qcel", "QQ分类词库qcel", 7, false, Some(direction(true, ".txt")), None;
-    "qpyd", "QQ分类词库qpyd", 8, false, Some(direction(true, ".txt")), None;
-    "qqwb", "QQ五笔", 9, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "qqpye", "QQ拼音英文", 10, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "bdpy", "百度拼音", 11, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
-    "bdict", "百度分类词库bdict", 12, false, Some(direction(true, ".txt")), None;
+    "dy", "搜狗用户自定义短语", 1, false, None, Some(direction(false, ".txt"));
+    "scel", "搜狗细胞词库scel", 2, false, Some(direction(true, ".txt")), Some(direction(true, ".scel"));
+    "sgpybin", "搜狗拼音备份词库bin", 3, false, Some(direction(true, ".txt")), Some(direction(true, ".bin"));
+    "qqpy", "QQ拼音", 4, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "qqdy", "QQ输入法自定义短语", 5, false, Some(direction(false, ".ini")), Some(direction(false, ".ini"));
+    "qcel", "QQ分类词库qcel", 6, false, Some(direction(true, ".txt")), None;
+    "qpyd", "QQ分类词库qpyd", 7, false, Some(direction(true, ".txt")), None;
+    "qqwb", "QQ五笔", 8, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "qqpye", "QQ拼音英文", 9, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "bdpy", "百度拼音", 10, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
+    "bdict", "百度分类词库bdict", 11, false, Some(direction(true, ".txt")), None;
+    "bdpybin", "百度拼音备份词库bin", 12, false, Some(direction(true, ".txt")), None;
     "erbi", "二笔输入法", 13, false, None, Some(direction(false, ".txt"));
     "xiaoxiao", "小小输入法", 14, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
     "ggpy", "谷歌拼音", 15, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));

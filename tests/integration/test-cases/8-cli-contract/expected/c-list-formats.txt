@@ -1,6 +1,5 @@
 支持的输入格式：
   sgpy            搜狗拼音txt
-  bdpybin         百度拼音备份词库bin
   scel            搜狗细胞词库scel
   sgpybin         搜狗拼音备份词库bin
   qqpy            QQ拼音
@@ -11,6 +10,7 @@
   qqpye           QQ拼音英文
   bdpy            百度拼音
   bdict           百度分类词库bdict
+  bdpybin         百度拼音备份词库bin
   xiaoxiao        小小输入法
   ggpy            谷歌拼音
   gboard          Gboard

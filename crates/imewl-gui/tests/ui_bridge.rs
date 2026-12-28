@@ -79,14 +79,17 @@ fn format_icon_source_maps_brands_and_falls_back_to_generic() {
     }
     assert_eq!(generic, ui::format_icon_source("self"));
     assert_eq!(generic, ui::format_icon_source("word"));
+    // 超音速录是独立速录软件，与腾讯无关，不应使用腾讯牌标。
+    assert_eq!(generic, ui::format_icon_source("cysl"));
     // Emoji 使用笑脸 emoji 图标，不再是通用图标。
     assert_ne!(generic, ui::format_icon_source("emoji"));
-    // 五笔86/98/新世纪共用一个图标；极点五笔有自己的官方图标（jd/jdmb 共用）。
+    // 五笔86/98/新世纪共用一个图标；极点五笔/极点郑码/.mb 共用同一牌标。
     assert_eq!(
         ui::format_icon_source("wb86"),
         ui::format_icon_source("wb98")
     );
     assert_eq!(ui::format_icon_source("jd"), ui::format_icon_source("jdmb"));
+    assert_eq!(ui::format_icon_source("jd"), ui::format_icon_source("jdzm"));
     assert_ne!(ui::format_icon_source("wb86"), ui::format_icon_source("jd"));
     assert_ne!(ui::format_icon_source("jd"), generic);
     assert_ne!(
@@ -98,6 +101,12 @@ fn format_icon_source_maps_brands_and_falls_back_to_generic() {
         ui::format_icon_source("xywb")
     );
     assert_ne!(ui::format_icon_source("xiaoxiao"), generic);
+    // 仓颉平台使用裁剪后的官方图标，且与青简及通用图标区分开。
+    assert_ne!(ui::format_icon_source("cjpt"), generic);
+    assert_ne!(
+        ui::format_icon_source("cjpt"),
+        ui::format_icon_source("qingjiantsv")
+    );
 }
 
 #[test]

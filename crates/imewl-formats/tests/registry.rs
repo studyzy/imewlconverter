@@ -241,7 +241,7 @@ fn sort_order_is_strictly_ascending_and_stable() {
 fn find_returns_direction_specific_metadata() {
     let scel = find("scel").unwrap();
     assert_eq!(scel.name, "搜狗细胞词库scel");
-    assert_eq!(scel.sort_order, 3);
+    assert_eq!(scel.sort_order, 2);
     assert_eq!(scel.info(Direction::Import).unwrap().extension, ".txt");
     assert_eq!(scel.info(Direction::Export).unwrap().extension, ".scel");
 

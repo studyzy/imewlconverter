@@ -10,13 +10,6 @@
       "isDirectory": false
     },
     {
-      "id": "bdpybin",
-      "name": "百度拼音备份词库bin",
-      "isBinary": true,
-      "extension": ".txt",
-      "isDirectory": false
-    },
-    {
       "id": "scel",
       "name": "搜狗细胞词库scel",
       "isBinary": true,
@@ -82,6 +75,13 @@
     {
       "id": "bdict",
       "name": "百度分类词库bdict",
+      "isBinary": true,
+      "extension": ".txt",
+      "isDirectory": false
+    },
+    {
+      "id": "bdpybin",
+      "name": "百度拼音备份词库bin",
       "isBinary": true,
       "extension": ".txt",
       "isDirectory": false
