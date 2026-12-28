@@ -35,6 +35,8 @@
 采集命令：`find tests/integration -type f -print0 | sort -z | xargs -0 sha256sum`。
 任务 1.1 与 1.2 的验收条件「`tests/integration` 内容未改动」即以本清单逐项比对；任务 5.6 修改脚本后，本节作为「哪些文件被允许改动」的对照基线。夹具迁移时，把引用路径改为 `data/fixtures/` 的脚本/配置/文档的校验和更新为当前值（断言、期望文件、用例数量均不变），并同步任务 5.6 已改动的 `lib/test-helpers.sh` 与 `run-tests.sh`；其余条目保持基线值（`reports/test-results.xml` 允许变化）。
 
+2026-12-28 清理 .NET/C# 遗留：把集成测试文档里描述当前操作方式却仍写 `dotnet build` / `ImeWlConverterCmd` / 旧冒号参数的部分改为 Rust CLI 与 GNU 风格参数，并把孤儿脚本 `4-regression/verify-list-formats.sh` 改为复用 `IMEWL_CLI` 约定；上述 5 个文件的校验和已同步更新为当前值，格式清单断言与用例数据未改动。
+
 ### 3.1 测试夹具与期望（40 个，位于 `test-cases/`）
 
 | SHA-256 | 路径 |
@@ -48,7 +50,7 @@
 | `4cd4b64c7802bb053d392b48ca5b7ad35dd5fc6c19cd191e4db6fb5f760ba70b` | `tests/integration/test-cases/1-imports/expected/t09-word-to-csv.expected` |
 | `6e9240383f822c025fe48d72d1e531a86e60c281b1ee1d48887e924c178d7cf4` | `tests/integration/test-cases/1-imports/expected/t12-gbk-to-csv.expected` |
 | `6e9240383f822c025fe48d72d1e531a86e60c281b1ee1d48887e924c178d7cf4` | `tests/integration/test-cases/1-imports/expected/t13-utf8nobom-to-csv.expected` |
-| `5a6b0885043f92dc541338e5d91bd6fd1a48512c808ca14749f1da22238e2dcd` | `tests/integration/test-cases/1-imports/README.md` |
+| `0a85266f2a3c2d7cc72005d976f530dde8af4c132a92aa81cadb0bb5e273a5dc` | `tests/integration/test-cases/1-imports/README.md` |
 | `eba01f0a94750601612c9c64599320edeccc0869883b7f1bb6713aefdf504bbd` | `tests/integration/test-cases/1-imports/test-config.yaml` |
 | `4ae5b9a4e29a36e000e02ed05d08a050e921f015d7620f426f23b7344ac4fd89` | `tests/integration/test-cases/2-exports/expected/e01-csv-to-sgpy.expected` |
 | `e60ca581b01a75deeff4acb896b4c6c294e83e65235f0a673492156fa348abe2` | `tests/integration/test-cases/2-exports/expected/e02-csv-to-qqpy.expected` |
@@ -62,7 +64,7 @@
 | `af98c26f4c86e8d642db6d8ceb979da8d77f9845cff7f62f50b50b0488b99a7e` | `tests/integration/test-cases/2-exports/expected/e15-csv-to-fit.expected` |
 | `b7f3b865a7075a41c29fc84d29adf7cde09b93794d7ba212801472e709f12341` | `tests/integration/test-cases/2-exports/expected/e16-csv-to-plist.expected` |
 | `a673c557136dd6e8ba58d91e8c9e486e9668243fd003d4a5bcdc78cc426096ea` | `tests/integration/test-cases/2-exports/expected/e17-csv-to-array30.expected` |
-| `41c8481c5ed58798b449e31242f870d8fcfc837c1a9db76e7a7ae5c46b6fc16d` | `tests/integration/test-cases/2-exports/README.md` |
+| `7bea51261bd0adac5ed4c967c7aea8dc879ded9983c171e031c43a822bec2229` | `tests/integration/test-cases/2-exports/README.md` |
 | `79346f7e4d57e9618943d130b8ff00fc34696220bddddb44c2a582139d8d2451` | `tests/integration/test-cases/2-exports/source/source-data-csv.txt` |
 | `44c0a153a6a3871d9dcec231bbb1054c8950be5e957607ffdd48ee6bf32fa002` | `tests/integration/test-cases/2-exports/test-config.yaml` |
 | `d2822c63c0de81c1a73b64e479e8fac691e0c15fe3b9eb548d1c6b9f00463208` | `tests/integration/test-cases/3-advanced/expected/a01-freq-filter.expected` |
@@ -78,14 +80,14 @@
 | `8a67a62e4225783063dc47a56d97bdef500d24e7f4fd5f0a78637685e8849c16` | `tests/integration/test-cases/4-regression/expected/r04-word-to-wbnewage.expected` |
 | `795f56cb3ba0990d2ca779ce36ae51f33fcbd4428f57b948585a1fc6b4b2fa38` | `tests/integration/test-cases/4-regression/source/word-list.txt` |
 | `9efbb5ded0f80101fd6a9ecfd12f45346aba8de740c70a3489eff87e1e51f56f` | `tests/integration/test-cases/4-regression/test-config.yaml` |
-| `a2b6d74b3985ab4e01edd2847836423d388278e3920af491443cad2b95dd23ec` | `tests/integration/test-cases/4-regression/verify-list-formats.sh` |
+| `e82d434dac9307080ac3621fafb201f426e396c0df478d470cac391e45b166ba` | `tests/integration/test-cases/4-regression/verify-list-formats.sh` |
 
 ### 3.2 测试框架与文档（19 个）
 
 | SHA-256 | 路径 |
 |---|---|
 | `2ac56bd321186d7e9a343deb3d13febdd0d45c1f4f6106c13354b60cadacbf2c` | `tests/integration/cli-baseline.sh` |
-| `16430e1d47bd32e2e8e65b9281f570a3aafecdf00c1f864a433d23d199114f3f` | `tests/integration/docs/adding-tests.md` |
+| `2a8663f564abe538e108d6c15abf56bda12e2772cf938866c042499a5a43a3fd` | `tests/integration/docs/adding-tests.md` |
 | `792524b87eb15fe03c833bbc1e5bda0e6c31b8c09c17b14f71b5c5274f282f6b` | `tests/integration/.gitignore` |
 | `4a63eb96ff6764da7bd6606c501e86393d2e06276b7d50dc371afa5115247f1a` | `tests/integration/lib/color-output.sh` |
 | `4aa0754a0df8846c1f59467e3d7da9d3485cf7c7c638610ece7b04a7eda81d60` | `tests/integration/lib/gui-automation.ps1` |
@@ -94,7 +96,7 @@
 | `59c08fc767852d280bc851c24cfbd3eee08356ba1a13f4335910b7da92dd056b` | `tests/integration/lib/test-helpers.sh` |
 | `b7ee4a4d1b7e355210725a6ff0f0da5b5b6517ecd0abd4b9ab813802502ae00c` | `tests/integration/lib/yaml-parser.sh` |
 | `3cb9a674d4f23c199974d8d758b6b583af3a47b58d89c1534ad42894f2c21e46` | `tests/integration/MIGRATION-GUIDE.md` |
-| `7792197e25e402e0f5914bb91bd1ce0b443953df5be5e7ce91eda162c247b02b` | `tests/integration/README.md` |
+| `e9faf18dc62685a770fd98c6b07fdef0815aa8aacde38fe2f13bae594bc5e915` | `tests/integration/README.md` |
 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | `tests/integration/reports/.gitkeep` |
 | `da506b0ca265a14b8839abd8a8db16a27e0dad0c44fe299c06bfade8c952c70a` | `tests/integration/reports/test-results.xml` |
 | `add6dfbed63ee079a225148032135dc0093b9877b9826617abc9a295cadf82a4` | `tests/integration/run-tests.sh` |

@@ -8,7 +8,8 @@
 # 依据各套件的 test-config.yaml 逐条执行被测 CLI，把产物直接写成 expected 文件。
 # 5-imports-all 的输入样本来自 6-exports-all 的导出金样（复制，不重新运行），
 # 保证"导出 → 导入"回读链路使用完全相同的静态数据。
-# 默认使用 .NET 版 CLI；设置 IMEWL_CLI 可用于核对另一实现（如 Rust 原生二进制）是否产出相同金样。
+# 默认使用 host 原生 release CLI（target/release/imewlconverter）；设置 IMEWL_CLI
+# 可用于核对另一实现是否产出相同金样。
 
 set -uo pipefail
 

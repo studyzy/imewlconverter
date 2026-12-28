@@ -15,9 +15,9 @@
 
 ### 前置条件
 
-1. 已构建 ImeWlConverterCmd CLI工具：
+1. 已构建 CLI 工具：
    ```bash
-   dotnet build
+   make build-cli-release
    ```
 
 2. 系统要求：
@@ -69,7 +69,7 @@ IMEWL_CLI=/path/to/imewlconverter ./scripts/regenerate-all-goldens.sh
 git diff --exit-code -- test-cases/
 ```
 
-> 默认 `IMEWL_CLI` 未设置时调用 `dotnet src/ImeWlConverterCmd/bin/<Config>/net10.0/ImeWlConverterCmd.dll`；
+> 默认 `IMEWL_CLI` 未设置时调用 `target/release/imewlconverter`（host 原生 Rust 二进制）；
 > 运行器会统一把工作目录切到 `tests/integration`，因此 `cli_mode` 用例里的相对路径在任何调用位置都一致。
 
 ### GUI 等价性门禁
@@ -220,7 +220,7 @@ test_cases:
 3. **生成预期输出**:
    ```bash
    # 在仓库根目录执行
-   dotnet run --project src/ImeWlConverterCmd -- \
+   target/release/imewlconverter \
      -i scel -o ggpy -O tests/integration/test-cases/new-format/example.expected \
      data/fixtures/example.scel
    ```
@@ -302,9 +302,10 @@ cat reports/test-results.xml
 
 ### 常见问题
 
-1. **找不到 ImeWlConverterCmd**
-   - 确保已构建项目：`dotnet build`
-   - 检查可执行文件路径：`ls src/ImeWlConverterCmd/bin/Release/net*/ImeWlConverterCmd*`
+1. **找不到 CLI 二进制**
+   - 确保已构建项目：`make build-cli-release`
+   - 检查可执行文件路径：`ls target/release/imewlconverter`
+   - 或用 `IMEWL_CLI=/path/to/imewlconverter` 显式指定
 
 2. **测试失败但diff显示无差异**
    - 可能是行尾符问题（CRLF vs LF）
@@ -338,7 +339,7 @@ cat reports/test-results.xml
 # 输出在: test-output/<suite-name>/<test-name>.actual
 
 # 手动运行转换命令
-dotnet run --project ../../src/ImeWlConverterCmd -- \
+../../target/release/imewlconverter \
   -i scel -o ggpy -O test-output.txt test-input.scel
 
 # 比较输出差异

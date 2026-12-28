@@ -147,12 +147,12 @@ cd tests/integration
 
 1. **导出阶段**: 源数据(sgpy) → 导出为二进制格式
    ```bash
-   dotnet run ... -i:sgpy source-data.txt -o:scel intermediate.scel
+   target/release/imewlconverter -i sgpy -o scel -O intermediate.scel source-data.txt
    ```
 
 2. **导入阶段**: 二进制格式 → 导入回sgpy格式
    ```bash
-   dotnet run ... -i:scel intermediate.scel -o:sgpy actual-output.txt
+   target/release/imewlconverter -i scel -o sgpy -O actual-output.txt intermediate.scel
    ```
 
 3. **验证阶段**: 比较实际输出与源数据是否一致
@@ -165,12 +165,12 @@ cd tests/integration
 ### 1. 文本格式导出测试
 
 ```bash
-cd /Users/devinzeng/Code/studyzy/imewlconverter
+# 在仓库根目录执行；参数风格为 GNU 风格（输入文件置于末尾）
 
 # 生成预期输出
-dotnet run --project src/ImeWlConverterCmd -- \
-  -i:sgpy tests/integration/test-cases/2-exports/source/source-data.txt \
-  -o:新格式代码 tests/integration/test-cases/2-exports/expected/eNN-sgpy-to-新格式.expected
+target/release/imewlconverter -i sgpy -o 新格式代码 \
+  -O tests/integration/test-cases/2-exports/expected/eNN-sgpy-to-新格式.expected \
+  tests/integration/test-cases/2-exports/source/source-data.txt
 ```
 
 ### 2. 在test-config.yaml中添加配置
@@ -250,7 +250,7 @@ cd tests/integration
 | QQ.qcel | `qcel` | QQ拼音分类词库(新) |
 | 百度.bdict | `bdict` | 百度拼音词库 |
 
-完整格式代码列表: `dotnet run --project src/ImeWlConverterCmd -- -h`
+完整格式代码列表: `target/release/imewlconverter --list-formats`
 
 ## 故障排查
 

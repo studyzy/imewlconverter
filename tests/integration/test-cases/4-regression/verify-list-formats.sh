@@ -6,18 +6,21 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../../../.." && pwd)"
-BUILD_CONFIG="${DOTNET_CONFIG:-Debug}"
-CLI_PATH="${REPO_ROOT}/src/ImeWlConverterCmd/bin/${BUILD_CONFIG}/net10.0/ImeWlConverterCmd.dll"
+# 与集成测试框架一致：IMEWL_CLI 可指向任意实现，默认 host 原生 release CLI。
+CLI_PATH="${IMEWL_CLI:-${REPO_ROOT}/target/release/imewlconverter}"
+if [[ "${CLI_PATH}" != /* && "${CLI_PATH}" == */* ]]; then
+    CLI_PATH="${REPO_ROOT}/${CLI_PATH}"
+fi
 
 # 检查 CLI 是否存在
-if [[ ! -f "${CLI_PATH}" ]]; then
+if [[ ! -x "${CLI_PATH}" ]]; then
     echo "错误: CLI 工具不存在: ${CLI_PATH}" >&2
-    echo "请先构建项目: dotnet build src/ImeWlConverterCmd" >&2
+    echo "请先构建项目: make build-cli-release（或设置 IMEWL_CLI）" >&2
     exit 1
 fi
 
 # 运行 --list-formats
-OUTPUT=$(dotnet "${CLI_PATH}" --list-formats 2>&1)
+OUTPUT=$("${CLI_PATH}" --list-formats 2>&1)
 
 # 定义所有应该存在的输入格式
 EXPECTED_IMPORTS=(

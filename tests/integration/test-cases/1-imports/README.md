@@ -129,16 +129,17 @@ cd tests/integration
 ### 1. 生成预期输出
 
 ```bash
-cd /Users/devinzeng/Code/studyzy/imewlconverter
+# 在仓库根目录执行；参数风格为 GNU 风格（输入文件置于末尾）
 
-# 格式: dotnet run --project src/ImeWlConverterCmd -- \
-#   -i:输入格式代码 "输入文件路径" \
-#   -o:sgpy "预期输出路径"
+# 格式: target/release/imewlconverter \
+#   -i <输入格式代码> -o sgpy -O <预期输出路径> \
+#   "<输入文件路径>"
 
 # 示例: 添加新搜狗词库测试
-dotnet run --project src/ImeWlConverterCmd -- \
-  -i:scel "data/fixtures/新词库.scel" \
-  -o:sgpy tests/integration/test-cases/1-imports/expected/t99-new-to-sgpy.expected
+target/release/imewlconverter \
+  -i scel -o sgpy \
+  -O tests/integration/test-cases/1-imports/expected/t99-new-to-sgpy.expected \
+  data/fixtures/新词库.scel
 ```
 
 ### 2. 在test-config.yaml中添加配置
@@ -185,7 +186,7 @@ cd tests/integration
 | 灵格斯.ld2 | `ld2` | 灵格斯词典 |
 | 纯汉字 | `word` | 纯汉字格式 |
 
-完整格式代码列表: `dotnet run --project src/ImeWlConverterCmd -- -h`
+完整格式代码列表: `target/release/imewlconverter --list-formats`
 
 ## 预期结果格式
 

@@ -32,11 +32,13 @@ input:
 在仓库根目录执行：
 
 ```bash
-dotnet run --project src/ImeWlConverterCmd -- \
-  -i:data/fixtures/示例词库.scel \
-  -o:tests/integration/test-cases/new-format/example.expected \
-  -f:sougou -t:text
+target/release/imewlconverter \
+  -i scel -o sgpy -O tests/integration/test-cases/new-format/example.expected \
+  data/fixtures/示例词库.scel
 ```
+
+> 参数风格为 GNU 风格（`-i format -o format -O output`，输入文件置于末尾）；
+> 旧文档里的 `-i:format` 冒号形式已废弃。
 
 ## 4. 编写 `test-config.yaml`
 
