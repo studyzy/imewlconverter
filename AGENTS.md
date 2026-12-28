@@ -16,6 +16,7 @@
 | 修改 Slint GUI | `crates/imewl-gui/`（`.slint` 视图、状态模型、工作线程、设置持久化） |
 | 添加/修改单元、快照与 CLI 契约测试 | 各 crate 的 `src/`（`#[cfg(test)]`）与 `tests/`（`cargo test` + `insta` + `assert_cmd`） |
 | 添加/修改集成测试 | `tests/integration/test-cases/<套件>/test-config.yaml` |
+| 添加/修改 GUI 等价性测试 | `tests/integration/scripts/export-gui-manifest.sh`（导出 `gui-manifest.json`）、`crates/imewl-gui/tests/gui_equivalence.rs`（187 条共享层映射用例与适配层单测） |
 | 修改 CI 流程 | `.github/workflows/ci.yml` |
 | 修改发布流程 | `.github/workflows/release.yml`、`scripts/package.sh` |
 | 修改版本机制 | `build/version.rs` 与各 crate `build.rs`（注入 `IMEWL_VERSION`） |
@@ -39,6 +40,7 @@ make build-release      # cargo build --workspace --release
 make build-cli-release  # 构建 host 原生 Release CLI（集成测试使用）
 make test               # cargo test --workspace（单元、快照与 CLI 契约测试）
 make integration-test   # 运行集成测试 (8 个套件共 213 个用例：1-imports 9、2-exports 13、3-advanced 3、4-regression 4、5-imports-all 56、6-exports-all 49、7-options 53、8-cli-contract 26；先 build-cli-release，再以 IMEWL_CLI 指向该二进制)。覆盖度用 tests/integration/coverage-report.sh 查看
+make gui-equivalence-test # GUI 等价性门禁：重生成 gui-manifest.json 并 git diff --exit-code 查漂移，再跑 187 条共享层映射用例
 make lint               # cargo fmt --all -- --check + cargo clippy --workspace --all-targets -- -D warnings
 make format             # cargo fmt --all
 make package            # build-target 后调用 scripts/package.sh 生成发布包
@@ -240,10 +242,10 @@ imewl-codedata = { workspace = true }
 ### 测试
 
 - **单元/快照/契约测试**: `cargo test` + `insta` + `assert_cmd`，位于各 crate 的 `src/`（`#[cfg(test)]`）与 `tests/`
-- **集成测试**: shell 脚本框架，位于 `tests/integration/`（4 套件 29 用例；`cli-baseline.sh` 锁定退出码/消息/JSON/双拼断言）
+- **集成测试**: shell 脚本框架，位于 `tests/integration/`（8 套件 213 用例；`cli-baseline.sh` 锁定退出码/消息/JSON/双拼断言）
 - 测试可并行执行（码表全部走 `imewl-codedata` 的 `OnceLock` 只读表，无全局可变状态）
 - **禁新增 `static mut` 或静态可变字典/集合**——需要码表数据时使用 `imewl-codedata` 的只读表
-- GUI 验证：跨平台冒烟脚本 + 人工清单 `docs/gui-checklist.md`
+- GUI 验证：CI 常驻等价门禁（L1 委托通道 213 用例 + L2 共享层映射 187 用例）+ 跨平台冒烟脚本 + 人工清单 `docs/gui-checklist.md`；设计见 `docs/plans/2026-12-28-gui-equivalence-integration-tests-design.md`
 
 ### CI/CD
 
@@ -251,7 +253,7 @@ GitHub Actions (`.github/workflows/ci.yml`)，使用 Rust 工具链（`dtolnay/r
 1. `lint` — `cargo fmt --all -- --check` + `cargo clippy --workspace --all-targets -- -D warnings`，快速失败
 2. `build-and-test` — `cargo build --workspace --release` + `cargo test --workspace --release`
 3. `build-windows` / `build-linux` / `build-macos` — 7 个目标三元组矩阵构建 CLI+GUI（Win x86/x64/arm64、Linux x64/arm64、macOS x64/arm64）
-4. 集成测试没有独立 job：内嵌在 `build-linux` (x64) 与 `build-macos` (arm64) 中执行 `make integration-test`，并上传 `tests/integration/reports/test-results.xml`
+4. 集成测试没有独立 job：内嵌在 `build-linux` (x64) 与 `build-macos` (arm64) 中执行 `make integration-test`，并上传 `tests/integration/reports/test-results.xml`；同两个 job 内追加 GUI 等价门禁：L1 用 `IMEWL_CLI=target/release/imewlconverter-gui` 跑 `run-tests.sh --all --xml --xml-output reports/gui-delegation-results.xml` 与 `cli-baseline.sh`，L2 跑 `make gui-equivalence-test`，报告一并上传
 5. `ci-success` — 汇总以上所有 job 的结果作为最终门禁
 
 Release 由 `.github/workflows/release.yml` 在 `vX.Y.Z` tag 时触发：平台矩阵构建、changelog、GitHub Release（预发布标记），详见 `docs/RELEASING.md`。

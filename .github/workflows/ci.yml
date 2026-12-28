@@ -220,21 +220,38 @@ jobs:
       - name: Build CLI and GUI
         run: cargo build --release --target ${{ matrix.target }} -p imewl-app -p imewl-gui
 
-      # --target 产物在 target/<triple>/release,集成测试使用 host 原生 CLI
-      - name: Build CLI for integration tests
+      # --target 产物在 target/<triple>/release；集成测试与 GUI 等价门禁使用 host 原生产物
+      - name: Build CLI and GUI for integration tests
         if: matrix.arch == 'x64'
-        run: cargo build --release -p imewl-app
+        run: cargo build --release -p imewl-app -p imewl-gui
 
       - name: Run Linux integration tests
         if: matrix.arch == 'x64'
         run: make integration-test
+
+      # L1：GUI 二进制带参数时委托共享 CLI runner，用同一套 213 用例锁住逐字节等价
+      - name: Run Linux GUI delegation tests
+        if: matrix.arch == 'x64'
+        working-directory: tests/integration
+        env:
+          IMEWL_CLI: ${{ github.workspace }}/target/release/imewlconverter-gui
+        run: |
+          bash run-tests.sh --all --xml --xml-output reports/gui-delegation-results.xml
+          bash cli-baseline.sh
+
+      # L2：共享应用层映射等价性（187 条转换类用例）+ manifest 漂移门禁
+      - name: Run Linux GUI equivalence tests
+        if: matrix.arch == 'x64'
+        run: make gui-equivalence-test
 
       - name: Upload Linux test reports
         if: always() && matrix.arch == 'x64'
         uses: actions/upload-artifact@v7
         with:
           name: linux-integration-test-reports
-          path: tests/integration/reports/test-results.xml
+          path: |
+            tests/integration/reports/test-results.xml
+            tests/integration/reports/gui-delegation-results.xml
           retention-days: 30
 
       - name: Upload artifacts
@@ -290,21 +307,38 @@ jobs:
       - name: Build CLI and GUI
         run: cargo build --release --target ${{ matrix.target }} -p imewl-app -p imewl-gui
 
-      # arm64 为 runner 原生架构,可直接运行集成测试
-      - name: Build CLI for integration tests
+      # arm64 为 runner 原生架构,可直接运行集成测试与 GUI 等价门禁
+      - name: Build CLI and GUI for integration tests
         if: matrix.arch == 'arm64'
-        run: cargo build --release -p imewl-app
+        run: cargo build --release -p imewl-app -p imewl-gui
 
       - name: Run macOS integration tests
         if: matrix.arch == 'arm64'
         run: make integration-test
+
+      # L1：GUI 二进制带参数时委托共享 CLI runner，用同一套 213 用例锁住逐字节等价
+      - name: Run macOS GUI delegation tests
+        if: matrix.arch == 'arm64'
+        working-directory: tests/integration
+        env:
+          IMEWL_CLI: ${{ github.workspace }}/target/release/imewlconverter-gui
+        run: |
+          bash run-tests.sh --all --xml --xml-output reports/gui-delegation-results.xml
+          bash cli-baseline.sh
+
+      # L2：共享应用层映射等价性（187 条转换类用例）+ manifest 漂移门禁
+      - name: Run macOS GUI equivalence tests
+        if: matrix.arch == 'arm64'
+        run: make gui-equivalence-test
 
       - name: Upload macOS test reports
         if: always() && matrix.arch == 'arm64'
         uses: actions/upload-artifact@v7
         with:
           name: macos-integration-test-reports
-          path: tests/integration/reports/test-results.xml
+          path: |
+            tests/integration/reports/test-results.xml
+            tests/integration/reports/gui-delegation-results.xml
           retention-days: 30
 
       - name: Upload artifacts

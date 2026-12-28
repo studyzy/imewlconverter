@@ -98,3 +98,22 @@ test-cases/
 | 退出码 3（部分成功）/ 4（内部错误）的精确触发 | 3 需要"运行中"的逐文件失败，4 需要未捕获异常；契约已由文档与 `cli-baseline.sh` 固化 |
 
 `coverage-report.sh --check` 会把除已登记缺口外的任何未覆盖格式视为失败，可用于 CI 门禁。
+
+### GUI 等价性复用
+
+本框架的用例与金样同时驱动 GUI 等价门禁，无第二套测试数据
+（设计见 `docs/plans/2026-12-28-gui-equivalence-integration-tests-design.md`）：
+
+| 门禁 | 用例范围 | 承载者 | 验证对象 |
+|------|---------|--------|---------|
+| L1 委托通道 | 全部 213 条 | `IMEWL_CLI` 指向 `imewlconverter-gui` 跑 `run-tests.sh --all --xml --xml-output reports/gui-delegation-results.xml`，另跑 `cli-baseline.sh`（23 条基线） | GUI 带参数时委托 `imewl_app::runner`，逐字节等价、退出码与 `--json` 契约 |
+| L2 共享层映射 | 1~7 套件的 187 条转换类用例 | `gui-manifest.json` + `crates/imewl-gui/tests/gui_equivalence.rs` | `cli::parse_from` → `runner::run_with` → `assembly::convert` → `ConversionPipeline` 共享链路 |
+
+`8-cli-contract` 的 26 条由 L1 覆盖（L2 排除）；`wetype`、`简繁转换`、`-r llm`
+等已知缺口在两层中同样保持缺口状态，不为 GUI 门禁新增实现代码。
+
+`gui-manifest.json` 由 `scripts/export-gui-manifest.sh` 消费
+`extract_test_cases_simple` 的 14 字段 US 记录生成，改了 `test-config.yaml`
+必须重新生成并提交，`make gui-equivalence-test` 内含 `git diff --exit-code` 漂移门禁。
+适配层复刻 shell 比较语义（`compare_mask` 偏移清零、`mspy` GUID 归一化、
+`diff -w --strip-trailing-cr`、`-f:` 清空 `-F`、输入文件在 argv 末尾）。

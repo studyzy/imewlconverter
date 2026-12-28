@@ -44,6 +44,7 @@ TAG_FILTER=""           # 标签过滤器
 VERBOSE=false           # 详细输出模式
 KEEP_OUTPUT=false       # 保留测试输出文件
 GENERATE_XML=false      # 生成JUnit XML报告
+XML_OUTPUT=""           # 自定义JUnit XML报告路径（默认 reports/test-results.xml）
 RUN_ALL=false           # 运行所有测试套件
 
 # 测试配置
@@ -68,6 +69,7 @@ show_help() {
   -v, --verbose       显示详细输出
   --keep-output       保留测试输出文件（用于调试）
   --xml               生成JUnit XML报告
+  --xml-output <path> 指定JUnit XML报告路径（默认 reports/test-results.xml）
   --all               运行所有测试套件
 
 示例:
@@ -126,6 +128,15 @@ parse_arguments() {
             --xml)
                 GENERATE_XML=true
                 shift
+                ;;
+            --xml-output)
+                if [[ -n "${2:-}" ]]; then
+                    XML_OUTPUT="$2"
+                    shift 2
+                else
+                    print_error "选项 --xml-output 需要参数"
+                    exit 1
+                fi
                 ;;
             --all)
                 RUN_ALL=true
@@ -565,7 +576,7 @@ main() {
     
     # 生成JUnit XML报告（如果需要）
     if [[ "${GENERATE_XML}" == "true" ]]; then
-        local xml_file="${REPORTS_DIR}/test-results.xml"
+        local xml_file="${XML_OUTPUT:-${REPORTS_DIR}/test-results.xml}"
         generate_junit_xml_report "${xml_file}" "${report_title}"
 
         if command -v xmllint >/dev/null 2>&1; then

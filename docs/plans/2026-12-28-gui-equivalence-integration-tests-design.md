@@ -167,22 +167,27 @@ Harness 为 `imewl-gui` 的独立集成测试目标
 反序列化 manifest，**不新增 `i-slint-backend-testing` dev-dependency**
 （`crates/imewl-gui/Cargo.toml` 零改动）。
 
+**实现收敛**：不手写 `RequestParams` 映射，而是用与 shell 相同的 argv 走完整 CLI 流程
+（`cli::parse_from` → `runner::run_with` → `assembly::convert` → `ConversionPipeline`）。
+这天然覆盖 11 种 `extra_args` flag 与 `FactoryOutput.custom_format` 经
+`assembly.rs:41` 的 `format_indexes` 应用，避免复刻映射语义导致漂移。
+
 单条用例流程：
 
 1. 读 manifest 一条记录 → 建隔离临时目录（仿 `tests/worker.rs` 的 `TestDir`，
-   Drop 清理）；设置 cwd = `<repo>/tests/integration`。
-2. 把 `input_format` / `output_format` / `input_file` / `format_options` /
-   `extra_args` 按 §3 的语义映射为完整的 `RequestParams`
-   （`request_factory.rs:66-91`）。注意 `FactoryOutput.custom_format` 还需经
-   `assembly.rs:41` 的 `format_indexes` 应用 —— `ConversionRequestFactory::create`
-   本身不把 custom_format 塞进 request，harness 必须显式处理，否则 `-F` 类用例失败。
-3. `ConversionRequestFactory::create` 组装 `ConversionRequest`，交给
-   `imewl_app::assembly::convert` / 共享 `ConversionPipeline` 执行，产物写到
+   Drop 清理）；设置 cwd = `<repo>/tests/integration`（为 `extra_args` 里 `-c:`
+   的相对路径）。`input_file` 等由解析器规范化的字段，workdir 内的转相对路径、
+   其余（如 `data/fixtures/` 真实样本）用绝对路径。
+2. 按 §3 语义把用例构造为 argv：`-i/-o/-O` → `-F <format_options>` →
+   `extra_args` → 输入文件（末尾）。
+3. `cli::parse_from` → `runner::run_with`（`OutputWriter` 收集 stdout/stderr、
+   `Progress::boxed()` 作 `DynProgress`）→ `assembly::convert`，产物写到
    `<tmp>/<base>-to-<format>.txt`。不 stub 转换逻辑，这是等价性的关键。
-4. 与 `expected` 逐字节比对；有 `compare_mask` 先按偏移清零；
-   `mspy_guid_normalize` 走 GUID 归一化；`expect_exit != 0` 的用例断言结构化
-   `ConversionError` 分类与 CLI 一致（`1~7` 套件实测 `expect_exit` 全为 0，
-   此分支为适配层完整性保留）。
+4. 与 `expected` 比对；适配层复刻 shell 语义（优先级同 `run-tests.sh:384-399`）：
+   `compare_mask` 偏移清零 → `mspy_guid_normalize` GUID 归一化 →
+   **`diff -w --strip-trailing-cr` 归一化**（`test-helpers.sh:59-62,211-217`，
+   实现阶段发现的必需项，否则 E01/E06/I-bing 假失败）→ 逐字节。
+   `expect_exit != 0` 的用例断言退出码（`1~7` 套件实测全为 0）。
 
 超时用 manifest 的 `timeout`（现有默认 30s），逐条输出 PASS/FAIL 并汇总；一条失败
 不阻断其余用例。`rfd` 完全不进入这条链路。
@@ -193,9 +198,10 @@ Harness 为 `imewl-gui` 的独立集成测试目标
   套件、预期与实际差异摘要。
 - **环境失败**（manifest 缺失、金样路径不存在、cwd 设置失败）：直接 panic，
   让测试进程非 0。
-- **适配层自身**：`compare_mask` 清零、`mspy` GUID 归一化、`-F` →
-  `format_indexes`、`extra_args` 11 种 flag 映射各配一条最小单元测试，防止适配层
-  静默偏离 shell 语义。
+- **适配层自身**：argv 顺序、`-f:` 清空 `-F`、`compare_mask` 清零、
+  `mspy` GUID 归一化、`diff` 归一化各配一条最小单元测试，防止适配层静默偏离
+  shell 语义。`-F` → `format_indexes` 与 11 种 flag 由复用 `cli::parse_from`
+  天然覆盖，无需手写映射测试。
 
 整体退出码由 `cargo test` 天然提供；L2 不自行拼装 JUnit XML（L1 才产 XML）。
 

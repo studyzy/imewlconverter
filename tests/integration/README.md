@@ -72,6 +72,39 @@ git diff --exit-code -- test-cases/
 > 默认 `IMEWL_CLI` 未设置时调用 `dotnet src/ImeWlConverterCmd/bin/<Config>/net10.0/ImeWlConverterCmd.dll`；
 > 运行器会统一把工作目录切到 `tests/integration`，因此 `cli_mode` 用例里的相对路径在任何调用位置都一致。
 
+### GUI 等价性门禁
+
+同一批用例与金样还用于验证 GUI 路径，分两层（设计见
+`docs/plans/2026-12-28-gui-equivalence-integration-tests-design.md`）：
+
+**L1 委托通道**：`imewlconverter-gui` 带参数时委托共享 CLI runner，直接复用全部 213 用例：
+
+```bash
+IMEWL_CLI=$(pwd)/../../target/release/imewlconverter-gui \
+  ./run-tests.sh --all --xml --xml-output reports/gui-delegation-results.xml
+IMEWL_CLI=$(pwd)/../../target/release/imewlconverter-gui bash cli-baseline.sh
+```
+
+`--xml-output` 让 GUI 报告与 CLI 基线报告 `reports/test-results.xml` 分离。
+仅 Linux/macOS 可用：Windows 的 `AttachConsole` 失败会回退 GUI 窗口模式。
+
+**L2 共享层映射**：`crates/imewl-gui/tests/gui_equivalence.rs` 消费
+`gui-manifest.json`（由 `scripts/export-gui-manifest.sh` 从 1~7 套件的
+`extract_test_cases_simple` 14 字段记录导出，187 条转换类用例），走
+`cli::parse_from` → `runner::run_with` → `assembly::convert` 共享链路后比对同一金样：
+
+```bash
+# 仓库根目录：manifest 漂移检查 + 187 条用例 + 适配层单测
+make gui-equivalence-test
+# 只重新生成清单（改了 test-config.yaml 后必须重新提交 gui-manifest.json）
+bash tests/integration/scripts/export-gui-manifest.sh
+```
+
+manifest 的路径字段为仓库相对路径（保证 `git diff --exit-code` 门禁在本机与 CI 可复现），
+`extra_args` 中的 `-c:` 相对路径逐字保留，workdir 固定为 `tests/integration`。
+适配层显式复刻 shell 语义：`extra_args` 顺序与 `-F` 清空规则、`compare_mask` 偏移清零、
+`mspy` GUID 归一化、`diff -w --strip-trailing-cr`、`<base>-to-<format>.txt` 输出名。
+
 ### 查看覆盖度与重生成金样
 
 ```bash
@@ -93,12 +126,14 @@ tests/integration/
 ├── run-tests.sh              # 主测试运行器（CLI 黑盒测试）
 ├── coverage-report.sh        # 覆盖度报告与 --check 门禁
 ├── cli-baseline.sh           # CLI 退出码 / --json 契约基线测试
+├── gui-manifest.json         # GUI 等价性用例清单（由 export-gui-manifest.sh 生成并提交）
 ├── lib/                      # 辅助函数库
 │   ├── test-helpers.sh       # 核心测试辅助函数
 │   ├── yaml-parser.sh        # YAML配置解析
 │   ├── color-output.sh       # 彩色终端输出
 │   └── report-generator.sh   # 测试报告生成
 ├── scripts/                  # 预期输出重生成脚本
+│   ├── export-gui-manifest.sh        # 导出 GUI 等价性用例清单（14 字段 US 记录）
 │   ├── regenerate-all-goldens.sh     # 全量重生成（含动态字节掩码）
 │   ├── regenerate-expected-csv.sh
 │   └── regenerate-expected-exports.sh
@@ -244,7 +279,8 @@ test_cases:
 - 工作流文件: `.github/workflows/ci.yml`（build-linux / build-macos job 内的 make integration-test 步骤）
 - 触发条件: push / pull_request / 手动触发
 - 运行平台: Ubuntu (x64)、macOS (arm64)；Windows 不运行集成测试
-- 产物: `reports/test-results.xml`（JUnit XML）
+- 产物: `reports/test-results.xml`（CLI 基线）、`reports/gui-delegation-results.xml`（L1 GUI 委托通道）；L2 用 `cargo test` 输出，不产 XML
+- GUI 等价门禁：同两个 job 内追加 L1（`--xml-output` + `cli-baseline.sh`）与 L2（`make gui-equivalence-test`），报告一并上传
 
 每次推送到主分支或创建Pull Request时，会自动：
 1. 构建项目

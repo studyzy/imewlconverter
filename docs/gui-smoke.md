@@ -6,13 +6,25 @@
 
 ## 1. 定位
 
-GUI 验证采用 `docs/gui-checklist.md` 的三层结构：
+GUI 验证采用「三层 + CI 常驻等价门禁」结构：
 
 | 层 | 承担者 | 内容 |
 |---|---|---|
 | 1 | `cargo test`（`imewl-app`/`imewl-core`/`imewl-gui`） | 共享应用层无头测试：格式识别、请求组装、预览截断、拆分/合并、配置持久化、CLI 运行器与版本常量 |
 | 2 | `scripts/gui-smoke.sh`（本任务） | 跨平台冒烟：启动/关闭、无参数分流、命令行委托、版本一致性、Slint 状态模型/UI 桥接无头检查 |
 | 3 | `docs/gui-checklist.md` 人工清单 | 三平台逐项核对 36 锚点，覆盖自动化无法验证的交互（拖放、原生对话框、输入法进程询问、备份提示、Key 掩码、关于/官网/捐赠入口） |
+
+**CI 常驻等价门禁**（`docs/plans/2026-12-28-gui-equivalence-integration-tests-design.md`）不属于上述三层，
+是独立的一层自动校验，内嵌于 `build-linux` (x64) 与 `build-macos` (arm64) job：
+
+| 门禁 | 承担者 | 内容 |
+|---|---|---|
+| L1 委托通道 | `IMEWL_CLI` 指向 `imewlconverter-gui` 跑 `tests/integration/run-tests.sh --all --xml --xml-output reports/gui-delegation-results.xml` + `cli-baseline.sh` | GUI 二进制带参数时委托共享 `imewl_app::runner`，用同一套 213 用例与金样锁住逐字节等价、退出码与 `--json` 契约 |
+| L2 共享层映射 | `make gui-equivalence-test` → `crates/imewl-gui/tests/gui_equivalence.rs` | 消费 `tests/integration/gui-manifest.json`（187 条转换类用例），走 `cli::parse_from` → `runner::run_with` → `assembly::convert` → `ConversionPipeline`，产物与同一金样比对；含 manifest 漂移门禁与适配层单测 |
+
+L1/L2 只在非 Windows job 执行：Windows 的 `AttachConsole(ATTACH_PARENT_PROCESS)` 失败会回退 GUI
+模式（`about.rs:152-158`）。两者都不实例化 Slint 窗口、不驱动 `rfd`，覆盖的是 GUI 与 CLI 共享的
+应用层，而非窗口交互；交互仍由第 2、3 层承担。
 
 冒烟脚本是**手动开发工具**，与 `tools/diff-reference.sh` 定位一致：不被 Makefile、CI workflow、
 `tests/integration` 自动调用，不进入 `make build/test/integration-test` 依赖（见 §7）。
@@ -117,6 +129,9 @@ SMOKE_EXIT=0
 
 ## 7. 构建链隔离
 
-旧 WinForms 自动化脚本已删除；GUI 验证由共享服务无头测试、`scripts/gui-smoke.sh` 与 `docs/gui-checklist.md` 人工清单承担。
+旧 WinForms 自动化脚本已删除；GUI 验证由共享服务无头测试、`scripts/gui-smoke.sh`、
+`docs/gui-checklist.md` 人工清单，以及 §1 的 CI 常驻等价门禁（L1/L2）共同承担。
 
-隔离核对：`Makefile`、`.github/workflows/*`、`tests/integration/` 中均无 `gui-smoke` 引用；脚本位于 `scripts/` 且需人工显式执行，不进入构建/测试/CI 依赖。
+隔离核对：`Makefile`、`.github/workflows/*`、`tests/integration/` 中均无 `gui-smoke` 引用；
+脚本位于 `scripts/` 且需人工显式执行，不进入构建/测试/CI 依赖。**`gui-smoke.sh` 仍保持隔离**，
+但 CI 新增了独立的 `gui-delegation` / `gui-equivalence` 等价性门禁，二者不是同一入口、也不互相调用。

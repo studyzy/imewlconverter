@@ -44,7 +44,7 @@ COLOR_CYAN := \033[36m
 
 .PHONY: help check-deps \
         build build-all build-release build-cli build-cli-release build-target \
-        test test-release lint format integration-test \
+        test test-release lint format integration-test gui-equivalence-test \
         run-cmd run-gui run-mac \
         package package-all app-mac \
         clean clean-all version info
@@ -73,6 +73,7 @@ help:
 	@echo "  $(COLOR_GREEN)make test$(COLOR_RESET)                 - Run all workspace unit tests"
 	@echo "  $(COLOR_GREEN)make test-release$(COLOR_RESET)         - Run all workspace unit tests (release)"
 	@echo "  $(COLOR_GREEN)make integration-test$(COLOR_RESET)     - Build release CLI and run integration tests"
+	@echo "  $(COLOR_GREEN)make gui-equivalence-test$(COLOR_RESET) - Check GUI manifest drift + run 187 GUI equivalence cases"
 	@echo ""
 	@echo "$(COLOR_BOLD)Code Quality Commands:$(COLOR_RESET)"
 	@echo "  $(COLOR_GREEN)make lint$(COLOR_RESET)                 - Check formatting + clippy (cargo fmt --check / clippy)"
@@ -168,6 +169,15 @@ integration-test: build-cli-release
 	@echo "$(COLOR_BLUE)Running integration tests with $(CLI_BIN)...$(COLOR_RESET)"
 	@cd $(INTEGRATION_DIR) && IMEWL_CLI="$(abspath $(CLI_BIN))" bash run-tests.sh --all --xml
 	@echo "$(COLOR_GREEN)Integration tests completed (report: $(INTEGRATION_REPORT))$(COLOR_RESET)"
+
+## gui-equivalence-test: GUI 等价性门禁（manifest 漂移检查 + 187 条共享层映射用例）
+gui-equivalence-test:
+	@bash $(INTEGRATION_DIR)/scripts/export-gui-manifest.sh
+	@git diff --exit-code -- $(INTEGRATION_DIR)/gui-manifest.json || { \
+		echo "$(COLOR_RED)Error: gui-manifest.json 与 test-config.yaml 不一致，请重新生成并提交$(COLOR_RESET)"; \
+		exit 1; \
+	}
+	@$(CARGO) test -p imewl-gui --test gui_equivalence
 
 # ============================================================================
 # Code Quality Targets
