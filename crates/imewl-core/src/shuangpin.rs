@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 双拼方案解析（别名白名单 / 编码类型冲突校验）与双拼替换。
 //!
 //! 在编码生成之后执行：把 `WordCode` 中的全拼音节按 `Shuangpin.txt` 方案表替换为双拼码；

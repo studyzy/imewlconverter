@@ -1,5 +1,14 @@
 Third-party notices and attribution
 
+Project copyright and license:
+Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21;
+LicenseRef-PerryLink-GPLNC-1.0).  See LICENSE for the full terms.
+
+Additional third-party notices (Slint Royalty-free 2.0, OpenCC Apache-2.0,
+and data asset provenance):
+see THIRD_PARTY_NOTICES.md, distributed together with this NOTICE and LICENSE.
+
 The No-Claude exclusion and the definition of "Excluded Party" in LICENSE
 are adapted from MITNC-1.0, Copyright (c) 2026 The Shop
 (https://github.com/the-shop/mitnc).  The MITNC-1.0 copyright notice,

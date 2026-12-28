@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 任务 6.4：格式与编码配置对话框的状态模型与选项映射（纯逻辑、无 UI 依赖，可无头测试）。
 //!
 //! 覆盖 `desktop-gui` 规格「格式与编码配置对话框」与 `gui-checklist.md` DG-R5.a~h、

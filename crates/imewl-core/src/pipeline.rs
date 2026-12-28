@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 异步转换管道与词条阶段服务。
 //!
 //! 阶段顺序固定：Import → Filter → ChineseConvert → WordRank → CodeGen →

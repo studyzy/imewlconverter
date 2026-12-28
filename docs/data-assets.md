@@ -8,7 +8,7 @@
 - **迁移**：`src/ImeWlConverter.CodeData/Resources/` 下的 10 个码表/简繁映射文件，作为**数据资产**迁入 `data/codetables/`，由 `imewl-codedata` 以 `include_str!` + `OnceLock` 内嵌。它们是兼容性输入数据，不属于 C# 实现代码。
 - **不迁移**：`tests/integration/test-cases/` 下的测试夹具与期望文件原地保留，避免产生两份真值；本文件登记其路径与校验和作为回归基准。
 - **补迁移**：任务 1.2 净室重置删除整个 `src/` 时误删了 `src/ImeWlConverterCoreTest/Test/`（33 个）与 `src/ImeWlConverterCoreTest/Resources/`（3 个）下的真实测试夹具（数据资产，非 C# 源码）。现按**本仓库自己的 git 历史** `HEAD:` 逐字节恢复到 `data/fixtures/`（36 个，文件名不变），清单、校验和与来源见第 4 节；集成测试与 `cli-baseline.sh` 的引用路径已同步改指该目录。未使用外部参考仓库。
-- **不纳入构建**：`参考/` 目录是历史收集的原始来源资料，用于说明码表来源，**不迁入 Rust 工程、不删除、不参与构建与测试**。
+- **已从受跟踪树移除**：`参考/` 目录（15 个历史收集的原始来源资料，含第三方 exe/rar/7z/xls/字典等）已于 2026-12-28 移除，不再随源码分发（仅保留在 git 历史中，可恢复追溯）；原因是这些文件缺少可确认的第三方再分发授权。构建与测试不依赖它们。
 - **外部参考**：`/code/studyzy/imewlconverter_csharp` 只读，仅作行为参考；不复制其源码，不进入构建、测试或运行时链路。
 
 ## 2. 待迁移码表与简繁映射（10 项）
@@ -30,12 +30,18 @@
 
 合计 2 187 938 字节。任务 1.2 迁移后应以 `sha256sum data/codetables/*` 逐项复核；任务 3.2 的 `imewl-codedata` 测试应断言条目数量与关键样例，防止静默丢数据。
 
+### 2.1 许可与来源状态
+
+- `S2T.txt`、`T2S.txt` 标注为 OpenCC 映射表整理，OpenCC 采用 Apache-2.0；其项目归属与 Apache License 2.0 全文见 [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)。
+- 其余 8 个码表由本仓库历史 `ImeWlConverter.CodeData/Resources/` 迁入，来源为仓库内历史资料整理；仓库内没有逐项第三方许可证文件，再分发范围应由 owner 确认。
+- `data/codetables/` 与 `data/fixtures/` 是 GPLNC-1.0 项目中的兼容性数据/测试资产；第三方原始权利不因本项目的 GPLNC 许可而消失，详见 `THIRD_PARTY_NOTICES.md` 与 `NOTICE`。
+
 ## 3. `tests/integration/` 保留基线（59 个文件）
 
 采集命令：`find tests/integration -type f -print0 | sort -z | xargs -0 sha256sum`。
 任务 1.1 与 1.2 的验收条件「`tests/integration` 内容未改动」即以本清单逐项比对；任务 5.6 修改脚本后，本节作为「哪些文件被允许改动」的对照基线。夹具迁移时，把引用路径改为 `data/fixtures/` 的脚本/配置/文档的校验和更新为当前值（断言、期望文件、用例数量均不变），并同步任务 5.6 已改动的 `lib/test-helpers.sh` 与 `run-tests.sh`；其余条目保持基线值（`reports/test-results.xml` 允许变化）。
 
-2026-12-28 清理 .NET/C# 遗留：把集成测试文档里描述当前操作方式却仍写 `dotnet build` / `ImeWlConverterCmd` / 旧冒号参数的部分改为 Rust CLI 与 GNU 风格参数，并把孤儿脚本 `4-regression/verify-list-formats.sh` 改为复用 `IMEWL_CLI` 约定；上述 5 个文件的校验和已同步更新为当前值，格式清单断言与用例数据未改动。
+2026-12-28 清理 .NET/C# 遗留：把集成测试文档里描述当前操作方式却仍写 `dotnet build` / `ImeWlConverterCmd` / 旧冒号参数的部分改为 Rust CLI 与 GNU 风格参数，并把孤儿脚本 `4-regression/verify-list-formats.sh` 改为复用 `IMEWL_CLI` 约定；上述 5 个文件的校验和已同步更新为当前值，格式清单断言与用例数据未改动。 另：GPLNC-1.0 合规整改为受跟踪源/脚本补充统一许可证文件头后，上述脚本类文件的校验和已按当前内容同步更新。
 
 ### 3.1 测试夹具与期望（40 个，位于 `test-cases/`）
 
@@ -80,29 +86,29 @@
 | `8a67a62e4225783063dc47a56d97bdef500d24e7f4fd5f0a78637685e8849c16` | `tests/integration/test-cases/4-regression/expected/r04-word-to-wbnewage.expected` |
 | `795f56cb3ba0990d2ca779ce36ae51f33fcbd4428f57b948585a1fc6b4b2fa38` | `tests/integration/test-cases/4-regression/source/word-list.txt` |
 | `9efbb5ded0f80101fd6a9ecfd12f45346aba8de740c70a3489eff87e1e51f56f` | `tests/integration/test-cases/4-regression/test-config.yaml` |
-| `e82d434dac9307080ac3621fafb201f426e396c0df478d470cac391e45b166ba` | `tests/integration/test-cases/4-regression/verify-list-formats.sh` |
+| `3bf5460173dc977c3801bd2478f905f65ee7a866af6348d0e148a39eae42574c` | `tests/integration/test-cases/4-regression/verify-list-formats.sh` |
 
 ### 3.2 测试框架与文档（19 个）
 
 | SHA-256 | 路径 |
 |---|---|
-| `2ac56bd321186d7e9a343deb3d13febdd0d45c1f4f6106c13354b60cadacbf2c` | `tests/integration/cli-baseline.sh` |
+| `4cd80cf71efb2847e97a0144b6cd1999fbd5e073c8c73fb4e41167b53b4f8c59` | `tests/integration/cli-baseline.sh` |
 | `2a8663f564abe538e108d6c15abf56bda12e2772cf938866c042499a5a43a3fd` | `tests/integration/docs/adding-tests.md` |
 | `792524b87eb15fe03c833bbc1e5bda0e6c31b8c09c17b14f71b5c5274f282f6b` | `tests/integration/.gitignore` |
-| `4a63eb96ff6764da7bd6606c501e86393d2e06276b7d50dc371afa5115247f1a` | `tests/integration/lib/color-output.sh` |
+| `300309fbdde0359726ea8466b09bd83263a8e4e8bd7084c319c67cc8123a5c2f` | `tests/integration/lib/color-output.sh` |
 | `4aa0754a0df8846c1f59467e3d7da9d3485cf7c7c638610ece7b04a7eda81d60` | `tests/integration/lib/gui-automation.ps1` |
-| `14801ef3753262482c7c1fdd98daf6987d85aaf140022cfab56b838a97f61976` | `tests/integration/lib/report-generator.sh` |
+| `f0e797ef85ae8b6787ba61b97cc45ed548b387e71601cfe78d39f1ecb06e535d` | `tests/integration/lib/report-generator.sh` |
 | `69c476e5a504d9f3d70e95e2b81208300d5bba7fdfcd739364e19c7d697c5515` | `tests/integration/lib/take-screenshot.ps1` |
-| `59c08fc767852d280bc851c24cfbd3eee08356ba1a13f4335910b7da92dd056b` | `tests/integration/lib/test-helpers.sh` |
-| `b7ee4a4d1b7e355210725a6ff0f0da5b5b6517ecd0abd4b9ab813802502ae00c` | `tests/integration/lib/yaml-parser.sh` |
+| `fcdaae8a3e4793495322e8c7d95d1a0dcf79cd2e8f71c179e48b4674656ef07c` | `tests/integration/lib/test-helpers.sh` |
+| `d9f9434528a08b6d2f65c1695d61c86246fa7817dcdf81a06db15b70e1d280db` | `tests/integration/lib/yaml-parser.sh` |
 | `3cb9a674d4f23c199974d8d758b6b583af3a47b58d89c1534ad42894f2c21e46` | `tests/integration/MIGRATION-GUIDE.md` |
-| `e9faf18dc62685a770fd98c6b07fdef0815aa8aacde38fe2f13bae594bc5e915` | `tests/integration/README.md` |
+| `53c9535c7ee578b1b31d8cc3a54a02cee72618409aeea41a096d45907461b373` | `tests/integration/README.md` |
 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | `tests/integration/reports/.gitkeep` |
 | `da506b0ca265a14b8839abd8a8db16a27e0dad0c44fe299c06bfade8c952c70a` | `tests/integration/reports/test-results.xml` |
-| `add6dfbed63ee079a225148032135dc0093b9877b9826617abc9a295cadf82a4` | `tests/integration/run-tests.sh` |
-| `cb4c5ba2f0e919e4e85a2a6813a8e66f130b0279ebddab58e344e0a4f0d33640` | `tests/integration/scripts/regenerate-expected-csv.sh` |
-| `241a75ee2cc5f6b7e7212b9e5275f3d047ccd2b654ee5c4f455d515137f47989` | `tests/integration/scripts/regenerate-expected-exports.sh` |
-| `c4b6692af87a1526dfe7f4f6c2c4b67302baa29e8bfbadef08cca327bdeccc80` | `tests/integration/TEST-MATRIX.md` |
+| `8b817debc001d16ee46ffdf604c2b55062da5f6498f39e459f65e4dc475b1491` | `tests/integration/run-tests.sh` |
+| `f5cf40a7cd442836174b54b607e3c2fc9d1137f8875488d0889de5e62284bbb8` | `tests/integration/scripts/regenerate-expected-csv.sh` |
+| `1314544057beccc1ca447131525fc82d4dfa92ff9b2c272a7a84b5acbc9a2412` | `tests/integration/scripts/regenerate-expected-exports.sh` |
+| `728007679c1b877177597a9071bae6f1cf33b88864ae5d51de961f1dc2983c85` | `tests/integration/TEST-MATRIX.md` |
 | `21e7fb4148c9c0ef8351405fc628c5ff9c003863aee076fab0805d240a95638f` | `tests/integration/windows-gui-matrix.ps1` |
 | `1909e2dcc2c43931f32ef15e772faac006be5220e1bde247431145e7a054c8a6` | `tests/integration/windows-ime-e2e.ps1` |
 
@@ -113,6 +119,13 @@
 任务 1.2 净室重置误删的真实测试夹具（数据资产，非 C# 源码）。来源全部为**本仓库自己的 git 历史**（`git show HEAD:<源路径>`），逐字节恢复、文件名不变；未使用外部参考仓库 `/code/studyzy/imewlconverter_csharp`。其中 33 个来自 `HEAD:src/ImeWlConverterCoreTest/Test/`，3 个（`GooglePinyin.txt`、`NoPinyinWordOnly.txt`、`PinyinJiajia.txt`）来自 `HEAD:src/ImeWlConverterCoreTest/Resources/`；全部平铺到 `data/fixtures/`，无重名。
 
 校验和为 SHA-256，已用 `sha256sum data/fixtures/<文件名>` 与 `git show HEAD:<源路径> | sha256sum` 逐项比对一致。采集命令：`find data/fixtures -type f -print0 | sort -z | xargs -0 sha256sum`。
+
+### 4.1 权利状态与来源说明
+
+- 36 个夹具全部从本仓库自身 git 历史逐字节恢复，来源登记为 `HEAD:src/ImeWlConverterCoreTest/Test/` 或 `Resources/`；未使用外部参考仓库的源代码。
+- 这些夹具包含真实输入法导出的词库/用户数据样本（如 `.scel`、`.bdict`、`.qcel`、`.uwl`、`.mb`、`.dat`、`.bcd` 等），仓库内没有逐项第三方再分发授权文件；保留用于回归测试，owner 需确认各文件的再分发权，无法确认时应替换为合成夹具或从公开分发移除，不得静默删除导致测试失败。
+- `data/fixtures/微软拼音.dctx` 等文件内的 `ns1:Copyright` 字段为格式内容而非本仓库许可声明；本仓库不主张这些第三方数据的所有权。
+- `tests/integration/test-cases/` 中的真实词库/样本与 `tests/golden/` 金样同样来自本仓库历史（含旧参考实现采集数据），可能包含第三方输入法数据；其再分发权利未在仓库内逐项确认，需 owner 复核并在无法确认时替换为合成样例。
 
 | 文件名（`data/fixtures/` 下） | 大小（字节） | SHA-256 | 来源（本仓库 git 历史） |
 |---|---|---|---|
@@ -155,9 +168,11 @@
 
 引用关系：`test-config.yaml` 的 `input.file` 由 `lib/yaml-parser.sh` 以**配置文件所在目录**为基准解析，故 `1-imports` 用 `../../../../data/fixtures/<文件名>`；`2-exports` 的 `extra_args` 中 `-c` 路径不被 yaml 解析器改写，按 `run-tests.sh` 的工作目录（`tests/integration`，见 Makefile `integration-test`）解析为 `../../data/fixtures/array30.txt`。脚本中基于 `REPO_ROOT` 的绝对路径统一改为 `${REPO_ROOT}/data/fixtures/`。
 
-## 5. 来源资料 `参考/`（15 个，不迁移）
+## 5. 来源资料 `参考/`（15 个，已移除，仅存于 git 历史）
 
-仅用于说明第 2 节码表数据的历史来源，保留原地，不进入 Rust 工程、构建或测试链路。
+以下 15 个文件曾用于说明第 2 节码表数据的历史来源，已于 2026-12-28 从当前受跟踪树移除，
+不再随源码分发（保留 git 历史可恢复）；原因是其中包含第三方工具/归档/表格与来源不明的字典，
+缺少可确认的再分发授权。构建、测试与 Rust 工程不依赖它们。下表为历史清单，仅作追溯记录。
 
 | SHA-256 | 路径 | 大小（字节） |
 |---|---|---|

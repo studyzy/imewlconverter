@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! GUI 等价性集成测试（设计 §3/§4）。
 //!
 //! 用与 shell 集成测试相同的用例与金样，走共享应用层验证 GUI 与 CLI 共用链路：

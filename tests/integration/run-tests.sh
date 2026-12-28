@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+# Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+# Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+# See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 # 词库转换集成测试运行器
 # 用途：执行词库转换集成测试，生成测试报告
 # 使用方法：./run-tests.sh [选项]

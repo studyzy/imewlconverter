@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! CLI 参数定义、解析与校验（任务 5.2）。
 //!
 //! 用 `clap` 定义完整参数集合，`try_get_matches_from` 关闭 clap 的自动退出；
@@ -18,11 +22,19 @@ const LEGACY_PREFIXES: &[&str] = &[
 pub const LEGACY_MIGRATION_PROMPT: &str =
     include_str!("../../../tests/golden/cli/legacy-migration.txt");
 
-/// 参考 `--help` 输出，逐字节取自任务 1.3 的契约金样（System.CommandLine 风格，53 行）。
+/// `--help` 输出金样（参考 CLI 文本 + 本项目追加的许可证/版权页脚）。
 const HELP_TEXT: &str = include_str!("../../../tests/golden/cli/help.txt");
 
 const ABOUT: &str =
     "IME WL Converter - 深蓝词库转换\n跨平台的输入法词库转换工具，支持 50+ 种输入法格式";
+
+/// CLI 与 GUI 共用的许可证告示组成行（GPLNC-1.0 法律告示）。
+pub const LICENSE_NAME: &str = "GPLNC-1.0 (PerryLink edition, revised 2026-12-21)";
+/// 项目版权行，见 LICENSE/NOTICE/README 与源文件头。
+pub const COPYRIGHT_LINE: &str = "Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)";
+/// 免责声明与 LICENSE/NOTICE/第三方声明位置。
+pub const NO_WARRANTY_LINE: &str =
+    "NO WARRANTY. See LICENSE, NOTICE and THIRD_PARTY_NOTICES.md in the distribution/repository.";
 
 /// 完整参数集合；所有值保持原始字符串，参数映射由 `ConversionRequestFactory` 负责。
 #[derive(Debug, Clone, PartialEq, Eq, Parser)]
@@ -246,9 +258,15 @@ where
     })
 }
 
-/// `--version` 输出：与 `cli/version.txt` 一致，仅版本串一行（值由 build.rs 注入，非金样值）。
+/// `--version` 输出：首行版本号（值由 build.rs 注入，非金样值），后接 GPLNC-1.0 法律告示。
 pub fn version_text() -> String {
-    imewl_core::VERSION.to_string()
+    format!(
+        "{}\n{}\n{}\n{}",
+        imewl_core::VERSION,
+        LICENSE_NAME,
+        COPYRIGHT_LINE,
+        NO_WARRANTY_LINE
+    )
 }
 
 /// `--help` 输出：与参考 CLI 的契约金样逐字节一致。

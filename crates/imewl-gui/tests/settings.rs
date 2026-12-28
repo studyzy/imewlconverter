@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 任务 6.3 配置持久化与对话框状态模型单元测试：`lib.rs` 接线完成前用 `#[path]` 直接包含源码。
 //! 所有写操作都落在隔离的临时目录，绝不写真实用户配置目录。
 
@@ -11,12 +15,12 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use directories::ProjectDirs;
 use imewl_app::request_factory::{ConversionRequestFactory, RankGenerator, RequestParams};
 use imewl_core::model::ChineseConversionMode;
 use imewl_core::options::FilterConfig;
 use imewl_core::request::ConversionRequest;
 use serde_json::Value;
+#[allow(unused_imports)]
 use settings::{
     CHINESE_CONVERSION_LABELS, CONFIG_APPLICATION, CONFIG_FILE_NAME, CONFIG_ORGANIZATION,
     CONFIG_QUALIFIER, DEFAULT_FIXED_RANK, GuiSettings, LlmSettings, MASK_LEN, MASKED_KEY,
@@ -100,9 +104,8 @@ fn custom_settings() -> GuiSettings {
 }
 
 #[test]
-fn config_dir_resolution_uses_directories_and_fixed_file_name() {
-    let expected = ProjectDirs::from(CONFIG_QUALIFIER, CONFIG_ORGANIZATION, CONFIG_APPLICATION)
-        .map(|dirs| dirs.config_dir().to_path_buf());
+fn config_dir_resolution_uses_platform_env_and_fixed_file_name() {
+    let expected = expected_config_dir_from_env();
     assert_eq!(config_dir(), expected);
     assert_eq!(
         config_path(),
@@ -120,6 +123,45 @@ fn config_dir_resolution_uses_directories_and_fixed_file_name() {
             path.file_name().and_then(|n| n.to_str()),
             Some(CONFIG_FILE_NAME)
         );
+    }
+}
+
+fn expected_config_dir_from_env() -> Option<PathBuf> {
+    #[cfg(target_os = "windows")]
+    {
+        let base = std::env::var_os("APPDATA")
+            .filter(|value| !value.is_empty())
+            .or_else(|| std::env::var_os("LOCALAPPDATA").filter(|value| !value.is_empty()))?;
+        Some(
+            PathBuf::from(base)
+                .join(CONFIG_ORGANIZATION)
+                .join(CONFIG_APPLICATION)
+                .join("config"),
+        )
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let home = std::env::var_os("HOME").filter(|value| !value.is_empty())?;
+        Some(
+            PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+                .join(format!(
+                    "{CONFIG_QUALIFIER}.{CONFIG_ORGANIZATION}.{CONFIG_APPLICATION}"
+                )),
+        )
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        let xdg = std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute());
+        let base = match xdg {
+            Some(path) => path,
+            None => PathBuf::from(std::env::var_os("HOME").filter(|value| !value.is_empty())?)
+                .join(".config"),
+        };
+        Some(base.join(CONFIG_APPLICATION.to_ascii_lowercase()))
     }
 }
 

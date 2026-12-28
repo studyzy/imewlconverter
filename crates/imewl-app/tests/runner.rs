@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 任务 5.4 契约测试：退出码 0–4、`--json` 进度静默、终端判定、`--verbose`、
 //! `IMEWL_DEBUG`、环境变量与 `--list-formats` 双模式。
 //!
@@ -269,7 +273,7 @@ fn help_version_and_legacy_migration_use_their_exit_codes() {
 
     let version = execute(&["--version"], false, false, |_, _| unreachable!());
     assert_eq!(version.code, ExitCodes::SUCCESS);
-    assert_eq!(version.stdout, format!("{}\n", imewl_core::VERSION));
+    assert_eq!(version.stdout, format!("{}\n", cli::version_text()));
 
     let legacy = execute(&["-i:scel", "in.scel"], false, false, |_, _| unreachable!());
     assert_eq!(legacy.code, ExitCodes::USAGE_ERROR);

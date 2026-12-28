@@ -236,6 +236,11 @@ jobs:
       - package-macos
 
     steps:
+      - name: Checkout legal notices
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
       - name: Download all artifacts
         uses: actions/download-artifact@v8
         with:
@@ -249,6 +254,7 @@ jobs:
           mkdir -p release-assets
           find artifacts -type f \( -name "*.zip" -o -name "*.tar.gz" \) \
             -exec cp {} release-assets/ \;
+          cp LICENSE NOTICE THIRD_PARTY_NOTICES.md release-assets/
           ls -lh release-assets/
 
       - name: Download changelog
@@ -257,11 +263,27 @@ jobs:
           name: changelog
           path: .
 
+      - name: Prepare release body with Corresponding Source
+        env:
+          RELEASE_REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_COMMIT: ${{ github.sha }}
+        run: |
+          {
+            cat CHANGELOG.txt
+            printf '\n\n---\n\n## Corresponding Source\n\n'
+            printf 'Corresponding Source for this release is available from the repository and tag/commit below:\n\n'
+            printf -- '- Repository: https://github.com/%s\n' "$RELEASE_REPOSITORY"
+            printf -- '- Tag: https://github.com/%s/tree/%s\n' "$RELEASE_REPOSITORY" "$RELEASE_TAG"
+            printf -- '- Commit: https://github.com/%s/commit/%s\n' "$RELEASE_REPOSITORY" "$RELEASE_COMMIT"
+            printf '\nRelease assets also include LICENSE, NOTICE, and THIRD_PARTY_NOTICES.md.\n'
+          } > RELEASE_BODY.md
+
       - name: Create Release
         uses: ncipollo/release-action@v1
         with:
           artifacts: "release-assets/*"
-          bodyFile: CHANGELOG.txt
+          bodyFile: RELEASE_BODY.md
           token: ${{ secrets.GITHUB_TOKEN }}
           draft: false
           prerelease: ${{ contains(github.ref_name, 'alpha') || contains(github.ref_name, 'beta') || contains(github.ref_name, 'rc') }}

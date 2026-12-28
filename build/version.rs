@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 共享版本计算（任务 2.3）。
 //!
 //! 各 crate 的 `build.rs` 通过 `#[path = "../../build/version.rs"] mod version;` 引入本文件并

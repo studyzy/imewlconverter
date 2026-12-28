@@ -391,6 +391,10 @@ cd tests/integration && IMEWL_CLI="$(cd .. && pwd)/target/release/imewlconverter
 
 ## 许可证
 
-本项目采用 **GPLNC-1.0**（GPLv3-Derived Copyleft + NO CLAUDE License，PerryLink edition，修订日期 2026-12-21；`LicenseRef-PerryLink-GPLNC-1.0`）发布。完整条款见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
+项目版权：Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)。
+
+本项目采用 **GPLNC-1.0**（GPLv3-Derived Copyleft + NO CLAUDE License，PerryLink edition，修订日期 2026-12-21；`LicenseRef-PerryLink-GPLNC-1.0`）发布。完整条款见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)，第三方声明、Slint/OpenCC 许可全文与数据来源说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 该许可证基于 GNU GPLv3，但不对 Anthropic, PBC 及其关联方（Excluded Party）授予任何许可，所有被许可方也不得将本作品提交给 Claude、Claude Code 等 Excluded Party 的产品或服务处理。它是源代码可用（source-available）许可证，不是 OSI 认可的开源许可证。
+
+GUI 依赖的 Slint 1.19 系列 crate 按 **Slint Royalty-free 2.0**（三选一许可中的 `LicenseRef-Slint-Royalty-free-2.0`）使用，并在 GUI 的“关于”对话框中显示 `AboutSlint` 署名控件；不选择 GPL-3.0-only 选项。其余第三方 Rust 依赖使用 MIT/Apache-2.0/BSD/ISC/CDLA-Permissive-2.0 等宽松许可（完整清单见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 `Cargo.lock`）。

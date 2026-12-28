@@ -49,5 +49,10 @@ Options:
   --version                              Show version information
   -?, -h, --help                         Show help and usage information
 
+License:
+  GPLNC-1.0 (PerryLink edition, revised 2026-12-21)
+  Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+  NO WARRANTY. See LICENSE, NOTICE and THIRD_PARTY_NOTICES.md in the distribution/repository.
+
 
 

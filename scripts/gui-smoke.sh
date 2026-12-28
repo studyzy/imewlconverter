@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+# Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+# Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+# See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 # ============================================================================
 # Slint GUI 跨平台冒烟脚本（OpenSpec 变更 rewrite-in-rust 任务 6.8）
 # ============================================================================

@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+# Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+# Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+# See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 # 测试辅助函数库
 # 用途：提供词库转换集成测试所需的核心功能函数
 # 包括：转换器调用、文件比较、错误处理等

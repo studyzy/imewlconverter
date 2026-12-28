@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! Slint 主窗口的状态模型（任务 6.1）：纯逻辑、无 UI 依赖，可无头测试。
 //!
 //! 数据来自 `imewl-app` 共享服务：`output::json_formats()` 提供按 `sort_order`

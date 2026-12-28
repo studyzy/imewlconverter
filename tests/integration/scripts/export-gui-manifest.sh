@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+# Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+# Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+# See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 # 导出 GUI 等价性测试的用例清单（gui-manifest.json）。
 #
 # 数据源：lib/yaml-parser.sh 的 extract_test_cases_simple，直接消费 14 字段 US(0x1F)

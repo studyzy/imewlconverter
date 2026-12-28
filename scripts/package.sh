@@ -1,5 +1,8 @@
 #!/bin/bash
-
+# SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+# Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+# Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+# See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 # 跨平台发布产物打包统一入口（任务 6.7）
 # 使用方法: bash scripts/package.sh <target-triple> <cargo-target-dir>/release <dist-dir>
 # 例如: bash scripts/package.sh x86_64-unknown-linux-gnu target/x86_64-unknown-linux-gnu/release dist
@@ -12,13 +15,13 @@
 #   2. 否则读取 cargo build script 输出 <release-dir>/build/*/output 中的
 #      cargo:rustc-env=IMEWL_VERSION=...，即 build/version.rs 注入二进制的值。
 #
-# 产物：
+# 产物（每个归档根目录均包含 LICENSE、NOTICE、THIRD_PARTY_NOTICES.md）：
 #   *-pc-windows-*    imewlconverter-<version>-<target>.zip
-#                     （imewlconverter.exe + imewlconverter-gui.exe）
+#                     （imewlconverter.exe + imewlconverter-gui.exe + 法律文件）
 #   *-unknown-linux-* imewlconverter-<version>-<target>.tar.gz
-#                     （imewlconverter + imewlconverter-gui）
-#   *-apple-darwin    imewlconverter-<version>-<target>-cli.tar.gz（imewlconverter）
-#                     imewlconverter-gui-<version>-<target>.zip（<app-name>.app）
+#                     （imewlconverter + imewlconverter-gui + 法律文件）
+#   *-apple-darwin    imewlconverter-<version>-<target>-cli.tar.gz（imewlconverter + 法律文件）
+#                     imewlconverter-gui-<version>-<target>.zip（<app-name>.app，法律文件在 Contents/Resources）
 
 set -e
 
@@ -32,6 +35,7 @@ usage() {
 
 TARGET="$1"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 RELEASE_DIR="$(cd "$2" && pwd)"
 DIST_DIR="$(mkdir -p "$3" && cd "$3" && pwd)"
 
@@ -65,6 +69,33 @@ require_cmd() {
     fi
 }
 
+LEGAL_FILES=(LICENSE NOTICE THIRD_PARTY_NOTICES.md)
+
+copy_legal_files() {
+    local dest="$1" file
+    for file in "${LEGAL_FILES[@]}"; do
+        require_file "$PROJECT_ROOT/$file"
+        cp "$PROJECT_ROOT/$file" "$dest/$file"
+    done
+}
+
+verify_archive_entries() {
+    local archive="$1" list_cmd="$2"; shift 2
+    local entries file
+    case "$list_cmd" in
+        zip) require_cmd unzip; entries="$(unzip -Z1 "$archive")" ;;
+        tar) entries="$(tar -tzf "$archive" | sed 's|^\./||')" ;;
+        *) echo "错误: 未知归档校验方式: $list_cmd"; exit 1 ;;
+    esac
+    for file in "$@"; do
+        if ! printf '%s\n' "$entries" | grep -Fxq "$file"; then
+            echo "错误: 归档 $archive 缺少法律文件 $file"
+            exit 1
+        fi
+    done
+    echo "已校验法律文件: $(basename "$archive") 包含 LICENSE / NOTICE / THIRD_PARTY_NOTICES.md"
+}
+
 VERSION="$(resolve_version)"
 if [ -z "$VERSION" ]; then
     echo "错误: 无法确定构建版本。请设置 IMEWL_VERSION，或传入含 cargo build/*/output 的 release 目录"
@@ -87,8 +118,10 @@ case "$TARGET" in
         require_file "$RELEASE_DIR/$GUI"
         mkdir -p "$STAGE/bin"
         cp "$RELEASE_DIR/$CLI" "$RELEASE_DIR/$GUI" "$STAGE/bin/"
+        copy_legal_files "$STAGE/bin"
         ARCHIVE="$DIST_DIR/imewlconverter-$VERSION-$TARGET.zip"
-        (cd "$STAGE/bin" && zip -q -r "$ARCHIVE" "$CLI" "$GUI")
+        (cd "$STAGE/bin" && zip -q -r "$ARCHIVE" "$CLI" "$GUI" "${LEGAL_FILES[@]}")
+        verify_archive_entries "$ARCHIVE" zip "${LEGAL_FILES[@]}"
         ARCHIVES+=("$ARCHIVE")
         ;;
     *-unknown-linux-*)
@@ -100,8 +133,10 @@ case "$TARGET" in
         mkdir -p "$STAGE/bin"
         cp "$RELEASE_DIR/$CLI" "$RELEASE_DIR/$GUI" "$STAGE/bin/"
         chmod +x "$STAGE/bin/$CLI" "$STAGE/bin/$GUI"
+        copy_legal_files "$STAGE/bin"
         ARCHIVE="$DIST_DIR/imewlconverter-$VERSION-$TARGET.tar.gz"
-        tar -czf "$ARCHIVE" -C "$STAGE/bin" "$CLI" "$GUI"
+        tar -czf "$ARCHIVE" -C "$STAGE/bin" "$CLI" "$GUI" "${LEGAL_FILES[@]}"
+        verify_archive_entries "$ARCHIVE" tar "${LEGAL_FILES[@]}"
         ARCHIVES+=("$ARCHIVE")
         ;;
     *-apple-darwin)
@@ -114,14 +149,19 @@ case "$TARGET" in
         mkdir -p "$STAGE/bin" "$STAGE/app"
         cp "$RELEASE_DIR/$CLI" "$STAGE/bin/"
         chmod +x "$STAGE/bin/$CLI"
+        copy_legal_files "$STAGE/bin"
         CLI_ARCHIVE="$DIST_DIR/imewlconverter-$VERSION-$TARGET-cli.tar.gz"
-        tar -czf "$CLI_ARCHIVE" -C "$STAGE/bin" "$CLI"
+        tar -czf "$CLI_ARCHIVE" -C "$STAGE/bin" "$CLI" "${LEGAL_FILES[@]}"
+        verify_archive_entries "$CLI_ARCHIVE" tar "${LEGAL_FILES[@]}"
         ARCHIVES+=("$CLI_ARCHIVE")
 
         IMEWL_VERSION="$VERSION" bash "$SCRIPT_DIR/create-app-bundle.sh" \
             "$RELEASE_DIR" "$APP_NAME" "$STAGE/app"
         GUI_ARCHIVE="$DIST_DIR/imewlconverter-gui-$VERSION-$TARGET.zip"
         (cd "$STAGE/app" && zip -q -r "$GUI_ARCHIVE" "$APP_NAME.app")
+        APP_LEGAL_FILES=()
+        for file in "${LEGAL_FILES[@]}"; do APP_LEGAL_FILES+=("$APP_NAME.app/Contents/Resources/$file"); done
+        verify_archive_entries "$GUI_ARCHIVE" zip "${APP_LEGAL_FILES[@]}"
         ARCHIVES+=("$GUI_ARCHIVE")
         ;;
     *)

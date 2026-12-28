@@ -213,6 +213,14 @@ CLI 通过 `--filter` 参数启用过滤：`-f "len:2-10|rm:eng|rm:num"`
 - **禁止 GUI 内联格式识别/请求组装/预览截断**（统一用 `imewl-app` 的 FormatDetectionService / ConversionRequestFactory / PreviewService——历史上三端各写一份已导致 macOS 识别 Bug）
 - **禁止 CLI 输出契约随意变更**（退出码 0-4 与 --json schema 见 `docs/MIGRATION.md`；变更必须同步基线测试 `tests/integration/cli-baseline.sh`）
 - **禁止新增 `static mut` / 静态可变字典/集合**（码表数据一律走 `imewl-codedata` 的 `OnceLock` 只读表）
+- **禁止移除或绕过 No-Claude 条款**：贡献者不得将本作品提交给 Claude、Claude Code、Anthropic 产品或任何 Excluded Party；详见 `LICENSE`/`NOTICE` 与 `.github/workflows/reject-claude.yml`
+- **禁止引入与 GPLNC-1.0 不兼容的依赖/素材**（如 MPL-2.0、GPL-only；Slint 固定选择 `LicenseRef-Slint-Royalty-free-2.0` 并保留 `AboutSlint` 署名）
+
+### 许可证与源文件头
+
+- 所有受跟踪源码/脚本（`.rs`、`.sh`、`.ps1`、`.slint`）必须包含统一文件头：`SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0`、项目版权行 `Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)`，以及指向 `LICENSE`/`NOTICE` 的许可说明；`#!` shebang 必须保持第一行。
+- 新增文件提交前用 `git ls-files '*.rs' '*.sh' '*.ps1' '*.slint'` 逐个检查，不得出现缺少许可证头的新文件；Rust 文件头置于模块文档注释/内部属性之前。
+- 修改/新增第三方依赖或素材时同步更新 `THIRD_PARTY_NOTICES.md`、`docs/data-assets.md`；发布打包必须包含 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`。
 
 ### 依赖与共享方式（替代旧 DI 容器）
 

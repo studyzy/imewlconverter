@@ -1,5 +1,8 @@
 #!/bin/bash
-
+# SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+# Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+# Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+# See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 # 为 macOS .app 生成应用图标（任务 6.7）
 # 使用方法: bash scripts/create-icon.sh [output-icns-path]
 # 缺省输出到 <repo>/assets/AppIcon.icns；由 create-app-bundle.sh 在图标缺失时调用。

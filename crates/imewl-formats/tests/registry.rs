@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 格式注册表元数据契约测试：对照任务 1.3 的 `--list-formats --json` 金样。
 //! 骨架阶段 `lib.rs` 尚未声明模块，故用 `#[path]` 直接引入源文件，避免改动主线程文件。
 

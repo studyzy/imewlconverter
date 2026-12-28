@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! CLI 装配层：`CliArgs` → `ConversionRequest` → 格式索引 → `ConversionPipeline`。
 //!
 //! 格式实现按 ID 建索引去重，优先级 `special_formats > binary_formats > text_formats`；

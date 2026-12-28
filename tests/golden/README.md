@@ -86,6 +86,8 @@ JSON 为 `schema=1`、`ok=true`、`importFormats`/`exportFormats` 的 pretty JSO
 
 人读错误固定为两行：`错误: <消息>` + `使用 --help 查看帮助信息`。`cli/legacy-migration.txt` 含旧/新参数对照表与 `MIGRATION.md` 指引。
 
+> GPLNC-1.0 合规扩展（2026-12-28）：`cli/help.txt` 与 `cli/version.txt` 在参考 CLI 文本基础上追加了项目版权行、GPLNC-1.0 名称、NO WARRANTY 免责声明及 LICENSE/NOTICE/THIRD_PARTY_NOTICES.md 位置；`cli/version.txt` 首行仍为参考版本号占位（实际输出首行由构建注入）。
+
 ### 双拼（`shuangpin/`）
 
 - `shuangpin/input.txt`：本次采集手写的小夹具（纯数据，2 行 `你好,ni'hao,1` / `中国,zhong'guo,2`），用于规范样例。

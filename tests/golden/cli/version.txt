@@ -1,1 +1,4 @@
 3.7.1-dev.21+8ee0c9b69eefa314546c3e46bfef39fb3bb74dc4
+GPLNC-1.0 (PerryLink edition, revised 2026-12-21)
+Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+NO WARRANTY. See LICENSE, NOTICE and THIRD_PARTY_NOTICES.md in the distribution/repository.

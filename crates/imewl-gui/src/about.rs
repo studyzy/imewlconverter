@@ -1,9 +1,15 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 帮助、关于、官网/捐赠入口与 GUI 二进制命令行分流（任务 6.6）。
 //!
 //! 纯逻辑、无显示环境依赖：版本号与 CLI `--version` 共用 `imewl_core::VERSION`，
 //! 帮助文本复用 `imewl_app::cli::help_text()`，分流与入口信息可无头测试。
 
-use imewl_app::cli::version_text as cli_version_text;
+use imewl_app::cli::{
+    COPYRIGHT_LINE, LICENSE_NAME, NO_WARRANTY_LINE, version_text as cli_version_text,
+};
 
 /// 程序显示名，与主窗口标题一致。
 pub const APP_NAME: &str = "深蓝词库转换";
@@ -118,10 +124,10 @@ pub fn donate_text() -> String {
     "很高兴深蓝词库转换这个小工具能够帮助你，同时也感谢您的支持。\n您可以通过小额捐赠的方式支持这款小工具的开发工作。\n通过支付宝捐赠\n支付宝收款账户：曾毅 studyzy@163.com\n也可通过扫码捐赠:".to_string()
 }
 
-/// 关于对话框文本；版本必须出现在其中。
+/// 关于对话框文本；版本必须出现在其中，并包含 GPLNC-1.0 法律告示与第三方声明位置。
 pub fn about_text() -> String {
     format!(
-        "深蓝词库转换\n版本 {}\nCopyright © 2010-2026\n深蓝 http://studyzy.cnblogs.com\n随手写的一个词库转换小工具，支持主流的电脑和手机输入法，希望大家喜欢。\n有问题请联系我：studyzy@163.com\nGitHub: https://github.com/studyzy/imewlconverter",
+        "深蓝词库转换\n版本 {}\nCopyright © 2010-2026\n深蓝 http://studyzy.cnblogs.com\n随手写的一个词库转换小工具，支持主流的电脑和手机输入法，希望大家喜欢。\n有问题请联系我：studyzy@163.com\nGitHub: https://github.com/studyzy/imewlconverter\n\nLicense: {LICENSE_NAME}\nCopyright: {COPYRIGHT_LINE}\n{NO_WARRANTY_LINE}\nSlint is used under the Slint Royalty-free 2.0 license (see THIRD_PARTY_NOTICES.md).",
         display_version()
     )
 }

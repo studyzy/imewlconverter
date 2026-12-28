@@ -1,16 +1,20 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 任务 6.3：GUI 对话框状态模型与配置持久化（纯逻辑、无 UI 依赖，可无头单测）。
 //!
-//! 配置存到 `directories` 解析的平台用户配置目录中的 `settings.json`，重启后由
-//! [`GuiSettings::load`] 恢复。API Key 明文只存在于内存状态与磁盘 JSON；视图一律经
+//! 配置存到平台用户配置目录中的 `settings.json`（按平台环境变量推导，不引入第三方目录库），
+//! 重启后由 [`GuiSettings::load`] 恢复。API Key 明文只存在于内存状态与磁盘 JSON；视图一律经
 //! [`mask_api_key`] / [`LlmSettings::masked_key`] 掩码回显，`Debug`、`Display` 与
 //! 错误信息都不含明文 Key（视图侧用密码输入类型，见 `ui/llm-settings.slint`）。
 
+use std::ffi::OsString;
 use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use directories::ProjectDirs;
 use imewl_app::request_factory::{DEFAULT_LLM_ENDPOINT, DEFAULT_LLM_MODEL, RequestParams};
 use imewl_core::model::ChineseConversionMode;
 use imewl_core::options::FilterConfig;
@@ -18,7 +22,7 @@ use imewl_core::request::ConversionRequest;
 use imewl_core::word_rank::DEFAULT_RANK;
 use serde::{Deserialize, Serialize};
 
-/// `directories::ProjectDirs` 的三段标识，三平台使用同一套标识。
+/// 平台配置目录标识（保持与既有 `directories::ProjectDirs` 路径兼容的三段标识）。
 pub const CONFIG_QUALIFIER: &str = "cool";
 pub const CONFIG_ORGANIZATION: &str = "studyzy";
 pub const CONFIG_APPLICATION: &str = "imewlconverter";
@@ -34,10 +38,57 @@ pub const RANK_MODE_LABELS: [&str; 3] = ["默认词频", "固定词频（强制�
 /// 词频对话框「默认词频值」的初始值，与 `imewl-core` 补零值同源。
 pub const DEFAULT_FIXED_RANK: i32 = DEFAULT_RANK;
 
-/// 平台用户配置目录；解析失败时返回 None（如无 HOME 的极简环境）。
+/// 平台用户配置目录；解析失败时返回 None（如无 HOME/APPDATA 的极简环境）。
+///
+/// 不使用额外依赖，按平台约定从环境变量推导，并与既有 `directories::ProjectDirs` 路径兼容：
+/// - Linux/BSD：`XDG_CONFIG_HOME`（必须为绝对路径）否则 `$HOME/.config`，子目录 `imewlconverter`；
+/// - macOS：`$HOME/Library/Application Support/cool.studyzy.imewlconverter`；
+/// - Windows：`APPDATA`（缺失时回退 `LOCALAPPDATA`）下的 `studyzy\imewlconverter\config`。
 pub fn config_dir() -> Option<PathBuf> {
-    ProjectDirs::from(CONFIG_QUALIFIER, CONFIG_ORGANIZATION, CONFIG_APPLICATION)
-        .map(|dirs| dirs.config_dir().to_path_buf())
+    config_dir_from(|key| std::env::var_os(key))
+}
+
+fn config_dir_from<F>(lookup: F) -> Option<PathBuf>
+where
+    F: Fn(&str) -> Option<OsString>,
+{
+    #[cfg(target_os = "windows")]
+    {
+        let base = lookup("APPDATA")
+            .filter(|value| !value.is_empty())
+            .or_else(|| lookup("LOCALAPPDATA").filter(|value| !value.is_empty()))?;
+        Some(
+            PathBuf::from(base)
+                .join(CONFIG_ORGANIZATION)
+                .join(CONFIG_APPLICATION)
+                .join("config"),
+        )
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let home = lookup("HOME").filter(|value| !value.is_empty())?;
+        Some(
+            PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+                .join(format!(
+                    "{CONFIG_QUALIFIER}.{CONFIG_ORGANIZATION}.{CONFIG_APPLICATION}"
+                )),
+        )
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        let xdg_config_home = lookup("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute());
+        let base = match xdg_config_home {
+            Some(path) => path,
+            None => {
+                PathBuf::from(lookup("HOME").filter(|value| !value.is_empty())?).join(".config")
+            }
+        };
+        Some(base.join(CONFIG_APPLICATION.to_ascii_lowercase()))
+    }
 }
 
 pub fn config_path() -> Option<PathBuf> {
@@ -89,9 +140,9 @@ pub enum SettingsError {
 impl fmt::Display for SettingsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NoConfigDir => {
-                f.write_str("无法解析用户配置目录（directories::ProjectDirs 返回 None）")
-            }
+            Self::NoConfigDir => f.write_str(
+                "无法解析用户配置目录（缺少 HOME/XDG_CONFIG_HOME/APPDATA 等平台环境变量）",
+            ),
             Self::Read { path, message } => {
                 write!(f, "读取配置文件 {} 失败：{message}", path.display())
             }

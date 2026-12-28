@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 任务 5.2 契约测试：参数组合、legacy 金样、帮助/版本与解析失败退出码。
 //!
 //! 不改动 `lib.rs`，以 `#[path]` 引入源码模块（与仓库内其他契约测试一致）。
@@ -7,8 +11,8 @@
 mod cli;
 
 use cli::{
-    CliArgs, CliOutcome, LEGACY_MIGRATION_PROMPT, detect_legacy_args, help_text, parse_from,
-    version_text,
+    COPYRIGHT_LINE, CliArgs, CliOutcome, LEGACY_MIGRATION_PROMPT, LICENSE_NAME, NO_WARRANTY_LINE,
+    detect_legacy_args, help_text, parse_from, version_text,
 };
 use imewl_core::error::{ErrorCode, ExitCodes};
 
@@ -201,6 +205,12 @@ fn help_matches_reference_golden_byte_for_byte() {
     }
     assert!(text.contains("ImeWlConverterCmd"));
     assert!(text.contains("深蓝词库转换"));
+    assert!(text.contains(LICENSE_NAME), "帮助应含 GPLNC-1.0 法律告示");
+    assert!(text.contains(COPYRIGHT_LINE), "帮助应含项目版权行");
+    assert!(
+        text.contains(NO_WARRANTY_LINE),
+        "帮助应含免责声明与 LICENSE/NOTICE 位置"
+    );
     assert_eq!(run(&["--help"]).exit_code(), ExitCodes::SUCCESS);
     for flag in ["-h", "-?"] {
         assert!(
@@ -215,24 +225,30 @@ fn version_outputs_injected_version_in_golden_shape() {
     for flag in ["--version", "-v"] {
         match run(&[flag]) {
             CliOutcome::Version(text) => {
-                assert_eq!(text, imewl_core::VERSION);
+                let lines: Vec<&str> = text.lines().collect();
+                assert_eq!(lines.len(), GOLD_VERSION.lines().count());
+                assert_eq!(lines[0], imewl_core::VERSION);
                 assert!(
-                    text == "0.0.0"
-                        || text.split('.').count() == 4
-                        || text.starts_with("0.0.0-dev."),
-                    "版本由 build.rs 注入，应形如 X.Y.Z.0 或 0.0.0-dev.<n>.<sha>，实际 {text}"
+                    lines[0] == "0.0.0"
+                        || lines[0].split('.').count() == 4
+                        || lines[0].starts_with("0.0.0-dev."),
+                    "版本由 build.rs 注入，应形如 X.Y.Z.0 或 0.0.0-dev.<n>.<sha>，实际 {}",
+                    lines[0]
                 );
-                assert_eq!(
-                    format!("{text}\n").lines().count(),
-                    GOLD_VERSION.lines().count()
-                );
-                assert!(GOLD_VERSION.ends_with('\n'), "金样为单行版本串");
-                assert!(!text.contains(' '), "版本串不含程序名前缀");
+                assert!(!lines[0].contains(' '), "版本串不含程序名前缀");
+                assert_eq!(lines[1], LICENSE_NAME);
+                assert_eq!(lines[2], COPYRIGHT_LINE);
+                assert_eq!(lines[3], NO_WARRANTY_LINE);
+                assert_eq!(lines[1..], GOLD_VERSION.lines().skip(1).collect::<Vec<_>>());
             }
             other => panic!("{flag} 期望 Version，实际 {other:?}"),
         }
     }
-    assert_eq!(version_text(), imewl_core::VERSION);
+    let version = version_text();
+    assert!(version.starts_with(imewl_core::VERSION));
+    assert!(version.contains(LICENSE_NAME));
+    assert!(version.contains(COPYRIGHT_LINE));
+    assert!(version.contains(NO_WARRANTY_LINE));
     assert_eq!(run(&["--version"]).exit_code(), ExitCodes::SUCCESS);
 }
 

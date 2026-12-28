@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 输入格式自动识别：`FormatDetectionService`。
 //!
 //! 识别顺序：扩展名别名表 → 元数据扩展名最长匹配 → 前 5 行文本内容嗅探。

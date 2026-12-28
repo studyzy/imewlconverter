@@ -1,7 +1,11 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 // 深蓝词库转换 · 全部模态对话框。
 // 通过 import 复用 widgets.slint 的主题、控件与弹窗外壳；属性名与回调名与 main-window.slint 绑定一致。
 
-import { ScrollView } from "std-widgets.slint";
+import { ScrollView, AboutSlint } from "std-widgets.slint";
 import {
     Theme, ControlRow, Panel, SectionTitle, FieldLabel, HintText,
     AppButton, AppTextBox, AppComboBox, AppCheckBox, AppRadioButton,
@@ -1167,7 +1171,7 @@ export component AboutDialog inherits DialogCard {
     title: "关于 深蓝词库转换";
     badge-logo: true;
     card-w: 580px;
-    card-h: 360px;
+    card-h: 500px;
 
     VerticalLayout {
         padding: 0px;
@@ -1196,6 +1200,16 @@ export component AboutDialog inherits DialogCard {
                     wrap: word-wrap;
                     horizontal-alignment: left;
                     vertical-alignment: center;
+                }
+            }
+
+            Rectangle { height: 10px; }
+
+            HorizontalLayout {
+                alignment: center;
+                AboutSlint {
+                    width: 260px;
+                    height: 108px;
                 }
             }
 

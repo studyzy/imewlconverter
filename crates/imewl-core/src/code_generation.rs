@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 编码生成器、目标编码类型推断、多字词规则与编码后处理。
 //!
 //! 全部码表查询走 `imewl_codedata` 的只读内嵌表；本模块只持有由这些表派生出的

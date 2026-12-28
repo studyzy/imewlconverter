@@ -2,6 +2,8 @@
 name = "imewl-gui"
 version.workspace = true
 edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
 
 [[bin]]
 name = "imewlconverter-gui"
@@ -14,7 +16,6 @@ imewl-formats.workspace = true
 slint.workspace = true
 i-slint-common.workspace = true
 rfd.workspace = true
-directories.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 serde.workspace = true

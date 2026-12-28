@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 任务 6.6 单元测试：参数分流、AttachConsole 回退、版本一致性与帮助/关于/官网/捐赠入口。
 //! 本机无显示环境，故只覆盖纯逻辑，不实例化窗口、不启动事件循环。
 
@@ -58,11 +62,19 @@ fn non_windows_attach_always_succeeds() {
 fn about_version_matches_cli_version_and_build_injection() {
     assert_eq!(about::version(), imewl_core::VERSION);
     assert_eq!(about::version_text(), imewl_app::cli::version_text());
-    assert_eq!(about::version_text(), imewl_core::VERSION);
+    let version_text = about::version_text();
+    assert!(version_text.starts_with(imewl_core::VERSION));
+    assert!(version_text.contains(imewl_app::cli::LICENSE_NAME));
+    assert!(version_text.contains(imewl_app::cli::COPYRIGHT_LINE));
+    assert!(version_text.contains(imewl_app::cli::NO_WARRANTY_LINE));
     let text = about::about_text();
     assert!(text.contains(APP_NAME));
     assert!(text.contains(&about::display_version()));
     assert!(text.contains("github.com/studyzy/imewlconverter"));
+    assert!(text.contains(imewl_app::cli::LICENSE_NAME));
+    assert!(text.contains(imewl_app::cli::COPYRIGHT_LINE));
+    assert!(text.contains(imewl_app::cli::NO_WARRANTY_LINE));
+    assert!(text.contains("THIRD_PARTY_NOTICES.md"));
     assert_eq!(
         about::window_title(),
         format!("{APP_NAME} {}", about::display_version())
@@ -105,6 +117,17 @@ fn gui_binary_delegates_cli_help() {
         String::from_utf8(output.stdout).expect("stdout 非 UTF-8"),
         imewl_app::cli::help_text()
     );
+}
+
+#[test]
+fn about_dialog_exposes_about_slint_attribution() {
+    let dialogs = include_str!("../ui/dialogs.slint");
+    assert!(
+        dialogs.contains("AboutSlint"),
+        "Slint Royalty-free 2.0 要求显示 AboutSlint"
+    );
+    assert!(dialogs.contains("std-widgets.slint"));
+    assert!(dialogs.contains("export component AboutDialog"));
 }
 
 #[test]

@@ -46,7 +46,7 @@ COLOR_CYAN := \033[36m
         build build-all build-release build-cli build-cli-release build-target \
         test test-release lint format integration-test gui-equivalence-test \
         run-cmd run-gui run-mac \
-        package package-all app-mac \
+        package package-all app-mac verify-package \
         clean clean-all version info
 
 .DEFAULT_GOAL := help
@@ -217,7 +217,12 @@ run-mac: run-gui
 package: build-target
 	@mkdir -p $(DIST_DIR)
 	@bash $(PACKAGE_SCRIPT) $(PACKAGE_TRIPLE) $(RELEASE_DIR) $(DIST_DIR)
+	@$(MAKE) --no-print-directory verify-package DIST_DIR=$(DIST_DIR)
 	@echo "$(COLOR_GREEN)Packaging completed: $(DIST_DIR)$(COLOR_RESET)"
+
+## verify-package: Verify every archive in DIST_DIR contains LICENSE/NOTICE/THIRD_PARTY_NOTICES.md
+verify-package:
+	@set -e; 	for archive in $(DIST_DIR)/*.tar.gz; do 		[ -e "$$archive" ] || continue; 		for f in LICENSE NOTICE THIRD_PARTY_NOTICES.md; do 			tar -tzf "$$archive" | sed 's|^\./||' | grep -Fxq "$$f" || { echo "错误: $$archive 缺少 $$f"; exit 1; }; 		done; 	done; 	for archive in $(DIST_DIR)/*.zip; do 		[ -e "$$archive" ] || continue; 		for f in LICENSE NOTICE THIRD_PARTY_NOTICES.md; do 			unzip -Z1 "$$archive" | grep -Eq "(^|/)$$f$$" || { echo "错误: $$archive 缺少 $$f"; exit 1; }; 		done; 	done; 	echo "打包归档法律文件校验通过（LICENSE / NOTICE / THIRD_PARTY_NOTICES.md）"
 
 ## package-all: Alias of package (set TARGET=<triple> to cross-build)
 package-all: package

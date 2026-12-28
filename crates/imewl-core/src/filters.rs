@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 词条过滤器与替换变换：由 `FilterConfig` 注册式装配出 `FilterPipeline`。
 //!
 //! 装配清单对应参考实现的 `DefaultFilterModules.Create()` 顺序（9 个模块）；

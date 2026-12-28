@@ -49,10 +49,10 @@ Windows PE 版本资源属于任务 8.4 验证范围，本次打包脚本不实�
 
 | target | 压缩包 | 内容 |
 |---|---|---|
-| `*-pc-windows-*` | `imewlconverter-<version>-<target>.zip` | `imewlconverter.exe`、`imewlconverter-gui.exe` |
-| `*-unknown-linux-*` | `imewlconverter-<version>-<target>.tar.gz` | `imewlconverter`、`imewlconverter-gui`（CLI 压缩包同时含 GUI 二进制） |
-| `*-apple-darwin` | `imewlconverter-<version>-<target>-cli.tar.gz` | `imewlconverter` |
-| `*-apple-darwin` | `imewlconverter-gui-<version>-<target>.zip` | `<app-name>.app`（默认 `深蓝词库转换.app`） |
+| `*-pc-windows-*` | `imewlconverter-<version>-<target>.zip` | `imewlconverter.exe`、`imewlconverter-gui.exe`、`LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md` |
+| `*-unknown-linux-*` | `imewlconverter-<version>-<target>.tar.gz` | `imewlconverter`、`imewlconverter-gui`（CLI 压缩包同时含 GUI 二进制）、`LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md` |
+| `*-apple-darwin` | `imewlconverter-<version>-<target>-cli.tar.gz` | `imewlconverter`、`LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md` |
+| `*-apple-darwin` | `imewlconverter-gui-<version>-<target>.zip` | `<app-name>.app`（默认 `深蓝词库转换.app`；`Contents/Resources/` 含 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`） |
 
 压缩包名含 target，矩阵中 Windows x86/x64/arm64、Linux x64/arm64、macOS x64/arm64 互不冲突，
 workflow 的 `dist/*` 上传与 `release-assets/*.zip|*.tar.gz` 汇总无需硬编码产物名。
@@ -70,10 +70,14 @@ bash scripts/create-app-bundle.sh target/aarch64-apple-darwin/release "深蓝词
 
 ```
 <app-name>.app/Contents/
-├── Info.plist          # CFBundleVersion / CFBundleShortVersionString 由构建版本生成
+├── Info.plist          # CFBundleVersion / CFBundleShortVersionString 由 IMEWL_VERSION 生成
 ├── PkgInfo             # APPL????
 ├── MacOS/imewlconverter-gui   # 可执行文件（+x）
-└── Resources/AppIcon.icns     # 图标存在时
+└── Resources/
+    ├── AppIcon.icns            # 图标存在时
+    ├── LICENSE                 # GPLNC-1.0 全文
+    ├── NOTICE                  # GPLNC 附属 NOTICE / MITNC-1.0
+    └── THIRD_PARTY_NOTICES.md  # Slint / OpenCC 等第三方声明
 ```
 
 图标路径由 `IMEWL_APP_ICON` 指定，缺省为仓库根 `assets/AppIcon.icns`；文件缺失时调用
@@ -86,6 +90,7 @@ bash scripts/create-app-bundle.sh target/aarch64-apple-darwin/release "深蓝词
 - 三平台统一入口：`bash scripts/package.sh "${{ matrix.target }}" "target/${{ matrix.target }}/release" dist`；
 - `package.sh` 按 target 判定压缩包类型与命名并输出到 `dist/`（Windows/Linux 单包含 CLI 与 GUI；
   macOS 输出 CLI 压缩包 + GUI `.app` 压缩包）；
-- workflow 用 `path: dist/*` 上传，不硬编码产物名；
+- workflow 用 `path: dist/*` 上传，不硬编码产物名；Release 资产同时分发 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`，并在正文提供对应源码仓库/tag/commit 地址；
+- `package.sh` 生成归档后自动校验其内包含 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`（`.app` 为 `Contents/Resources/` 下），缺失即失败；
 - Windows x86 软件渲染、平台 runner 选择、changelog 与 Release 创建均由 workflow/构建配置负责，
   打包脚本不参与；版本校验发生在 `build.rs`，打包脚本只读已构建的版本值。

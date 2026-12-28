@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 补齐方向回归测试：`bdpybin` / `sgpybin` / `jdmb` 导入与 `sgpybin` 导出。
 //!
 //! 夹具从 `data/fixtures/` 按字节读取，覆盖真实文件导入、导出→再导入往返、

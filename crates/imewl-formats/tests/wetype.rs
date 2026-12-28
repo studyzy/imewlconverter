@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! WeType 目录型 LevelDB 格式测试：用临时目录构造合成库，覆盖编解码、路径解析、
 //! merge/replace、备份、锁冲突与进程保护，不依赖真实微信输入法数据目录。
 //!

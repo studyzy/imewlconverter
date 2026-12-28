@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! XML 格式：微软拼音 `mspy`（带命名空间前缀）、Mac 简体拼音 `plist`（XML plist）。
 //!
 //! 写入用 `quick-xml` 按期望节点顺序/命名空间序列化，以便与金样逐字节比对。

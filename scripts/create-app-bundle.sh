@@ -1,5 +1,8 @@
 #!/bin/bash
-
+# SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+# Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+# Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+# See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 # 创建 macOS .app 包（任务 6.7）
 # 使用方法: bash scripts/create-app-bundle.sh <release-dir> <app-name> <output-dir>
 # 例如: bash scripts/create-app-bundle.sh target/aarch64-apple-darwin/release "深蓝词库转换" dist/app
@@ -76,6 +79,15 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$GUI" "$MACOS_DIR/imewlconverter-gui"
 chmod +x "$MACOS_DIR/imewlconverter-gui"
 printf 'APPL????' > "$CONTENTS_DIR/PkgInfo"
+
+# GPLNC-1.0 分发义务：LICENSE/NOTICE/第三方声明随 .app 放进 Contents/Resources
+for legal in LICENSE NOTICE THIRD_PARTY_NOTICES.md; do
+    if [ ! -f "$PROJECT_ROOT/$legal" ]; then
+        echo "错误: 缺少法律文件 $PROJECT_ROOT/$legal"
+        exit 1
+    fi
+    cp "$PROJECT_ROOT/$legal" "$RESOURCES_DIR/$legal"
+done
 
 # 图标：优先使用指定/仓库内图标，缺失时尝试用 create-icon.sh 生成（仅 macOS 有 sips/iconutil）
 ICON_FILE="${IMEWL_APP_ICON:-$PROJECT_ROOT/assets/AppIcon.icns}"

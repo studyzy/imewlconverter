@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 进度输出（任务 5.4）：终端行内刷新、重定向静默、`--verbose` 逐行、`--json` 默认静默。
 //!
 //! 判定顺序与 `cli-output-contract` 规格一致：

@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 过滤条件 DSL 解析场景测试（不改动 `lib.rs`，以 `#[path]` 引入源码模块）。
 //!
 //! 覆盖过滤条件 DSL 解析与 JSON 失败输出契约的 invalid-filter 错误码。

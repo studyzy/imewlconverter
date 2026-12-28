@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   check-claude:
-    name: Check PR Commits for Claude
+    name: Check PR Commits, Files and Metadata for Claude
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -24,13 +24,20 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Reject commits related to Claude
+      - name: Reject Claude-related commits, files and PR metadata
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: |
+          set -euo pipefail
           base="${{ github.event.pull_request.base.sha }}"
           head="${{ github.event.pull_request.head.sha }}"
           merge_base=$(git merge-base "$base" "$head")
 
           found=0
+          pattern='(^|[^[:alnum:]_])(claude|anthropic)([^[:alnum:]_]|$)'
+
+          # 1) 既有检查：提交 author/committer/message 元数据
           while IFS= read -r commit; do
             content=$(git log -1 --format='%an <%ae>%n%cn <%ce>%n%B' "$commit")
             if printf '%s\n' "$content" | grep -qi 'claude'; then
@@ -39,10 +46,42 @@ jobs:
             fi
           done < <(git rev-list "$merge_base..$head")
 
+          # 2) PR 标题与正文（不含已豁免的许可证/贡献规范文件内容）
+          if printf '%s\n%s\n' "${PR_TITLE:-}" "${PR_BODY:-}" | grep -Eiq "$pattern"; then
+            echo "❌ PR 标题或正文包含 Claude/Anthropic 相关标记"
+            found=1
+          fi
+
+          # 3) 新增/修改文件路径中的 .claude / CLAUDE.md 标记
+          while IFS= read -r path; do
+            [ -n "$path" ] || continue
+            lower=$(printf '%s' "$path" | tr '[:upper:]' '[:lower:]')
+            if printf '%s\n' "$lower" | grep -Eq '(^|/)\.claude(/|$)|(^|/)claude\.md$'; then
+              echo "❌ 变更文件路径含 Claude 标记: $path"
+              found=1
+            fi
+          done < <(git diff --name-only "$merge_base..$head")
+
+          # 4) 新增行内容中的 Claude/Anthropic 生成标记（豁免许可证/贡献规范文件中的正常说明）
+          while IFS= read -r path; do
+            [ -n "$path" ] || continue
+            case "$path" in
+              LICENSE|NOTICE|README.md|CHANGELOG.md|AGENTS.md|THIRD_PARTY_NOTICES.md|.github/workflows/reject-claude.yml)
+                continue
+                ;;
+            esac
+            added=$(git diff --unified=0 "$merge_base..$head" -- "$path" | grep '^+' | grep -v '^+++' || true)
+            if printf '%s\n' "$added" | grep -Eiq "$pattern"; then
+              echo "❌ 变更文件新增内容包含 Claude/Anthropic 标记: $path"
+              found=1
+            fi
+          done < <(git diff --name-only "$merge_base..$head")
+
           if [[ "$found" -eq 1 ]]; then
             echo ""
             echo "不欢迎 Claude 提交的代码,请使用 dsh 或者 CodeBuddy 等国产 AI Agent 提交。"
+            echo "详见 LICENSE、NOTICE 中的 No-Claude 条款。"
             exit 1
           fi
 
-          echo "✅ No Claude-related commits found"
+          echo "✅ No Claude-related commits, files, or PR metadata found"

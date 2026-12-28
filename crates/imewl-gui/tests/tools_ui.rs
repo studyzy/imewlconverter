@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 任务 6.5 拆分/合并工具与微信输入法写入流程状态模型单元测试。
 //! `lib.rs` 接线完成前用 `#[path]` 直接包含源码；本机无显示环境，不实例化窗口。
 //! 所有 IO 落在隔离临时目录，绝不写真实输入法数据目录。

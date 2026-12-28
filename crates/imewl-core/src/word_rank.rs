@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 词频生成阶段：默认补零、固定数字覆盖与 LLM 批量生成。
 //!
 //! LLM 路径按 50 条一批、仅对词频为 0 的词条请求 OpenAI 兼容的 Chat Completion API；

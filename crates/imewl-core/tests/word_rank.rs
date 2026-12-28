@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 任务 3.5 验收测试：简繁转换三模式、词频三条路径与 LLM stub（不发网络请求）。
 //!
 //! `lib.rs` 由主线程统一接线，故沿用仓库惯例用 `#[path]` 直接引入源文件；

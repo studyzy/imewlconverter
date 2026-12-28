@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
+// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
+// See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 领域模型：词条、分段编码与封闭选项枚举。
 //!
 //! 封闭选项用枚举 + 模式匹配表达（design 决策 2）；实体为不可变值对象，
