@@ -1838,6 +1838,79 @@ fn apply_codegen_prefs(prefs: &UiPrefs, code_gen: &mut imewl_core::options::Code
 #[cfg(test)]
 mod tests {
     #[test]
+    fn self_custom_format_round_trips_through_job_and_format_instances() {
+        let mut config = super::FormatEncodingConfig::default();
+        config.self_defining.format_spec = "123 =nyyn".to_string();
+        let mut params = super::RequestParams::default();
+        let mut request = super::ConversionRequest::new("self", "self", ["in.txt"]);
+        config.apply_to(&mut params, &mut request);
+
+        // 与 on_convert_requested / GuiBackend::convert 一致的 WorkerJob 字段传递方式。
+        let mut job = super::WorkerJob::new(request);
+        job.custom_format_raw = params.custom_format.clone();
+        assert_eq!(job.custom_format_raw.as_deref(), Some("123 =nyyn"));
+        let (importer, exporter) =
+            super::format_instances(&job.request, job.custom_format_raw.as_deref()).unwrap();
+
+        let imported = importer
+            .import(
+                "ni hao=你好
+"
+                .as_bytes(),
+                &job.request.options.import,
+            )
+            .unwrap();
+        assert_eq!(imported.entries.len(), 1);
+        assert_eq!(imported.entries[0].word, "你好");
+        assert_eq!(
+            imported.entries[0]
+                .code
+                .as_ref()
+                .map(|c| c.get_primary_code()),
+            Some("ni'hao".to_string())
+        );
+
+        let exported = exporter
+            .export(&imported.entries, &job.request.options.export)
+            .unwrap();
+        let text = String::from_utf8(exported.bytes).unwrap();
+        assert!(
+            text.lines().any(|line| line == "ni hao=你好"),
+            "自定义 self 导入→导出应按原规范精确往返，实际输出: {text}"
+        );
+    }
+
+    #[test]
+    fn gbk_self_input_encoding_survives_dialog_bearing_output() {
+        let mut config = super::FormatEncodingConfig::default();
+        config.self_defining.format_spec = "213',nyyy".to_string();
+        config.self_defining.text_encoding_index = 4; // GBK
+        let mut params = super::RequestParams::default();
+        // 输出格式 rime 自身也带对话框：回归覆盖导入侧编码与规范不得被吞掉。
+        let mut request = super::ConversionRequest::new("self", "rime", ["in.txt"]);
+        config.apply_to(&mut params, &mut request);
+
+        let (importer, _) =
+            super::format_instances(&request, params.custom_format.as_deref()).unwrap();
+        // GBK 编码的「你好」：C4 E3 BA C3
+        let mut bytes = vec![0xC4, 0xE3, 0xBA, 0xC3];
+        bytes.extend_from_slice(
+            b",ni'hao,42
+",
+        );
+        let entries = importer.import(&bytes, &request.options.import).unwrap();
+        assert_eq!(entries.entries.len(), 1);
+        assert_eq!(entries.entries[0].word, "你好");
+        assert_eq!(entries.entries[0].rank, 42);
+    }
+
+    #[test]
+    fn format_instances_handles_missing_and_invalid_custom_spec_safely() {
+        let request = super::ConversionRequest::new("self", "self", ["in.txt"]);
+        assert!(super::format_instances(&request, None).is_ok());
+        assert!(super::format_instances(&request, Some("bad")).is_err());
+    }
+    #[test]
     fn custom_format_reaches_self_exporter_via_format_instances() {
         let request = super::ConversionRequest::new("self", "self", ["in.txt"]);
         let (_, exporter) = super::format_instances(&request, Some("123 =nyyn")).unwrap();
