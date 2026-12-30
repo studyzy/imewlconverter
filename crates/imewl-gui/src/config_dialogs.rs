@@ -176,6 +176,18 @@ impl SelfDefiningConfig {
 
     /// 格式规范与导入文本编码（DG-R5.b）、码表文件与编码规则（DG-R5.c）落到共享层选项。
     pub fn apply_to(&self, params: &mut RequestParams, options: &mut ConversionOptions) {
+        self.apply_import(params, options);
+        self.apply_export(params, options);
+    }
+
+    /// 仅作为输入格式（`self` 导入）时应用导入侧配置，不触碰导出编码类型与码表。
+    pub fn apply_import(&self, params: &mut RequestParams, options: &mut ConversionOptions) {
+        params.custom_format = non_empty(&self.format_spec);
+        options.import.encoding_name = self.text_encoding().map(str::to_string);
+    }
+
+    /// 仅作为输出格式（`self` 导出）时应用导出侧配置，不覆盖导入侧已设置的编码。
+    pub fn apply_export(&self, params: &mut RequestParams, options: &mut ConversionOptions) {
         params.custom_format = non_empty(&self.format_spec);
         params.code_file = self
             .code_file
@@ -184,7 +196,6 @@ impl SelfDefiningConfig {
         params.multi_code = non_empty(&self.multi_code_format);
         options.code_generation.code_file_path = params.code_file.clone();
         options.code_generation.multi_code_format = params.multi_code.clone();
-        options.import.encoding_name = self.text_encoding().map(str::to_string);
         if params.code_file.is_some() {
             // 与 `resolve_code_type` 一致：提供码表文件时强制自定义编码。
             set_target_code_type(options, CodeType::UserDefine);
@@ -581,15 +592,23 @@ pub struct FormatEncodingConfig {
 
 impl FormatEncodingConfig {
     /// 与 `settings::GuiSettings::apply_to` 同形，在 `ConversionRequestFactory::create` 之后调用。
-    /// 结果排序为全局设置；编码类型类对话框按输入/输出格式择一生效，避免相互覆盖。
+    /// 结果排序为全局设置；输入侧导入编码配置与输出侧编码类型配置解耦，
+    /// 避免输出格式也有配置对话框时吞掉导入侧配置。
     pub fn apply_to(&self, params: &mut RequestParams, request: &mut ConversionRequest) {
         self.result_sort.apply_to(&mut request.options);
-        let dialog = config_dialog_for(&request.output_format_id)
-            .or_else(|| config_dialog_for(&request.input_format_id));
-        match dialog {
+        match config_dialog_for(&request.input_format_id) {
+            Some(ConfigDialog::SelfDefining) => {
+                self.self_defining
+                    .apply_import(params, &mut request.options);
+            }
+            Some(ConfigDialog::Ld2Encoding) => self.ld2.apply_to(&mut request.options),
+            _ => {}
+        }
+        match config_dialog_for(&request.output_format_id) {
             Some(ConfigDialog::Rime) => self.rime.apply_to(&mut request.options),
             Some(ConfigDialog::SelfDefining) => {
-                self.self_defining.apply_to(params, &mut request.options);
+                self.self_defining
+                    .apply_export(params, &mut request.options);
             }
             Some(ConfigDialog::Erbi) => self.erbi.apply_to(&mut request.options),
             Some(ConfigDialog::Xiaoxiao) => self.xiaoxiao.apply_to(&mut request.options),
