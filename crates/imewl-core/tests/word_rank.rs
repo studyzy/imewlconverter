@@ -27,8 +27,8 @@ use error::{CoreError, ErrorCode, Result};
 use imewl_codedata::{s2t, t2s};
 use model::{ChineseConversionMode, CodeType, WordCode, WordEntry};
 use word_rank::{
-    DEFAULT_RANK, LLM_BATCH_SIZE, LlmBatch, LlmClient, LlmConfig, RankGenerator, SYSTEM_PROMPT,
-    USER_PROMPT_TEMPLATE, build_batch, generate_ranks_with, parse_ranks,
+    DEFAULT_RANK, LLM_BATCH_SIZE, LlmBatch, LlmClient, LlmConfig, RankGenerator, ReqwestLlmClient,
+    SYSTEM_PROMPT, USER_PROMPT_TEMPLATE, build_batch, generate_ranks_with, parse_ranks,
 };
 
 // ---------------------------------------------------------------------------
@@ -330,4 +330,91 @@ fn parse_ranks_supports_json_values_and_regex_fallback() {
     assert_eq!(ranks.get("测试"), Some(&50));
 
     assert!(parse_ranks("{}").is_empty());
+}
+
+// ---------------------------------------------------------------------------
+// ReqwestLlmClient：端点 scheme 校验与响应限长
+// ---------------------------------------------------------------------------
+
+/// 起一个一次性本地 HTTP 服务，返回固定 body，返回 (url_prefix, 线程句柄)。
+fn spawn_http_server(body: Vec<u8>) -> (String, std::thread::JoinHandle<()>) {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let handle = std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = listener.accept() {
+            let mut buf = [0u8; 4096];
+            let mut read_total = 0;
+            loop {
+                match stream.read(&mut buf) {
+                    Ok(n) if n > 0 => {
+                        read_total += n;
+                        let so_far = std::str::from_utf8(&buf[..n]).unwrap_or("");
+                        if so_far.contains("\r\n\r\n") || read_total > 8192 {
+                            break;
+                        }
+                    }
+                    _ => break,
+                }
+            }
+            let header = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            let _ = stream.write_all(header.as_bytes());
+            let _ = stream.write_all(&body);
+            let _ = stream.flush();
+        }
+    });
+    (format!("http://127.0.0.1:{port}"), handle)
+}
+
+#[tokio::test]
+async fn non_loopback_plain_http_endpoint_is_rejected() {
+    let client = ReqwestLlmClient::new(&config());
+    let mut batch = build_batch(&config(), &["中国".to_string()]).unwrap();
+    batch.endpoint = "http://example.com/v1/chat/completions".into();
+    let err = client.complete(&batch).await.unwrap_err();
+    assert!(err.to_string().contains("https"), "错误应提示使用 https: {err}");
+}
+
+#[tokio::test]
+async fn unsupported_scheme_endpoint_is_rejected() {
+    let client = ReqwestLlmClient::new(&config());
+    let mut batch = build_batch(&config(), &["中国".to_string()]).unwrap();
+    batch.endpoint = "ftp://127.0.0.1/v1/chat/completions".into();
+    let err = client.complete(&batch).await.unwrap_err();
+    assert!(err.to_string().contains("http"), "错误应说明允许的 scheme: {err}");
+}
+
+#[tokio::test]
+async fn loopback_plain_http_endpoint_is_allowed() {
+    let body = llm_response("{\"中国\":100}").into_bytes();
+    let (base, handle) = spawn_http_server(body);
+    let client = ReqwestLlmClient::new(&config());
+    let mut batch = build_batch(&config(), &["中国".to_string()]).unwrap();
+    batch.endpoint = format!("{base}/v1/chat/completions");
+    let text = client.complete(&batch).await.unwrap();
+    assert_eq!(parse_ranks(&text).get("中国"), Some(&100));
+    handle.join().unwrap();
+
+    // localhost 也属于 loopback
+    let body = llm_response("{\"中国\":100}").into_bytes();
+    let (base, handle) = spawn_http_server(body);
+    batch.endpoint = format!("{base}/v1/chat/completions").replacen("127.0.0.1", "localhost", 1);
+    let text = client.complete(&batch).await.unwrap();
+    assert_eq!(parse_ranks(&text).get("中国"), Some(&100));
+    handle.join().unwrap();
+}
+
+#[tokio::test]
+async fn oversized_response_body_is_rejected() {
+    let oversized = vec![b'x'; 10 * 1024 * 1024 + 4096];
+    let (base, handle) = spawn_http_server(oversized);
+    let client = ReqwestLlmClient::new(&config());
+    let mut batch = build_batch(&config(), &["中国".to_string()]).unwrap();
+    batch.endpoint = format!("{base}/v1/chat/completions");
+    let err = client.complete(&batch).await.unwrap_err();
+    assert!(err.to_string().contains("过大") || err.to_string().contains("上限"), "应提示响应超限: {err}");
+    drop(handle);
 }

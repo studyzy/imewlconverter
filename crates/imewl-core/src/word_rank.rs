@@ -12,6 +12,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::future::Future;
 use std::sync::OnceLock;
+use std::time::Duration;
 
 use regex::Regex;
 use tracing::debug;
@@ -274,6 +275,13 @@ fn rank_pattern() -> &'static Regex {
         .get_or_init(|| Regex::new(r#""([^"]+)":\s*(\d+)"#).expect("内置词频正则应为合法表达式"))
 }
 
+/// 连接超时：避免不可达端点长时间挂起。
+const LLM_CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+/// 整体请求超时：单批 50 个词的 LLM 生成通常数十秒内完成，60 秒兜底防无限等待。
+const LLM_REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
+/// 响应体字节数上限（10 MiB），防止异常响应耗尽内存。
+const MAX_LLM_RESPONSE_BYTES: usize = 10 * 1024 * 1024;
+
 /// 基于 reqwest 的默认客户端；API Key 只进 Authorization 头，不进日志或请求体。
 pub struct ReqwestLlmClient {
     client: reqwest::Client,
@@ -282,11 +290,41 @@ pub struct ReqwestLlmClient {
 
 impl ReqwestLlmClient {
     pub fn new(config: &LlmConfig) -> Self {
+        let client = reqwest::Client::builder()
+            .connect_timeout(LLM_CONNECT_TIMEOUT)
+            .timeout(LLM_REQUEST_TIMEOUT)
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new());
         Self {
-            client: reqwest::Client::new(),
+            client,
             api_key: config.api_key.clone().unwrap_or_default(),
         }
     }
+}
+
+/// 校验端点 scheme：仅允许 https，或非 loopback 之外的 http 一律拒绝以防明文泄露 API Key。
+fn validate_llm_endpoint(endpoint: &str) -> Result<()> {
+    let url = reqwest::Url::parse(endpoint)
+        .map_err(|err| CoreError::WordRank(format!("LLM 端点 URL 无效: {err}")))?;
+    match url.scheme() {
+        "https" => Ok(()),
+        "http" if is_loopback_host(url.host_str().unwrap_or_default()) => Ok(()),
+        "http" => Err(CoreError::WordRank(
+            "非本机 LLM 端点必须使用 https，禁止通过明文 http 传输 API Key".to_string(),
+        )),
+        scheme => Err(CoreError::WordRank(format!(
+            "LLM 端点仅支持 http/https scheme，实际为: {scheme}"
+        ))),
+    }
+}
+
+fn is_loopback_host(host: &str) -> bool {
+    if host.eq_ignore_ascii_case("localhost") {
+        return true;
+    }
+    let bare = host.trim_start_matches('[').trim_end_matches(']');
+    bare.parse::<std::net::IpAddr>()
+        .is_ok_and(|ip| ip.is_loopback())
 }
 
 impl fmt::Debug for ReqwestLlmClient {
@@ -297,6 +335,7 @@ impl fmt::Debug for ReqwestLlmClient {
 
 impl LlmClient for ReqwestLlmClient {
     async fn complete(&self, batch: &LlmBatch) -> Result<String> {
+        validate_llm_endpoint(&batch.endpoint)?;
         let response = self
             .client
             .post(&batch.endpoint)
@@ -307,13 +346,23 @@ impl LlmClient for ReqwestLlmClient {
             .await
             .map_err(|err| CoreError::WordRank(format!("LLM 请求发送失败: {err}")))?;
         let status = response.status();
-        let text = response
-            .text()
-            .await
-            .map_err(|err| CoreError::WordRank(format!("LLM 响应读取失败: {err}")))?;
         if !status.is_success() {
             return Err(CoreError::WordRank(format!("LLM API 返回 HTTP {status}")));
         }
-        Ok(text)
+        let mut response = response;
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|err| CoreError::WordRank(format!("LLM 响应读取失败: {err}")))?
+        {
+            if bytes.len() + chunk.len() > MAX_LLM_RESPONSE_BYTES {
+                return Err(CoreError::WordRank(
+                    "LLM 响应体过大，超过 10 MiB 上限".to_string(),
+                ));
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
     }
 }
