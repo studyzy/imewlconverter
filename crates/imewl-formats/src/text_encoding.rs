@@ -162,11 +162,11 @@ fn utf16_without_bom(input: &[u8]) -> Option<TextEncoding> {
             odd_zero += 1;
         }
     }
-    // 至少两个零字节且占比足够；另一侧不应出现零字节，避免误判含 NUL 的 UTF-8。
-    if odd_zero >= 2 && odd_zero * 4 >= pairs && even_zero == 0 {
+    // 至少两个零字节且占比足够；对侧零字节不超过两成，避免误判含 NUL 的 UTF-8，同时容忍少量低字节为 0 的汉字。
+    if odd_zero >= 2 && odd_zero * 4 >= pairs && even_zero * 5 <= pairs {
         return Some(TextEncoding::Utf16Le);
     }
-    if even_zero >= 2 && even_zero * 4 >= pairs && odd_zero == 0 {
+    if even_zero >= 2 && even_zero * 4 >= pairs && odd_zero * 5 <= pairs {
         return Some(TextEncoding::Utf16Be);
     }
     None
@@ -329,5 +329,17 @@ mod tests {
         assert_eq!(resolve("utf-16le"), Some(TextEncoding::Utf16Le));
         assert_eq!(resolve("GB_18030"), Some(TextEncoding::Gb18030));
         assert_eq!(resolve("UTF 8 BOM"), Some(TextEncoding::Utf8Bom));
+    }
+
+    #[test]
+    fn utf16_without_bom_allows_occasional_opposite_zero_byte() {
+        let text = "你好\n最\r\n";
+        let le = TextEncoding::Utf16Le.encode(text);
+        assert_eq!(detect(&le), TextEncoding::Utf16Le);
+        assert_eq!(decode(&le, None).unwrap(), text);
+
+        let be = TextEncoding::Utf16Be.encode(text);
+        assert_eq!(detect(&be), TextEncoding::Utf16Be);
+        assert_eq!(decode(&be, None).unwrap(), text);
     }
 }

@@ -1797,7 +1797,6 @@ fn tokenize_libime_line(line: &str) -> Vec<String> {
         if chars[index] == '"' {
             let mut value = String::new();
             let mut escaping = false;
-            let mut closed = false;
             index += 1;
             while index < chars.len() {
                 let c = chars[index];
@@ -1815,21 +1814,14 @@ fn tokenize_libime_line(line: &str) -> Vec<String> {
                 } else if c == '\\' {
                     escaping = true;
                 } else if c == '"' {
-                    closed = true;
                     break;
                 } else {
                     value.push(c);
                 }
             }
-            if closed {
-                tokens.push(value);
-                continue;
-            }
-            // 引号未闭合：退回到普通 token 解析
-            index = 0;
-            while index < chars.len() && WHITESPACE.contains(&chars[index]) {
-                index += 1;
-            }
+            // 闭合则正常收尾；引号未闭合（已到行尾）同样将已读片段作为 token 收尾，游标保持在行尾。
+            tokens.push(value);
+            continue;
         }
         let start = index;
         while index < chars.len() && !WHITESPACE.contains(&chars[index]) {
@@ -1942,5 +1934,19 @@ mod tests {
             assert!(find_format(id).is_some(), "缺少文本格式 {id}");
         }
         assert_eq!(TEXT_FORMATS.len(), 42);
+    }
+
+    #[test]
+    fn libime_tokenize_handles_unclosed_quote() {
+        assert_eq!(
+            tokenize_libime_line("abc \"def"),
+            vec!["abc".to_string(), "def".to_string()]
+        );
+        assert_eq!(tokenize_libime_line("\"def"), vec!["def".to_string()]);
+        assert_eq!(tokenize_libime_line("\"a b\" 12"), vec!["a b".to_string(), "12".to_string()]);
+        assert_eq!(
+            tokenize_libime_line("\"a\\nb\" 1"),
+            vec!["a\nb".to_string(), "1".to_string()]
+        );
     }
 }
