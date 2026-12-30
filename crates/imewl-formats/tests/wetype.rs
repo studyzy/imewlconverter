@@ -799,3 +799,201 @@ fn export_then_import_roundtrips_entries() {
     assert_eq!(chinese_entry.rank, 12);
     assert!(File::open(dir.join("LOCK")).is_ok());
 }
+
+// ---------------------------------------------------------------- WeType 3.0.4+ WXKVENC1 加密容器
+
+const TEST_MASTER_KEY: [u8; 32] = [7u8; 32];
+const TEST_KEY_ID: [u8; 16] = [0x42u8; 16];
+
+fn test_crypto() -> crypto::UserDbCrypto {
+    let raw = crypto::UserDbCrypto::encrypt_key_file(&TEST_MASTER_KEY, &TEST_KEY_ID).unwrap();
+    crypto::UserDbCrypto::from_key_file_bytes(&raw).unwrap()
+}
+
+fn create_encrypted_database(dir: &Path, seed_entries: &[(Vec<u8>, Vec<u8>)]) -> PathBuf {
+    let c = test_crypto();
+    fs::create_dir_all(dir).unwrap();
+    let key_file = crypto::UserDbCrypto::encrypt_key_file(&TEST_MASTER_KEY, &TEST_KEY_ID).unwrap();
+    fs::write(dir.join(crypto::KEY_FILE_NAME), key_file).unwrap();
+    fs::write(
+        dir.join("CURRENT"),
+        c.encrypt_container(b"MANIFEST-000001\n", 65536).unwrap(),
+    )
+    .unwrap();
+    let empty_log = c.encrypt_container(&[], 65536).unwrap();
+    fs::write(dir.join("000001.log"), empty_log).unwrap();
+    if !seed_entries.is_empty() {
+        append_entries(
+            dir,
+            1,
+            seed_entries
+                .iter()
+                .map(|(k, v)| (k.clone(), Some(v.clone())))
+                .collect(),
+        );
+    }
+    dir.to_path_buf()
+}
+
+#[test]
+fn encrypted_key_file_format_and_tamper() {
+    // TODO: 如需本地真实 wxime_db.enc 样本对拍，可在此读入样本并填入预期主密钥做本地校验。
+    // Remark: 仓库测试不存放真实密钥文件或真实主密钥，只用合成常量校验格式与 GCM 认证。
+    let raw = crypto::UserDbCrypto::encrypt_key_file(&TEST_MASTER_KEY, &TEST_KEY_ID).unwrap();
+    let parsed = crypto::UserDbCrypto::from_key_file_bytes(&raw).unwrap();
+    assert_eq!(parsed.master_key(), &TEST_MASTER_KEY);
+    assert_eq!(parsed.key_id, TEST_KEY_ID);
+
+    // 篡改任意一字节都会被 GCM 认证拒绝
+    let mut tampered = raw.clone();
+    tampered[60] ^= 0x01;
+    assert!(crypto::UserDbCrypto::from_key_file_bytes(&tampered).is_err());
+    let mut bad_magic = raw.clone();
+    bad_magic[0] = b'X';
+    assert!(crypto::UserDbCrypto::from_key_file_bytes(&bad_magic).is_err());
+}
+
+#[test]
+fn encrypted_key_file_roundtrip() {
+    let raw = crypto::UserDbCrypto::encrypt_key_file(&TEST_MASTER_KEY, &TEST_KEY_ID).unwrap();
+    assert_eq!(raw.len(), 130);
+    assert_eq!(&raw[..8], b"WXKVKEY3");
+    let parsed = crypto::UserDbCrypto::from_key_file_bytes(&raw).unwrap();
+    assert_eq!(parsed.master_key(), &TEST_MASTER_KEY);
+    assert_eq!(parsed.key_id, TEST_KEY_ID);
+}
+
+#[test]
+fn wxkvenc1_container_roundtrip_multiframe_and_tamper() {
+    let c = test_crypto();
+    let plain: Vec<u8> = (0..150_000).map(|i| (i % 251) as u8).collect();
+    let enc = c.encrypt_container(&plain, 65536).unwrap();
+    assert!(crypto::is_encrypted(&enc));
+    assert_eq!(enc.len(), 96 + plain.len() + 3 * 84);
+    let dec = c.decrypt_file(&enc, Path::new("test.enc")).unwrap();
+    assert_eq!(dec, plain);
+
+    let mut bad_body = enc.clone();
+    bad_body[200] ^= 0x40;
+    assert!(c.decrypt_file(&bad_body, Path::new("bad")).is_err());
+
+    let mut bad_hdr = enc.clone();
+    bad_hdr[40] ^= 0x01;
+    assert!(c.decrypt_file(&bad_hdr, Path::new("bad")).is_err());
+}
+
+#[test]
+fn encrypted_database_append_wal_frames_transparently_read() {
+    let temp = TempDir::new();
+    let dir = create_encrypted_database(
+        temp.path(),
+        &[(build_en_fe_key("seed"), word_value("seed", 3))],
+    );
+    let before_log = fs::read(dir.join("000001.log")).unwrap();
+
+    append_entries(
+        &dir,
+        100,
+        vec![
+            (build_v2u_key("ni,hao"), Some(word_value("你好", 20))),
+            (build_en_fe_key("Hello"), Some(word_value("Hello", 8))),
+        ],
+    );
+    let after_log = fs::read(dir.join("000001.log")).unwrap();
+    assert!(crypto::is_encrypted(&after_log));
+    assert!(after_log.len() > before_log.len());
+
+    let database = LevelDbReader::read_database(&dir).unwrap();
+    assert_eq!(v2u_word(&database, "ni,hao").unwrap().count, 20);
+    assert_eq!(
+        parse_word_record(&decode_value(&database[b"!en_fe!seed".as_slice()]))
+            .unwrap()
+            .word,
+        "seed"
+    );
+    assert!(LevelDbReader::max_sequence(&dir).unwrap() >= 100);
+
+    let log_records = LevelDbReader::read_log(&dir.join("000001.log")).unwrap();
+    assert!(log_records.iter().any(|r| r.key == build_v2u_key("ni,hao")));
+}
+
+#[test]
+fn encrypted_user_kv_layout_import_export_and_active_conf() {
+    let temp = TempDir::new();
+    let root = temp.path();
+    let dictdir2 = root.join("DictDir2");
+    let ukv = dictdir2.join("user_kv_encrypted_v1");
+    let words_root = ukv.join("words");
+    let hw_root = ukv.join("hot_words");
+    let gen_words = words_root.join("import_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    let gen_old = words_root.join("import_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+    let gen_hw = hw_root.join("import_cccccccccccccccccccccccccccccccc");
+
+    create_encrypted_database(
+        &gen_words,
+        &[(build_v2u_key("jiu,ci"), word_value("旧词", 5))],
+    );
+    create_encrypted_database(
+        &gen_old,
+        &[(build_v2u_key("fei,qi"), word_value("废弃代", 1))],
+    );
+    create_encrypted_database(&gen_hw, &[]);
+    fs::write(
+        words_root.join("active.conf"),
+        b"import_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    )
+    .unwrap();
+    fs::write(
+        hw_root.join("active.conf"),
+        b"import_cccccccccccccccccccccccccccccccc",
+    )
+    .unwrap();
+
+    // DictDir2 根目录通过 active.conf 定位到唯一主用户词库当前代；hot_words 不被当作第二个用户账户
+    let found = resolve_database_directories(&dictdir2).unwrap();
+    assert_eq!(found, vec![gen_words.clone()]);
+    assert_eq!(resolve_export_directory(&ukv).unwrap(), gen_words);
+    assert_eq!(resolve_export_directory(&dictdir2).unwrap(), gen_words);
+
+    let outcome = export_to_dir(
+        &[
+            chinese("新词甲", "xin ci jia", 42),
+            english("WetTypeProbe", 6),
+        ],
+        &words_root,
+        &ExportOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(outcome.entry_count, 2);
+
+    let imported = import_from_dir(&dictdir2, &ImportOptions::default()).unwrap();
+    assert!(imported.errors.is_empty(), "{:?}", imported.errors);
+    let mut words: Vec<_> = imported.entries.iter().map(|e| e.word.as_str()).collect();
+    words.sort_unstable();
+    assert_eq!(words, vec!["WetTypeProbe", "新词甲", "旧词"]);
+    assert!(
+        !imported.entries.iter().any(|e| e.word == "废弃代"),
+        "非 active.conf 指定的旧代目录不应被读取"
+    );
+
+    assert!(
+        outcome
+            .backup_directory
+            .join(crypto::KEY_FILE_NAME)
+            .is_file()
+    );
+}
+
+#[test]
+fn active_conf_path_traversal_is_ignored() {
+    let temp = TempDir::new();
+    let words_root = temp.path().join("words");
+    let gen_dir = words_root.join("import_real");
+    create_encrypted_database(&gen_dir, &[]);
+    let outside = temp.path().join("outside");
+    let evil = outside.join("evil");
+    create_encrypted_database(&evil, &[]);
+    fs::write(words_root.join("active.conf"), b"..\\outside\\evil\n").unwrap();
+    let found = resolve_database_directories(&words_root).unwrap();
+    assert!(!found.iter().any(|p| p.starts_with(&outside)));
+}

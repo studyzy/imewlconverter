@@ -182,6 +182,7 @@ END OF TERMS AND CONDITIONS
 `Cargo.lock` 锁定的其余第三方 Rust crate 使用 MIT / Apache-2.0（部分带 LLVM-exception）/ BSD /
 ISC / Unicode-3.0 / Zlib / BSL-1.0 / CC0 / Unlicense / MIT-0 / 0BSD / CDLA-Permissive-2.0 等
 宽松许可（`cargo metadata` 可复现）；`r-efi` 为 `MIT OR Apache-2.0 OR LGPL-2.1-or-later`
-三选一，本仓库选择宽松项。除 Slint 外，本次整改已移除引入 MPL-2.0 依赖的 `option-ext`
+三选一，本仓库选择宽松项。`ring`（微信输入法 3.0.4+ 加密词库容器的 AES-256-GCM / HMAC-SHA256 原语）
+使用 ISC / Apache-2.0（BoringSSL 部分）/ MIT 宽松许可组合。除 Slint 外，本次整改已移除引入 MPL-2.0 依赖的 `option-ext`
 （经 `directories` 间接引入）。各 crate 的完整许可文本由 Cargo 依赖分发时随附，可按
 `Cargo.lock` 核对。

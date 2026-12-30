@@ -8,6 +8,10 @@
 //! 而是提供目录型专用 API：`import_from_dir` / `export_to_dir`，由管道层按
 //! `registry` 的 `is_directory` 元数据路由。
 //!
+//! 支持 WeType 3.0.4+ `user_kv_encrypted_v1` 加密目录：`.ldb`/`.log`/`CURRENT`/`MANIFEST`
+//! 外层为 `WXKVENC1` 容器（`wxime_db.enc` 解包主密钥 + HKDF-SHA256 派生文件密钥 +
+//! HMAC-SHA256 完整性校验 + AES-256-GCM 帧加解密），解密后仍是标准 LevelDB 文件格式。
+//!
 //! 纯 Rust 自实现 LevelDB 风格表（`.ldb`/`.sst`）与写前日志（`.log`）读写、
 //! 键值与词条值编解码、Snappy 块解压（`snap`）与 CRC32C 校验（`crc32c`），
 //! 不依赖原生 LevelDB；写入以追加 WriteBatch 到当前 WAL 的方式完成，
@@ -149,6 +153,442 @@ pub fn masked_crc32c(data: &[u8]) -> u32 {
     crc32c_mask(crc32c::crc32c(data))
 }
 
+// ---------------------------------------------------------------- WXKVENC1 加密容器（WeType 3.0.4+）
+
+/// 微信输入法 3.0.4+ user_kv_encrypted_v1 目录的加密文件容器编解码。
+///
+/// - wxime_db.enc：WXKVKEY1/2/3 头 + 16 字节 key_id + u32 块长 + WXKVBK01 包裹块
+///   （固定密钥 KEK 的 AES-256-GCM，AAD 为 BK_MAGIC + key_id），解出 32 字节库主密钥；
+///   尾部 28 字节为 metadata HKDF 子密钥对全前缀（空明文）的 GCM 校验标签。
+/// - 每个数据文件为 WXKVENC1 容器：64 字节参数头（含 32 字节随机文件盐）+ 32 字节头 HMAC，
+///   后续为若干 FRM1 帧（24 字节字段 + 12 字节随机 IV + 32 字节帧 HMAC + 密文 + 16 字节 GCM tag）。
+///   文件 AES 密钥取 data HKDF 分支，HMAC 密钥取 metadata HKDF 分支（salt 为文件盐、info 后缀 key_id）。
+pub mod crypto {
+    use std::fs;
+    use std::path::Path;
+
+    use ring::aead::{AES_256_GCM, Aad, LessSafeKey, Nonce, UnboundKey};
+    use ring::hmac::{self, Context, HMAC_SHA256, Key, sign};
+    use ring::rand::{SecureRandom, SystemRandom};
+
+    use imewl_core::error::{CoreError, Result};
+
+    pub const KEY_FILE_NAME: &str = "wxime_db.enc";
+    const ENC_MAGIC: &[u8; 8] = b"WXKVENC1";
+    const FRAME_MAGIC: &[u8; 4] = b"FRM1";
+    const BK_MAGIC: &[u8; 12] = b"WXKVBK01\x01\x00\x00\x00";
+    const FILE_HEADER_LEN: usize = 96;
+    const FILE_PREFIX_LEN: usize = 64;
+    const FRAME_PREFIX_LEN: usize = 36;
+    const FRAME_HEADER_LEN: usize = 68;
+    const TAG_LEN: usize = 16;
+    const KEY_FILE_TAIL_LEN: usize = 28;
+
+    /// BuiltinUserDbKeyProvider 解包 WXKVBK01 块使用的 32 字节 AES-256 密钥。
+    const STATIC_WRAP_KEY: [u8; 32] = [
+        0x90, 0xbd, 0x33, 0x59, 0x2f, 0xe3, 0xd6, 0xa9, 0x9b, 0xea, 0x97, 0x80, 0xdc, 0x0d, 0x4d,
+        0x3b, 0xd7, 0x8a, 0x73, 0x4b, 0x27, 0x3c, 0xf8, 0xab, 0x9d, 0xf0, 0xc0, 0xb4, 0xfa, 0xa5,
+        0xb6, 0xd9,
+    ];
+
+    const DATA_LABEL: &[u8] = b"wxime/kv/env/v1/data";
+    const META_LABEL: &[u8] = b"wxime/kv/env/v1/metadata";
+    const METADATA_KEY_INFO: &[u8] = b"wxime-user-db-metadata-v1";
+
+    fn enc_err(message: impl Into<String>) -> CoreError {
+        CoreError::Import {
+            file: "wetype".to_string(),
+            message: message.into(),
+            exception_type: None,
+        }
+    }
+
+    fn hkdf_sha256(ikm: &[u8], salt: &[u8], info: &[u8], out_len: usize) -> Vec<u8> {
+        let prk = sign(&Key::new(HMAC_SHA256, salt), ikm);
+        let prk_key = Key::new(HMAC_SHA256, prk.as_ref());
+        let mut out = Vec::with_capacity(out_len);
+        let mut prev: Vec<u8> = Vec::new();
+        let mut counter = 1u8;
+        while out.len() < out_len {
+            let mut ctx = Context::with_key(&prk_key);
+            ctx.update(&prev);
+            ctx.update(info);
+            ctx.update(&[counter]);
+            prev = ctx.sign().as_ref().to_vec();
+            out.extend_from_slice(&prev);
+            counter = counter.wrapping_add(1);
+        }
+        out.truncate(out_len);
+        out
+    }
+
+    fn aead_key(key: &[u8]) -> Result<LessSafeKey> {
+        let unbound =
+            UnboundKey::new(&AES_256_GCM, key).map_err(|_| enc_err("无效的 AES-256 密钥长度"))?;
+        Ok(LessSafeKey::new(unbound))
+    }
+
+    fn nonce12(iv: &[u8]) -> Result<Nonce> {
+        let bytes: [u8; 12] = iv
+            .try_into()
+            .map_err(|_| enc_err("加密容器 IV 长度不是 12 字节"))?;
+        Ok(Nonce::assume_unique_for_key(bytes))
+    }
+
+    fn concat(parts: &[&[u8]]) -> Vec<u8> {
+        let cap = parts.iter().map(|p| p.len()).sum();
+        let mut out = Vec::with_capacity(cap);
+        for part in parts {
+            out.extend_from_slice(part);
+        }
+        out
+    }
+
+    fn hmac_tag(key: &[u8], parts: &[&[u8]]) -> Vec<u8> {
+        let msg = concat(parts);
+        sign(&Key::new(HMAC_SHA256, key), &msg).as_ref().to_vec()
+    }
+
+    fn hmac_check(key: &[u8], parts: &[&[u8]], tag: &[u8]) -> Result<()> {
+        let msg = concat(parts);
+        hmac::verify(&Key::new(HMAC_SHA256, key), &msg, tag)
+            .map_err(|_| enc_err("加密文件 HMAC 校验失败"))
+    }
+
+    fn random_bytes(buf: &mut [u8]) -> Result<()> {
+        SystemRandom::new()
+            .fill(buf)
+            .map_err(|_| enc_err("生成加密随机数失败"))
+    }
+
+    fn seal_gcm(key: &[u8], iv: &[u8], aad: &[u8], plain: &[u8]) -> Result<Vec<u8>> {
+        let lk = aead_key(key)?;
+        let mut buf = plain.to_vec();
+        lk.seal_in_place_append_tag(nonce12(iv)?, Aad::from(aad), &mut buf)
+            .map_err(|_| enc_err("AES-GCM 加密失败"))?;
+        Ok(buf)
+    }
+
+    fn open_gcm(key: &[u8], iv: &[u8], aad: &[u8], ct_and_tag: &[u8]) -> Result<Vec<u8>> {
+        let lk = aead_key(key)?;
+        let mut buf = ct_and_tag.to_vec();
+        let plain = lk
+            .open_in_place(nonce12(iv)?, Aad::from(aad), &mut buf)
+            .map_err(|_| enc_err("AES-GCM 认证解密失败（密钥或数据不匹配）"))?;
+        Ok(plain.to_vec())
+    }
+
+    fn file_keys(master_key: &[u8; 32], salt: &[u8], key_id: &[u8]) -> (Vec<u8>, Vec<u8>) {
+        let data_info = concat(&[DATA_LABEL, key_id]);
+        let meta_info = concat(&[META_LABEL, key_id]);
+        (
+            hkdf_sha256(master_key, salt, &data_info, 32),
+            hkdf_sha256(master_key, salt, &meta_info, 32),
+        )
+    }
+
+    /// 一个加密词库目录的主密钥（来自 wxime_db.enc）。
+    #[derive(Clone, Debug)]
+    pub struct UserDbCrypto {
+        master_key: [u8; 32],
+        pub key_id: [u8; 16],
+    }
+
+    /// 加密 WAL 当前末尾状态（用于追加新加密帧）。
+    #[derive(Clone, Debug)]
+    pub struct LogTail {
+        pub header64: Vec<u8>,
+        pub max_frame: u32,
+        pub next_frame_idx: u64,
+        pub plain_len: u64,
+    }
+
+    pub fn is_encrypted(data: &[u8]) -> bool {
+        data.starts_with(ENC_MAGIC)
+    }
+
+    impl UserDbCrypto {
+        pub fn master_key(&self) -> &[u8; 32] {
+            &self.master_key
+        }
+
+        /// 若目录存在 wxime_db.enc 则解出主密钥，否则返回 None（明文 LevelDB 目录）。
+        pub fn from_db_dir(dir: &Path) -> Result<Option<Self>> {
+            let path = dir.join(KEY_FILE_NAME);
+            if !path.is_file() {
+                return Ok(None);
+            }
+            let bytes = fs::read(&path)
+                .map_err(|e| enc_err(format!("读取密钥文件 {} 失败: {e}", path.display())))?;
+            Self::from_key_file_bytes(&bytes).map(Some)
+        }
+
+        pub fn from_key_file_bytes(bytes: &[u8]) -> Result<Self> {
+            if bytes.len() < 28 {
+                return Err(enc_err("wxime_db.enc 文件太短"));
+            }
+            let extra = match &bytes[..8] {
+                b"WXKVKEY3" => 2usize,
+                b"WXKVKEY2" => 1,
+                b"WXKVKEY1" => 0,
+                _ => return Err(enc_err("wxime_db.enc 不是 WXKVKEY1/2/3 密钥文件")),
+            };
+            let mut key_id = [0u8; 16];
+            key_id.copy_from_slice(&bytes[8..24]);
+            let block_len = u32::from_le_bytes(bytes[24..28].try_into().expect("4 bytes")) as usize;
+            if !(1..=0x1000).contains(&block_len) {
+                return Err(enc_err("wxime_db.enc 包裹块长度越界"));
+            }
+            let block_start = 28 + extra;
+            let total = block_start + block_len + KEY_FILE_TAIL_LEN;
+            if block_len != 72 || bytes.len() != total {
+                return Err(enc_err(format!(
+                    "wxime_db.enc 长度或包裹块大小不符合预期（文件 {}，预期 {total}）",
+                    bytes.len()
+                )));
+            }
+            let wrapped = &bytes[block_start..block_start + block_len];
+            if &wrapped[..12] != BK_MAGIC {
+                return Err(enc_err("wxime_db.enc 包裹块头不是 WXKVBK01 v1"));
+            }
+            let aad = concat(&[BK_MAGIC, &key_id]);
+            let master_pt = open_gcm(&STATIC_WRAP_KEY, &wrapped[12..24], &aad, &wrapped[24..72])?;
+            let master_key: [u8; 32] = master_pt
+                .try_into()
+                .map_err(|_| enc_err("wxime_db.enc 解出的主密钥长度不是 32 字节"))?;
+
+            // 校验尾部 metadata 子密钥 GCM 认证标签（空明文，AAD 为前缀全部字节）
+            let meta_key = hkdf_sha256(&master_key, &key_id, METADATA_KEY_INFO, 32);
+            let tail_iv = &bytes[block_start + block_len..block_start + block_len + 12];
+            let tail_tag = &bytes[total - TAG_LEN..total];
+            let mut tag_buf = tail_tag.to_vec();
+            let lk = aead_key(&meta_key)?;
+            lk.open_in_place(
+                nonce12(tail_iv)?,
+                Aad::from(&bytes[..block_start + block_len]),
+                &mut tag_buf,
+            )
+            .map_err(|_| enc_err("wxime_db.enc 完整性校验失败（尾部 GCM tag 不匹配）"))?;
+
+            Ok(Self { master_key, key_id })
+        }
+
+        /// 生成一个 WXKVKEY3 密钥文件（测试/重建用）。
+        pub fn encrypt_key_file(master_key: &[u8; 32], key_id: &[u8; 16]) -> Result<Vec<u8>> {
+            let mut iv = [0u8; 12];
+            random_bytes(&mut iv)?;
+            let aad = concat(&[BK_MAGIC, key_id]);
+            let mut block = Vec::with_capacity(72);
+            block.extend_from_slice(BK_MAGIC);
+            block.extend_from_slice(&iv);
+            block.extend_from_slice(&seal_gcm(&STATIC_WRAP_KEY, &iv, &aad, master_key)?);
+
+            let mut prefix = Vec::with_capacity(30);
+            prefix.extend_from_slice(b"WXKVKEY3");
+            prefix.extend_from_slice(key_id);
+            prefix.extend_from_slice(&72u32.to_le_bytes());
+            prefix.push(2);
+            prefix.push(1);
+
+            let mut meta_input = concat(&[&prefix, &block]);
+            let meta_key = hkdf_sha256(master_key, key_id, METADATA_KEY_INFO, 32);
+            let mut tail_iv = [0u8; 12];
+            random_bytes(&mut tail_iv)?;
+            let meta_tag = seal_gcm(&meta_key, &tail_iv, &meta_input, &[])?;
+            meta_input.extend_from_slice(&tail_iv);
+            meta_input.extend_from_slice(&meta_tag);
+            Ok(meta_input)
+        }
+
+        /// 解密一个完整的 WXKVENC1 文件为明文字节流；明文文件不经过此函数。
+        pub fn decrypt_file(&self, data: &[u8], path: &Path) -> Result<Vec<u8>> {
+            if data.len() < FILE_HEADER_LEN || !is_encrypted(data) {
+                return Err(enc_err(format!(
+                    "{} 不是有效的 WXKVENC1 加密文件",
+                    path.display()
+                )));
+            }
+            let header64 = &data[..FILE_PREFIX_LEN];
+            let (k_data, k_meta) = file_keys(&self.master_key, &data[32..64], &data[16..32]);
+            hmac_check(
+                &k_meta,
+                &[b"header-v1", header64],
+                &data[FILE_PREFIX_LEN..FILE_HEADER_LEN],
+            )
+            .map_err(|e| enc_err(format!("{} 文件头校验失败: {e}", path.display())))?;
+
+            let max_frame = u32::from_le_bytes(header64[12..16].try_into().expect("4 bytes"));
+            if max_frame == 0 {
+                return Err(enc_err(format!("{} 帧长度上限为 0", path.display())));
+            }
+            let mut out = Vec::new();
+            let mut pos = FILE_HEADER_LEN;
+            while pos < data.len() {
+                if data[pos..].iter().all(|b| *b == 0) {
+                    break;
+                }
+                if pos + FRAME_HEADER_LEN > data.len() {
+                    return Err(enc_err(format!(
+                        "{} 末尾帧头不完整（偏移 {pos}）",
+                        path.display()
+                    )));
+                }
+                if &data[pos..pos + 4] != FRAME_MAGIC {
+                    return Err(enc_err(format!(
+                        "{} 偏移 {pos} 缺少 FRM1 帧魔数",
+                        path.display()
+                    )));
+                }
+                let pt_len =
+                    u32::from_le_bytes(data[pos + 20..pos + 24].try_into().expect("4 bytes"))
+                        as usize;
+                let frame_end = pos + FRAME_HEADER_LEN + pt_len + TAG_LEN;
+                if frame_end > data.len() {
+                    return Err(enc_err(format!(
+                        "{} 加密帧被截断（偏移 {pos}）",
+                        path.display()
+                    )));
+                }
+                let fh36 = &data[pos..pos + FRAME_PREFIX_LEN];
+                hmac_check(
+                    &k_meta,
+                    &[b"frame-v1", header64, fh36],
+                    &data[pos + 36..pos + 68],
+                )
+                .map_err(|e| enc_err(format!("{} 数据帧 HMAC 失败: {e}", path.display())))?;
+                let iv = &data[pos + 24..pos + 36];
+                let aad = concat(&[header64, fh36]);
+                let pt = open_gcm(&k_data, iv, &aad, &data[pos + 68..frame_end])
+                    .map_err(|e| enc_err(format!("{} 数据帧解密失败: {e}", path.display())))?;
+                out.extend_from_slice(&pt);
+                pos = frame_end;
+            }
+            Ok(out)
+        }
+
+        /// 扫描加密日志文件的帧头（不解密载荷），返回追加所需的末尾状态并校验头 HMAC。
+        pub fn scan_log_tail(&self, data: &[u8]) -> Result<LogTail> {
+            if data.len() < FILE_HEADER_LEN || !is_encrypted(data) {
+                return Err(enc_err("日志不是 WXKVENC1 加密文件，无法扫描帧"));
+            }
+            let header64 = data[..FILE_PREFIX_LEN].to_vec();
+            let (.., k_meta) = file_keys(&self.master_key, &data[32..64], &data[16..32]);
+            hmac_check(&k_meta, &[b"header-v1", &header64], &data[64..96])?;
+            let max_frame = u32::from_le_bytes(header64[12..16].try_into().expect("4 bytes"));
+            if max_frame == 0 {
+                return Err(enc_err("日志最大帧长为 0"));
+            }
+            let mut pos = FILE_HEADER_LEN;
+            let mut plain_len = 0u64;
+            let mut next_idx = 0u64;
+            while pos < data.len() {
+                if data[pos..].iter().all(|b| *b == 0) {
+                    break;
+                }
+                if pos + FRAME_HEADER_LEN > data.len() || &data[pos..pos + 4] != FRAME_MAGIC {
+                    return Err(enc_err("日志末尾存在不完整的加密帧，拒绝追加"));
+                }
+                let pt_len =
+                    u32::from_le_bytes(data[pos + 20..pos + 24].try_into().expect("4 bytes"))
+                        as u64;
+                let end = pos + FRAME_HEADER_LEN + pt_len as usize + TAG_LEN;
+                if end > data.len() {
+                    return Err(enc_err("日志末尾加密帧被截断，拒绝追加"));
+                }
+                let f_idx =
+                    u64::from_le_bytes(data[pos + 4..pos + 12].try_into().expect("8 bytes"));
+                let f_off =
+                    u64::from_le_bytes(data[pos + 12..pos + 20].try_into().expect("8 bytes"));
+                plain_len = f_off + pt_len;
+                next_idx = f_idx.saturating_add(1);
+                pos = end;
+            }
+            Ok(LogTail {
+                header64,
+                max_frame,
+                next_frame_idx: next_idx,
+                plain_len,
+            })
+        }
+
+        /// 把一段连续明文字节流编码为若干追加帧（不改变已有帧，调用方负责写到文件末尾）。
+        pub fn encode_append_frames(&self, tail: &LogTail, plain: &[u8]) -> Result<Vec<u8>> {
+            let mut out = Vec::new();
+            if plain.is_empty() {
+                return Ok(out);
+            }
+            let (k_data, k_meta) = file_keys(
+                &self.master_key,
+                &tail.header64[32..64],
+                &tail.header64[16..32],
+            );
+            let max_frame = (tail.max_frame as usize).clamp(1, 1024 * 1024);
+            let mut offset = tail.plain_len;
+            for (frame_idx, chunk) in (tail.next_frame_idx..).zip(plain.chunks(max_frame)) {
+                let mut fh24 = Vec::with_capacity(24);
+                fh24.extend_from_slice(FRAME_MAGIC);
+                fh24.extend_from_slice(&frame_idx.to_le_bytes());
+                fh24.extend_from_slice(&offset.to_le_bytes());
+                fh24.extend_from_slice(&(chunk.len() as u32).to_le_bytes());
+                let mut iv = [0u8; 12];
+                random_bytes(&mut iv)?;
+                let mut fh36 = fh24;
+                fh36.extend_from_slice(&iv);
+                let fhmac = hmac_tag(&k_meta, &[b"frame-v1", &tail.header64, &fh36]);
+                let aad = concat(&[&tail.header64, &fh36]);
+                let ct_tag = seal_gcm(&k_data, &iv, &aad, chunk)?;
+                out.extend_from_slice(&fh36);
+                out.extend_from_slice(&fhmac);
+                out.extend_from_slice(&ct_tag);
+                offset += chunk.len() as u64;
+            }
+            Ok(out)
+        }
+
+        /// 从零生成一个完整加密文件（随机新文件盐）。
+        pub fn encrypt_container(&self, plain: &[u8], max_frame: u32) -> Result<Vec<u8>> {
+            let mut salt = [0u8; 32];
+            random_bytes(&mut salt)?;
+            let mut header64 = Vec::with_capacity(FILE_PREFIX_LEN);
+            header64.extend_from_slice(ENC_MAGIC);
+            header64.extend_from_slice(&1u32.to_le_bytes());
+            header64.extend_from_slice(&max_frame.max(1).to_le_bytes());
+            header64.extend_from_slice(&self.key_id);
+            header64.extend_from_slice(&salt);
+            let (.., k_meta) = file_keys(&self.master_key, &salt, &self.key_id);
+            let hdrmac = hmac_tag(&k_meta, &[b"header-v1", &header64]);
+            let tail = LogTail {
+                header64: header64.clone(),
+                max_frame: max_frame.max(1),
+                next_frame_idx: 0,
+                plain_len: 0,
+            };
+            let mut out = header64;
+            out.extend_from_slice(&hdrmac);
+            out.extend_from_slice(&self.encode_append_frames(&tail, plain)?);
+            Ok(out)
+        }
+    }
+}
+
+/// 读取 LevelDB 文件字节；若为 WXKVENC1 加密文件则使用同目录 wxime_db.enc 主密钥透明解密。
+fn read_plain_file(path: &Path) -> Result<Vec<u8>> {
+    let data =
+        fs::read(path).map_err(|e| import_error(format!("读取 {} 失败: {e}", path.display())))?;
+    if !crypto::is_encrypted(&data) {
+        return Ok(data);
+    }
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let key = crypto::UserDbCrypto::from_db_dir(parent)?.ok_or_else(|| {
+        import_error(format!(
+            "{} 是加密的微信输入法词库文件（WXKVENC1），但同目录缺少密钥文件 {}",
+            path.display(),
+            crypto::KEY_FILE_NAME
+        ))
+    })?;
+    key.decrypt_file(&data, path)
+}
+
 // ---------------------------------------------------------------- LevelDB 读取
 
 /// 一条 LevelDB 内部记录。
@@ -213,8 +653,7 @@ impl LevelDbReader {
 
     /// 读取一个 SSTable：footer → index block → data blocks。
     pub fn read_table(path: &Path) -> Result<Vec<LogRecord>> {
-        let data = fs::read(path)
-            .map_err(|e| import_error(format!("读取 {} 失败: {e}", path.display())))?;
+        let data = read_plain_file(path)?;
         if data.len() < FOOTER_SIZE {
             return Ok(Vec::new());
         }
@@ -251,8 +690,7 @@ impl LevelDbReader {
 
     /// 读取一个 WAL：按 32KB 块重组碎片记录并解析 WriteBatch。
     pub fn read_log(path: &Path) -> Result<Vec<LogRecord>> {
-        let data = fs::read(path)
-            .map_err(|e| import_error(format!("读取 {} 失败: {e}", path.display())))?;
+        let data = read_plain_file(path)?;
         let mut records = Vec::new();
         let mut pending: Vec<u8> = Vec::new();
         let mut pos = 0;
@@ -485,52 +923,49 @@ impl LevelDbWriter {
     }
 
     /// 按 32KB 块的 FULL / FIRST / MIDDLE / LAST 规则追加物理记录，CRC32C 使用 LevelDB 掩码。
+    /// 若目标是 WXKVENC1 加密日志（或加密库中的空日志），把物理记录流封装为新加密帧追加到文件尾。
     pub fn append_log(path: &Path, payload: &[u8]) -> Result<()> {
+        let existing = fs::read(path)
+            .map_err(|e| export_error(format!("读取日志 {} 失败: {e}", path.display())))?;
+        let parent = path.parent().unwrap_or_else(|| Path::new("."));
+        let crypto = if crypto::is_encrypted(&existing) || existing.is_empty() {
+            crypto::UserDbCrypto::from_db_dir(parent)?
+        } else {
+            None
+        };
+        if crypto::is_encrypted(&existing) {
+            let crypto = crypto.expect("上面已加载 wxime_db.enc");
+            let tail = crypto.scan_log_tail(&existing)?;
+            let plain_records = encode_wal_records(tail.plain_len as usize, payload);
+            let new_frames = crypto.encode_append_frames(&tail, &plain_records)?;
+            let mut stream = OpenOptions::new()
+                .append(true)
+                .open(path)
+                .map_err(|e| export_error(format!("打开加密日志 {} 失败: {e}", path.display())))?;
+            stream
+                .write_all(&new_frames)
+                .map_err(|e| export_error(format!("追加加密日志 {} 失败: {e}", path.display())))?;
+            return Ok(());
+        }
+        if let Some(crypto) = crypto {
+            // 加密库中尚未写入头部的空日志：直接生成完整加密文件
+            let plain_records = encode_wal_records(0, payload);
+            let container = crypto.encrypt_container(&plain_records, 32768)?;
+            fs::write(path, container).map_err(|e| {
+                export_error(format!("初始化加密日志 {} 失败: {e}", path.display()))
+            })?;
+            return Ok(());
+        }
+
+        let position = existing.len();
+        let bytes = encode_wal_records(position, payload);
         let mut stream = OpenOptions::new()
             .append(true)
             .open(path)
             .map_err(|e| export_error(format!("打开日志 {} 失败: {e}", path.display())))?;
-        let mut position = stream
-            .metadata()
-            .map_err(|e| export_error(format!("读取日志长度失败: {e}")))?
-            .len() as usize;
-        let mut remaining = payload;
-        let mut first = true;
-        while first || !remaining.is_empty() {
-            let block_left = BLOCK_SIZE - position % BLOCK_SIZE;
-            if block_left < 7 {
-                stream
-                    .write_all(&vec![0u8; block_left])
-                    .map_err(|e| export_error(format!("写入日志填充失败: {e}")))?;
-                position += block_left;
-                continue;
-            }
-            let take = remaining.len().min(block_left - 7);
-            let (chunk, rest) = remaining.split_at(take);
-            remaining = rest;
-            let record_type = if first && remaining.is_empty() {
-                LOG_FULL
-            } else if first {
-                LOG_FIRST
-            } else if !remaining.is_empty() {
-                LOG_MIDDLE
-            } else {
-                LOG_LAST
-            };
-            let mut check = Vec::with_capacity(1 + chunk.len());
-            check.push(record_type);
-            check.extend_from_slice(chunk);
-            let mut header = Vec::with_capacity(7);
-            header.extend_from_slice(&masked_crc32c(&check).to_le_bytes());
-            header.extend_from_slice(&(chunk.len() as u16).to_le_bytes());
-            header.push(record_type);
-            stream
-                .write_all(&header)
-                .and_then(|()| stream.write_all(chunk))
-                .map_err(|e| export_error(format!("追加日志 {} 失败: {e}", path.display())))?;
-            position += 7 + take;
-            first = false;
-        }
+        stream
+            .write_all(&bytes)
+            .map_err(|e| export_error(format!("追加日志 {} 失败: {e}", path.display())))?;
         Ok(())
     }
 
@@ -541,6 +976,44 @@ impl LevelDbWriter {
             .cloned()
             .ok_or_else(|| export_error(format!("目录中没有 .log 文件：{}", directory.display())))
     }
+}
+
+/// 从明文偏移 start_position 开始编码 LevelDB WAL 物理记录（32KB 块对齐与 CRC 规则与 LevelDB 一致）。
+fn encode_wal_records(start_position: usize, payload: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(payload.len() + 64);
+    let mut position = start_position;
+    let mut remaining = payload;
+    let mut first = true;
+    while first || !remaining.is_empty() {
+        let block_left = BLOCK_SIZE - position % BLOCK_SIZE;
+        if block_left < 7 {
+            out.extend(std::iter::repeat_n(0u8, block_left));
+            position += block_left;
+            continue;
+        }
+        let take = remaining.len().min(block_left - 7);
+        let (chunk, rest) = remaining.split_at(take);
+        remaining = rest;
+        let record_type = if first && remaining.is_empty() {
+            LOG_FULL
+        } else if first {
+            LOG_FIRST
+        } else if !remaining.is_empty() {
+            LOG_MIDDLE
+        } else {
+            LOG_LAST
+        };
+        let mut check = Vec::with_capacity(1 + chunk.len());
+        check.push(record_type);
+        check.extend_from_slice(chunk);
+        out.extend_from_slice(&masked_crc32c(&check).to_le_bytes());
+        out.extend_from_slice(&(chunk.len() as u16).to_le_bytes());
+        out.push(record_type);
+        out.extend_from_slice(chunk);
+        position += 7 + take;
+        first = false;
+    }
+    out
 }
 
 // ---------------------------------------------------------------- 键编解码
@@ -881,6 +1354,8 @@ fn is_backup_directory_name(name: &str) -> bool {
 const KNOWN_SUB_PATHS: &[&[&str]] = &[
     &["userDict", "v5"],
     &["DictDir2", "v5"],
+    &["user_kv_encrypted_v1", "words"],
+    &["DictDir2", "user_kv_encrypted_v1", "words"],
     &["userDict"],
     &["DictDir2"],
     &["v5"],
@@ -897,6 +1372,9 @@ pub fn resolve_database_directories(path: &Path) -> Result<Vec<PathBuf>> {
     if is_database_directory(path) {
         return Ok(vec![path.to_path_buf()]);
     }
+    if let Some(active) = active_generation_dir(path) {
+        return Ok(vec![active]);
+    }
     let mut found = BTreeSet::new();
     for parts in KNOWN_SUB_PATHS {
         let mut candidate = path.to_path_buf();
@@ -906,18 +1384,24 @@ pub fn resolve_database_directories(path: &Path) -> Result<Vec<PathBuf>> {
         if !candidate.is_dir() {
             continue;
         }
+        if let Some(active) = active_generation_dir(&candidate) {
+            found.insert(active);
+            continue;
+        }
         if is_database_directory(&candidate) {
             found.insert(candidate.clone());
         }
         for child in child_directories(&candidate) {
-            if is_database_directory(&child) {
+            if let Some(active) = active_generation_dir(&child) {
+                found.insert(active);
+            } else if is_database_directory(&child) {
                 found.insert(child);
             }
         }
     }
     if found.is_empty() {
         for directory in enumerate_bounded(path, 5) {
-            if is_database_directory(&directory) {
+            if is_database_directory(&directory) && !is_superseded_generation(&directory) {
                 found.insert(directory);
             }
         }
@@ -931,13 +1415,69 @@ pub fn resolve_database_directories(path: &Path) -> Result<Vec<PathBuf>> {
     Ok(found.into_iter().collect())
 }
 
+/// 若 root 是含 active.conf 的代际容器（如 user_kv_encrypted_v1/words），返回其指向的当前生效代目录。
+/// active.conf 内容必须是单纯的子目录名（拒绝路径分隔符与 ..），且子目录本身是 LevelDB 目录。
+fn active_generation_dir(root: &Path) -> Option<PathBuf> {
+    let text = fs::read_to_string(root.join("active.conf")).ok()?;
+    let name = text.trim();
+    if name.is_empty() {
+        return None;
+    }
+    let mut comps = Path::new(name).components();
+    let only = comps.next()?;
+    if comps.next().is_some() || !matches!(only, Component::Normal(_)) {
+        return None;
+    }
+    let candidate = root.join(name);
+    if is_database_directory(&candidate) {
+        Some(candidate)
+    } else {
+        None
+    }
+}
+
+/// 某目录位于一个带 active.conf 的代际容器内、且不是 active.conf 指向的当前代。
+fn is_superseded_generation(path: &Path) -> bool {
+    for ancestor in path.ancestors().skip(1) {
+        if let Some(active) = active_generation_dir(ancestor) {
+            return !path.starts_with(&active);
+        }
+    }
+    false
+}
+
+/// 热词缓存目录（hot_words / user_hot_word 及其 import_xxx 代目录），不算独立用户账户词库。
+fn is_hot_word_directory(path: &Path) -> bool {
+    path.components().rev().take(3).any(|c| match c {
+        Component::Normal(name) => {
+            let name = name.to_string_lossy();
+            name.eq_ignore_ascii_case("hot_words") || name.eq_ignore_ascii_case("user_hot_word")
+        }
+        _ => false,
+    })
+}
+
 /// 导出目标必须唯一：多个账户库时要求调用方指定具体目录。
+/// 热词缓存目录不会被误判为用户账户，因此 user_kv_encrypted_v1 下 words + hot_words 不会误报多账户。
 pub fn resolve_export_directory(path: &Path) -> Result<PathBuf> {
     let directories = resolve_database_directories(path)?;
     if directories.len() == 1 {
         return Ok(directories[0].clone());
     }
-    let accounts: Vec<_> = directories
+    let non_hot: Vec<_> = directories
+        .iter()
+        .filter(|directory| !is_hot_word_directory(directory))
+        .cloned()
+        .collect();
+    let candidates = if non_hot.is_empty() {
+        &directories
+    } else {
+        &non_hot
+    };
+    if candidates.len() == 1 {
+        return Ok(candidates[0].clone());
+    }
+    let accounts: Vec<_> = candidates
         .iter()
         .filter(|directory| {
             directory
@@ -950,14 +1490,14 @@ pub fn resolve_export_directory(path: &Path) -> Result<PathBuf> {
     if accounts.len() == 1 {
         return Ok(accounts[0].clone());
     }
-    let listed = directories
+    let listed = candidates
         .iter()
         .map(|directory| directory.display().to_string())
         .collect::<Vec<_>>()
         .join("、");
     Err(export_error(format!(
         "找到 {} 个微信输入法账户词库，请指定具体目录：{listed}",
-        directories.len()
+        candidates.len()
     )))
 }
 

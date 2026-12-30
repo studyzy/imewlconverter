@@ -2668,6 +2668,7 @@ dependencies = [
  "imewl-core",
  "quick-xml 0.42.0",
  "regex",
+ "ring",
  "snap",
  "sysinfo",
  "zip",

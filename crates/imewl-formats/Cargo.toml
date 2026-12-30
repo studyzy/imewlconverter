@@ -17,4 +17,5 @@ chardetng.workspace = true
 regex.workspace = true
 snap.workspace = true
 crc32c.workspace = true
+ring.workspace = true
 sysinfo.workspace = true

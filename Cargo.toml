@@ -44,6 +44,7 @@ unicode-segmentation = "1"
 # WeType 目录型词库
 snap = "1"
 crc32c = "0.6"
+ring = "0.17"
 sysinfo = "0.38"
 
 # GUI
