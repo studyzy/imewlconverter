@@ -81,8 +81,10 @@ fn u32_le(data: &[u8], offset: usize) -> Result<u32> {
 }
 
 fn find_block(data: &[u8], needle: &[u8], start: usize) -> Option<usize> {
-    (start..=data.len().saturating_sub(needle.len()))
-        .find(|&i| &data[i..i + needle.len()] == needle)
+    if start > data.len() || needle.len() > data.len() - start {
+        return None;
+    }
+    (start..=data.len() - needle.len()).find(|&i| &data[i..i + needle.len()] == needle)
 }
 
 fn find_required(data: &[u8], needle: &[u8], start: usize, name: &str) -> Result<usize> {
@@ -231,4 +233,28 @@ pub fn parse_gboardbin(input: &[u8], _options: &ImportOptions) -> Result<Vec<Wor
             is_english: false,
         })
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn find_block_handles_short_and_empty_inputs() {
+        assert_eq!(find_block(b"", b"DA-TRIE\0", 0), None);
+        assert_eq!(find_block(b"D", b"DA-TRIE\0", 0), None);
+        assert_eq!(find_block(b"DA-TRIE", b"DA-TRIE\0", 0), None);
+        assert_eq!(find_block(b"xDA-TRIE\0", b"DA-TRIE\0", 1), Some(1));
+        assert_eq!(find_block(b"abc", b"", 1), Some(1));
+        assert_eq!(find_block(b"abc", b"", 4), None);
+    }
+
+    #[test]
+    fn parse_gboardbin_short_inputs_return_err() {
+        for len in 0..8 {
+            let data = vec![b'D'; len];
+            assert!(parse_gboardbin(&data, &ImportOptions::default()).is_err());
+        }
+        assert!(parse_gboardbin(b"DA-TRIE\0", &ImportOptions::default()).is_err());
+    }
 }

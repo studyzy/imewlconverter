@@ -130,8 +130,13 @@ pub fn parse_rimedb(input: &[u8], options: &ImportOptions) -> Result<Vec<WordEnt
             .filter(|s| !s.is_empty())
             .map(str::to_string)
             .collect();
+        let rank = parts
+            .get(2)
+            .and_then(|s| s.trim().parse::<i32>().ok())
+            .unwrap_or(0);
         entries.push(
             WordEntry::new(parts[1])
+                .with_rank(rank)
                 .with_code(WordCode::from_single(segments))
                 .with_code_type(CodeType::Pinyin),
         );
@@ -404,4 +409,28 @@ pub fn export_libimetxt(entries: &[WordEntry], _options: &ExportOptions) -> Resu
         count += 1;
     }
     outcome(count, &text, false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rimedb_parses_third_column_rank() {
+        let input = b"ni hao\t\xe4\xbd\xa0\xe5\xa5\xbd\t12345\nhao\t\xe5\xa5\xbd\t88\n";
+        let entries = parse_rimedb(input, &ImportOptions::default()).unwrap();
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].rank, 12345);
+        assert_eq!(entries[1].rank, 88);
+    }
+
+    #[test]
+    fn rimedb_rank_fallback_for_missing_or_invalid_column() {
+        let input = "ni hao\t你好\nhao\t好\tabc\nshi\t是\t 42 \n";
+        let entries = parse_rimedb(input.as_bytes(), &ImportOptions::default()).unwrap();
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[0].rank, 0);
+        assert_eq!(entries[1].rank, 0);
+        assert_eq!(entries[2].rank, 42);
+    }
 }
