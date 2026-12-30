@@ -154,7 +154,7 @@ where
     }
 }
 
-/// Windows 上附着父进程控制台；返回 0 表示无法附着（如已附加控制台或无父控制台）。
+/// Windows 上附着父进程控制台；返回 false 表示无法附着（如已附加控制台或无父控制台）。
 #[cfg(windows)]
 pub fn attach_parent_console() -> bool {
     use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};

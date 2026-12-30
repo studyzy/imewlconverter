@@ -302,7 +302,7 @@ impl ReqwestLlmClient {
     }
 }
 
-/// 校验端点 scheme：仅允许 https，或非 loopback 之外的 http 一律拒绝以防明文泄露 API Key。
+/// 校验端点 scheme：仅允许 https，或指向 loopback 主机的 http（防明文泄露 API Key）。
 fn validate_llm_endpoint(endpoint: &str) -> Result<()> {
     let url = reqwest::Url::parse(endpoint)
         .map_err(|err| CoreError::WordRank(format!("LLM 端点 URL 无效: {err}")))?;

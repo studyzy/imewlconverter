@@ -14,7 +14,6 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 TEST_CASES_DIR="${REPO_ROOT}/tests/integration/test-cases/2-exports"
 EXPECTED_DIR="${TEST_CASES_DIR}/expected"
 SOURCE_CSV="${TEST_CASES_DIR}/source/source-data-csv.txt"
-SCEL_SOURCE="${REPO_ROOT}/data/fixtures/唐诗300首【官方推荐】.scel"
 ARRAY30_CODE="${REPO_ROOT}/data/fixtures/array30.txt"
 
 # CLI 二进制路径（Rust 原生二进制；由 IMEWL_CLI 指定，默认 release 产物）
