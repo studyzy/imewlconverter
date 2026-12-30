@@ -5,7 +5,7 @@
 //! GUI 二进制入口：有参数时委托共享 CLI；无参数进入 Slint 事件循环。
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use imewl_gui::worker::{SaveDialogRequest, WorkerEvent, WorkerJob};
@@ -208,6 +208,17 @@ struct UiPrefs {
     self_field_split: i32,
     self_line_split: i32,
     self_code_format_text: String,
+    keep_english: bool,
+    keep_number: bool,
+    keep_punctuation: bool,
+    keep_english_alt: bool,
+    keep_number_alt: bool,
+    keep_punctuation_alt: bool,
+    keep_space: bool,
+    keep_space_alt: bool,
+    full_width: bool,
+    chs_number: bool,
+    prefix_english: bool,
 }
 impl Default for UiPrefs {
     fn default() -> Self {
@@ -231,6 +242,17 @@ impl Default for UiPrefs {
             self_field_split: 0,
             self_line_split: 0,
             self_code_format_text: String::new(),
+            keep_english: true,
+            keep_number: true,
+            keep_punctuation: false,
+            keep_english_alt: false,
+            keep_number_alt: false,
+            keep_punctuation_alt: true,
+            keep_space: false,
+            keep_space_alt: true,
+            full_width: false,
+            chs_number: false,
+            prefix_english: false,
         }
     }
 }
@@ -531,16 +553,17 @@ fn run_gui() {
     }
     let worker_slot: Arc<Mutex<Option<Worker>>> = Arc::new(Mutex::new(None));
     let job_flags: Arc<Mutex<JobFlags>> = Arc::new(Mutex::new(JobFlags::default()));
-    let last_output: Arc<Mutex<Option<SaveDialogRequest>>> = Arc::new(Mutex::new(None));
+    let job_generation: Arc<AtomicU64> = Arc::new(AtomicU64::new(0));
     // 转换按钮
     {
         let weak = window.as_weak();
         let state = Arc::clone(&state);
         let settings = Arc::clone(&settings);
         let config = Arc::clone(&config);
+        let prefs = Arc::clone(&prefs);
         let worker_slot = Arc::clone(&worker_slot);
         let job_flags = Arc::clone(&job_flags);
-        let last_output = Arc::clone(&last_output);
+        let job_generation = Arc::clone(&job_generation);
         window.on_convert_requested(move || {
             let Some(window) = weak.upgrade() else { return; };
             if state.lock().unwrap().converting { return; }
@@ -624,6 +647,7 @@ fn run_gui() {
                 request.output_path = directory_output_path.clone();
                 request.merge_to_one_file = true;
             }
+            apply_codegen_prefs(&prefs.lock().unwrap(), &mut request.options.code_generation);
             let mut job = WorkerJob::new(request);
             job.direct_export = state.lock().unwrap().direct_export;
             job.show_less = state.lock().unwrap().show_less;
@@ -637,11 +661,13 @@ fn run_gui() {
                 ui::push_state(&window, &app);
             }
             *job_flags.lock().unwrap() = JobFlags { dir_output: export_directory, merge_output, stream_export, direct_export: job.direct_export, export_name, extension, default_name, export_path };
+            let generation = job_generation.fetch_add(1, Ordering::SeqCst) + 1;
             match Worker::spawn(job, GuiBackend) {
                 Ok(mut worker) => {
                     if let Some(receiver) = worker.take_events() {
+                        let job_gen_event = Arc::clone(&job_generation);
                         let weak_event = window.as_weak(); let state_event = Arc::clone(&state);
-                        let last_output2 = Arc::clone(&last_output); let flags2 = Arc::clone(&job_flags);
+                        let flags2 = Arc::clone(&job_flags);
                         let _ = spawn_event_dispatch(receiver, move |event| {
                             let detail = match &event {
                                 WorkerEvent::Finished(out) => Some((out.result.exported_count, out.result.errors.iter().map(|e| if e.file.is_empty() { e.message.clone() } else { format!("{}：{}", e.file, e.message) }).collect::<Vec<_>>().join("\r\n"))),
@@ -668,18 +694,16 @@ fn run_gui() {
                                         message_box_owned(owner, &format!("转换失败：{msg}"), "出错", MsgButtons::Ok, MsgIcon::Error);
                                     });
                                 }
-                                if finished {
+                                if finished && job_gen_event.load(Ordering::SeqCst) == generation {
                                     let (count, errors) = detail.unwrap();
-                                    if let Some(req) = save_request { *last_output2.lock().unwrap() = Some(req); }
                                     let flags = flags2.lock().unwrap().clone();
                                     if flags.direct_export {
                                         window.set_preview_text("为提高处理速度，“高级设置”中选中了“不显示结果，直接导出”，本文本框中不显示转换后的结果，若要查看转换后的结果再确定是否保存请取消该设置。".into());
                                     }
                                     let weak_dialog = weak_event.clone();
                                     let state_dialog = Arc::clone(&state_event);
-                                    let last_dialog = Arc::clone(&last_output2);
                                     std::thread::spawn(move || {
-                                        save_flow_after_finish(owner, weak_dialog, state_dialog, last_dialog, count, errors, flags);
+                                        save_flow_after_finish(owner, weak_dialog, state_dialog, save_request, count, errors, flags);
                                     });
                                 }
                             }
@@ -814,6 +838,7 @@ fn run_gui() {
     {
         let weak = window.as_weak();
         let settings = Arc::clone(&settings);
+        let prefs = Arc::clone(&prefs);
         window.on_filter_accepted(move || {
             let Some(w) = weak.upgrade() else {
                 return;
@@ -822,6 +847,20 @@ fn run_gui() {
             {
                 settings.lock().unwrap().filter = filter;
                 let _ = settings.lock().unwrap().save();
+            }
+            {
+                let mut p = prefs.lock().unwrap();
+                p.keep_english = w.get_keep_english();
+                p.keep_number = w.get_keep_number();
+                p.keep_punctuation = w.get_keep_punctuation();
+                p.keep_english_alt = w.get_keep_english_alt();
+                p.keep_number_alt = w.get_keep_number_alt();
+                p.keep_punctuation_alt = w.get_keep_punctuation_alt();
+                p.keep_space = w.get_keep_space();
+                p.keep_space_alt = w.get_keep_space_alt();
+                p.full_width = w.get_full_width();
+                p.chs_number = w.get_chs_number();
+                p.prefix_english = w.get_prefix_english();
             }
             w.set_filter_visible(false);
         });
@@ -1408,7 +1447,7 @@ fn save_flow_after_finish(
     owner: isize,
     weak: slint::Weak<MainWindow>,
     state: Arc<Mutex<AppState>>,
-    last_output: Arc<Mutex<Option<SaveDialogRequest>>>,
+    save_request: Option<SaveDialogRequest>,
     count: usize,
     errors: String,
     flags: JobFlags,
@@ -1448,6 +1487,9 @@ fn save_flow_after_finish(
         info("转换失败，没有找到词条", "深蓝词库转换", MsgIcon::Warning);
         return;
     }
+    if !should_prompt_save(&flags, save_request.as_ref(), count) {
+        return;
+    }
     let ask = format!("是否将导入的{count}条词库保存到本地硬盘上？");
     if message_box_owned(
         owner,
@@ -1482,22 +1524,7 @@ fn save_flow_after_finish(
     let Some(path) = dlg.save_file() else {
         return;
     };
-    let bytes = last_output
-        .lock()
-        .unwrap()
-        .clone()
-        .map(|r| r.bytes)
-        .unwrap_or_default();
-    let written = if !bytes.is_empty() {
-        std::fs::write(&path, &bytes).map_err(|e| format!("保存文件 {} 失败：{e}", path.display()))
-    } else if flags.stream_export && !flags.export_path.is_empty() {
-        // 直接导出/流式导出没有内存字节时从流式目标读取
-        std::fs::copy(&flags.export_path, &path)
-            .map(|_| ())
-            .map_err(|e| format!("保存文件 {} 失败：{e}", path.display()))
-    } else {
-        Ok(())
-    };
+    let written = write_save_output(&path, save_request.as_ref(), &flags);
     match written {
         Ok(()) => {
             let msg = format!("保存成功，词库路径：{}", path.display());
@@ -1581,18 +1608,17 @@ fn push_rank(window: &MainWindow, settings: &GuiSettings) {
 }
 
 fn push_filter_prefs(window: &MainWindow, p: &UiPrefs) {
-    let _ = p;
-    window.set_keep_english(true);
-    window.set_keep_number(false);
-    window.set_keep_punctuation(false);
-    window.set_keep_english_alt(false);
-    window.set_keep_number_alt(true);
-    window.set_keep_punctuation_alt(true);
-    window.set_keep_space(false);
-    window.set_keep_space_alt(true);
-    window.set_full_width(true);
-    window.set_chs_number(false);
-    window.set_prefix_english(true);
+    window.set_keep_english(p.keep_english);
+    window.set_keep_number(p.keep_number);
+    window.set_keep_punctuation(p.keep_punctuation);
+    window.set_keep_english_alt(p.keep_english_alt);
+    window.set_keep_number_alt(p.keep_number_alt);
+    window.set_keep_punctuation_alt(p.keep_punctuation_alt);
+    window.set_keep_space(p.keep_space);
+    window.set_keep_space_alt(p.keep_space_alt);
+    window.set_full_width(p.full_width);
+    window.set_chs_number(p.chs_number);
+    window.set_prefix_english(p.prefix_english);
 }
 
 fn push_filter(window: &MainWindow, filter: &imewl_core::options::FilterConfig) {
@@ -1789,9 +1815,96 @@ fn build_bindings(
         .with_text_decoder(text_decoder)
 }
 
+fn should_prompt_save(flags: &JobFlags, save_request: Option<&SaveDialogRequest>, count: usize) -> bool {
+    if flags.dir_output || !flags.merge_output || flags.direct_export || count == 0 {
+        return false;
+    }
+    save_request.is_some() || (flags.stream_export && !flags.export_path.is_empty())
+}
+
+fn write_save_output(
+    path: &Path,
+    save_request: Option<&SaveDialogRequest>,
+    flags: &JobFlags,
+) -> Result<(), String> {
+    if let Some(req) = save_request {
+        return req.save_to(path);
+    }
+    if flags.stream_export && !flags.export_path.is_empty() {
+        return std::fs::copy(&flags.export_path, path)
+            .map(|_| ())
+            .map_err(|e| format!("保存文件 {} 失败：{e}", path.display()));
+    }
+    Err("没有可保存的转换结果数据，未写出文件".to_string())
+}
+
+fn apply_codegen_prefs(
+    prefs: &UiPrefs,
+    code_gen: &mut imewl_core::options::CodeGenerationOptions,
+) {
+    code_gen.keep_english_in_code = !prefs.keep_english_alt;
+    code_gen.prefix_english_with_underscore = prefs.prefix_english;
+    code_gen.keep_number_in_code = !prefs.keep_number_alt;
+    code_gen.translate_numbers_to_chinese = prefs.chs_number;
+    code_gen.keep_punctuation_in_code = !prefs.keep_punctuation_alt;
+    code_gen.convert_full_width = prefs.full_width;
+}
+
 #[cfg(test)]
 mod tests {
-    use super::IMPORT_FILE_FILTERS;
+    use super::{
+        apply_codegen_prefs, should_prompt_save, write_save_output, JobFlags, UiPrefs,
+        IMPORT_FILE_FILTERS,
+    };
+    use imewl_core::options::CodeGenerationOptions;
+
+    #[test]
+    fn prompt_save_skips_direct_export_and_missing_bytes() {
+        let merge_flags = JobFlags { merge_output: true, ..JobFlags::default() };
+        assert!(!should_prompt_save(&merge_flags, None, 10), "缺少内存字节时不应提示保存");
+        let direct = JobFlags { direct_export: true, ..merge_flags.clone() };
+        let req = super::SaveDialogRequest { suggested_name: "a.txt".into(), bytes: vec![1] };
+        assert!(!should_prompt_save(&direct, Some(&req), 10), "直接导出不应提示保存");
+        assert!(should_prompt_save(&merge_flags, Some(&req), 10), "有内存字节且合并导出应提示保存");
+        let stream = JobFlags { stream_export: true, export_path: "/tmp/out.txt".into(), ..merge_flags };
+        assert!(should_prompt_save(&stream, None, 10), "流式导出可从目标文件复制保存");
+    }
+
+    #[test]
+    fn write_save_output_missing_bytes_is_error_not_fake_success() {
+        let dir = std::env::temp_dir().join(format!("imewl-gui-save-test-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let target = dir.join("out.txt");
+        let _ = std::fs::remove_file(&target);
+        let res = write_save_output(&target, None, &JobFlags { merge_output: true, ..JobFlags::default() });
+        assert!(res.is_err(), "缺少字节且无流式目标时必须返回错误");
+        assert!(!target.exists(), "不得虚报写出文件");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn codegen_prefs_apply_to_code_generation_options() {
+        let prefs = UiPrefs {
+            keep_english: false,
+            keep_english_alt: true,
+            prefix_english: false,
+            keep_number: false,
+            keep_number_alt: false,
+            chs_number: true,
+            keep_punctuation: true,
+            keep_punctuation_alt: false,
+            full_width: true,
+            ..UiPrefs::default()
+        };
+        let mut opts = CodeGenerationOptions::default();
+        apply_codegen_prefs(&prefs, &mut opts);
+        assert!(!opts.keep_english_in_code);
+        assert!(!opts.prefix_english_with_underscore);
+        assert!(opts.keep_number_in_code);
+        assert!(opts.translate_numbers_to_chinese);
+        assert!(opts.keep_punctuation_in_code);
+        assert!(opts.convert_full_width);
+    }
 
     #[test]
     fn import_filters_are_bare_extensions() {
