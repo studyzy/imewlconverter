@@ -599,7 +599,7 @@ main() {
     fi
     
     # 根据测试结果返回退出码
-    if [[ ${FAILED_TESTS} -eq 0 ]]; then
+    if [[ ${FAILED_TESTS} -eq 0 ]] && [[ ${suite_failed_count} -eq 0 ]]; then
         exit 0
     else
         exit 1

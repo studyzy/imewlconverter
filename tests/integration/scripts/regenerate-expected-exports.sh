@@ -10,7 +10,7 @@ set -euo pipefail
 
 # 获取脚本所在目录
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 TEST_CASES_DIR="${REPO_ROOT}/tests/integration/test-cases/2-exports"
 EXPECTED_DIR="${TEST_CASES_DIR}/expected"
 SOURCE_CSV="${TEST_CASES_DIR}/source/source-data-csv.txt"
@@ -158,15 +158,15 @@ fi
 # E10-E13, E05: 往返测试 (已禁用，跳过)
 echo "跳过往返测试用例 (E05, E10-E13, 已禁用)"
 
-# E17: CSV到行列30自定义编码
-echo "生成 E17-CSV到行列30自定义编码..."
-if [[ -f "${SCEL_SOURCE}" ]] && [[ -f "${ARRAY30_CODE}" ]]; then
+# E17: CSV(source-data-csv.txt, self)到行列30自定义编码(self)
+echo "生成 E17-CSV到行列30自定义编码(self -> self)..."
+if [[ -f "${SOURCE_CSV}" ]] && [[ -f "${ARRAY30_CODE}" ]]; then
     if "${CLI_BIN}" \
-        -i scel -o self -O "${EXPECTED_DIR}/e17-csv-to-array30.expected" \
+        -i self -o self -O "${EXPECTED_DIR}/e17-csv-to-array30.expected" \
         -c "${ARRAY30_CODE}" \
         -m "code_e2=p11+p12+p21+p22,code_e3=p11+p21+p31+p32,code_a4=p11+p21+p31+n11" \
-        -F "213 ,nyyy" \
-        "${SCEL_SOURCE}" 2>&1 | grep -q "转换完成"; then
+        -F "213',nyyy" \
+        "${SOURCE_CSV}" 2>&1 | grep -q "转换完成"; then
         echo "  ✓ 成功"
         success_count=$((success_count + 1))
     else

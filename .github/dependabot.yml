@@ -22,8 +22,8 @@ updates:
       prefix: "chore(deps)"
       include: "scope"
 
-  # 更新 NuGet 包
-  - package-ecosystem: "nuget"
+  # 更新 Cargo 包
+  - package-ecosystem: "cargo"
     directory: "/"
     schedule:
       interval: "weekly"
@@ -34,7 +34,7 @@ updates:
       - "studyzy"
     labels:
       - "dependencies"
-      - "nuget"
+      - "cargo"
     commit-message:
       prefix: "chore(deps)"
       include: "scope"

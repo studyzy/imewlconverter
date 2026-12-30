@@ -9,7 +9,7 @@ on:
 
 # 权限配置
 permissions:
-  contents: write # 需要创建 release
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -38,7 +38,9 @@ jobs:
           includeInvalidCommits: true
 
       - name: Save changelog to file
-        run: echo "${{ steps.changelog.outputs.changes }}" > CHANGELOG.txt
+        env:
+          CHANGELOG: ${{ steps.changelog.outputs.changes }}
+        run: printf '%s\n' "$CHANGELOG" > CHANGELOG.txt
 
       - name: Upload changelog
         uses: actions/upload-artifact@v7
@@ -229,6 +231,8 @@ jobs:
     name: Create GitHub Release
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write # 需要创建 release
     needs:
       - changelog
       - package-windows
