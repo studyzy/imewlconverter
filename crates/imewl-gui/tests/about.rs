@@ -2,7 +2,7 @@
 // Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
 // Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
 // See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
-//! 任务 6.6 单元测试：参数分流、AttachConsole 回退、版本一致性与帮助/关于/官网/捐赠入口。
+//! 任务 6.6 单元测试：参数分流、AttachConsole 失败仍委托 CLI、版本一致性与帮助/关于/官网/捐赠入口。
 //! 本机无显示环境，故只覆盖纯逻辑，不实例化窗口、不启动事件循环。
 
 #![allow(dead_code)]
@@ -38,10 +38,19 @@ fn args_launch_cli_when_console_attached() {
 }
 
 #[test]
-fn failed_attach_falls_back_to_gui() {
+fn failed_attach_still_delegates_cli_when_args_present() {
+    let attempted = Cell::new(false);
+    let mode = about::launch_mode(["imewlconverter-gui", "--version"], || {
+        attempted.set(true);
+        false
+    });
+    assert_eq!(mode, LaunchMode::Cli);
+    assert!(attempted.get(), "带参数时仍应尝试附着控制台以便输出");
+
+    // 模拟已附加父控制台（AttachConsole 返回 ERROR_ACCESS_DENIED）场景
     assert_eq!(
-        about::launch_mode(["imewlconverter-gui", "--version"], || false),
-        LaunchMode::Gui
+        about::launch_mode(["imewlconverter-gui", "-i", "scel"], || false),
+        LaunchMode::Cli
     );
 }
 

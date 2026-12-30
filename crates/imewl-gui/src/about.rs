@@ -139,21 +139,22 @@ pub enum LaunchMode {
     Gui,
 }
 
-/// 参数分流：首项为程序名；有参数且控制台附着成功（非 Windows 恒 true）时委托 CLI，
-/// 无参数或无法附着控制台时进入 Slint 事件循环。
+/// 参数分流：首项为程序名；有参数时尽力附着控制台（供输出使用）并委托 CLI，
+/// 无参数时进入 Slint 事件循环。附着失败（如已附加父控制台）不改变 CLI 委托。
 pub fn launch_mode<I, F>(args: I, attach_console: F) -> LaunchMode
 where
     I: IntoIterator,
     F: FnOnce() -> bool,
 {
-    if args.into_iter().nth(1).is_some() && attach_console() {
+    if args.into_iter().nth(1).is_some() {
+        let _ = attach_console();
         LaunchMode::Cli
     } else {
         LaunchMode::Gui
     }
 }
 
-/// Windows 上附着父进程控制台；返回 0 表示无法附着，此时回退到 GUI。
+/// Windows 上附着父进程控制台；返回 0 表示无法附着（如已附加控制台或无父控制台）。
 #[cfg(windows)]
 pub fn attach_parent_console() -> bool {
     use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
