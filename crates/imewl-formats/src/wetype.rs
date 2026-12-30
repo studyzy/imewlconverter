@@ -849,9 +849,20 @@ pub fn default_root() -> Result<PathBuf> {
     }
 }
 
-/// 目录内存在 `CURRENT` 即视为 LevelDB 账户库。
+/// 目录内存在 `CURRENT` 且不是备份目录即视为 LevelDB 账户库。
 pub fn is_database_directory(path: &Path) -> bool {
-    path.is_dir() && path.join(CURRENT_FILE).is_file()
+    path.is_dir()
+        && path.join(CURRENT_FILE).is_file()
+        && !path
+            .file_name()
+            .is_some_and(|name| is_backup_directory_name(&name.to_string_lossy()))
+}
+
+/// 匹配 `create_backup` 的 `{name}_backup_{yyyyMMdd_HHmmss}`（含可选 `_N` 后缀）目录名。
+fn is_backup_directory_name(name: &str) -> bool {
+    name.rsplit_once("_backup_").is_some_and(|(_, stamp)| {
+        !stamp.is_empty() && stamp.bytes().all(|b| b.is_ascii_digit() || b == b'_')
+    })
 }
 
 const KNOWN_SUB_PATHS: &[&[&str]] = &[
@@ -1651,4 +1662,65 @@ fn normalize_pinyin(pinyin: &str) -> String {
         .replace([' ', '\''], ",")
         .trim_matches(',')
         .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new() -> Self {
+            let id = COUNTER.fetch_add(1, Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!(
+                "imewl-wetype-discover-{}-{id}",
+                std::process::id()
+            ));
+            let _ = fs::remove_dir_all(&path);
+            fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn make_account(dir: &Path) {
+        fs::create_dir_all(dir).unwrap();
+        fs::write(dir.join(CURRENT_FILE), b"MANIFEST-000001\n").unwrap();
+        fs::write(dir.join("000001.log"), b"old-entry").unwrap();
+    }
+
+    #[test]
+    fn backup_directories_are_excluded_from_account_discovery() {
+        let temp = TempDir::new();
+        let v5 = temp.0.join("userDict").join("v5");
+        let account = v5.join("account1");
+        make_account(&account);
+        let backup = create_backup(&account).unwrap();
+        assert!(backup.join(CURRENT_FILE).is_file());
+
+        let found = resolve_database_directories(&temp.0).unwrap();
+        assert_eq!(found, vec![account.clone()], "备份目录不应被识别为账户");
+        assert_eq!(resolve_export_directory(&v5).unwrap(), account);
+        assert_eq!(resolve_database_directories(&temp.0).unwrap().len(), 1);
+
+        // 非标准子路径触发 enumerate_bounded 回退扫描时同样排除备份。
+        let custom_root = temp.0.join("custom_root");
+        let custom_account = custom_root.join("nested").join("acc");
+        make_account(&custom_account);
+        create_backup(&custom_account).unwrap();
+        let fallback_found = resolve_database_directories(&custom_root).unwrap();
+        assert_eq!(fallback_found, vec![custom_account]);
+
+        // 显式传备份目录也不应作为账户库返回。
+        assert!(resolve_database_directories(&backup).is_err());
+    }
 }

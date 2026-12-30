@@ -123,6 +123,81 @@ pub fn parse_mspy(input: &[u8], options: &ImportOptions) -> Result<Vec<WordEntry
 // plist 导入
 // ---------------------------------------------------------------------------
 
+/// 标准普通话拼音音节表（含 v 与 ü 的 ASCII 写法），用于把 plist 无空格 shortcut 拆回音节。
+const PLIST_SYLLABLES: &str = "a ai an ang ao ba bai ban bang bao bei ben beng bi bian biao bie bin bing bo bu ca cai can cang cao ce ceng cha chai chan chang chao che chen cheng chi chong chou chu chuan chuang chui chun ci cong cou cu cui cun cuo da dai dan dang dao de dei deng di dian diao die ding diu dong dou du duan dui dun duo e ei en er fa fan fang fei fen feng fo fou fu ga gai gan gang gao ge gei gen geng gong gou gu gua guai guan guang gui gun guo ha hai han hang hao he hei hen heng hong hou hu hua huai huan huang hui hun huo ji jia jian jiang jiao jie jin jing jiong jiu ju juan jue jun jve ka kai kan kang kao ke ken keng kong kou ku kua kuai kuan kuang kui kun kuo la lai lan lang lao le lei leng li lian liang liao lie lin ling liu long lou lu luan lue lun luo lv lve ma mai man mang mao me mei men meng mi mian miao mie min ming miu mo mou mu na nai nan nang nao ne nei nen neng ni nian niang niao nie nin ning niu nong nou nu nuan nue nve nv o ou pa pai pan pang pao pei pen peng pi pian piao pie pin ping po pou pu qi qia qian qiang qiao qie qin qing qiong qiu qu quan que qun qve ran rang rao re ren reng ri rong rou ru ruan rui run ruo sa sai san sang sao se sen seng sha shai shan shang shao she shei shen sheng shi shou shu shua shuai shuang shui shun shuo si song sou su suan sui sun suo ta tai tan tang tao te teng ti tian tiao tie ting tong tou tu tuan tui tun tuo wa wai wan wang wei wen weng wo wu xi xia xian xiang xiao xie xin xing xiong xiu xu xuan xue xun xve ya yan yang yao ye yi yin ying yo yong you yu yuan yue yun yve za zai zan zang zao ze zei zen zeng zha zhai zhan zhang zhao zhe zhen zheng zhi zhong zhou zhu zhua zhuai zhuan zhuang zhui zhun zhuo zi zong zou zu zuan zui zun zuo";
+
+/// plist shortcut 约定为无空格连写；优先按词字数切回多音节，失败时回退空格切分或原串。
+fn split_plist_shortcut(shortcut: &str, char_count: usize) -> Vec<String> {
+    let tokens: Vec<&str> = shortcut
+        .split(' ')
+        .filter(|s| !s.is_empty())
+        .collect();
+    let mut segments = Vec::new();
+    for token in &tokens {
+        if tokens.len() == 1
+            && !token.is_empty()
+            && token.bytes().all(|b| b.is_ascii_lowercase())
+            && let Some(parts) = split_syllables_exact(token, char_count)
+        {
+            return parts;
+        }
+        segments.push(token.to_string());
+    }
+    segments
+}
+
+/// 已知目标音节数时把连写拼音串切成音节（动态规划可达性 + 长音节优先回溯）。
+fn split_syllables_exact(joined: &str, count: usize) -> Option<Vec<String>> {
+    if count == 0 || joined.is_empty() {
+        return None;
+    }
+    let syllables: Vec<&str> = PLIST_SYLLABLES.split_whitespace().collect();
+    let mut by_length = syllables.clone();
+    by_length.sort_by_key(|s| std::cmp::Reverse(s.len()));
+    let n = joined.len();
+    let mut reachable = vec![vec![false; count + 1]; n + 1];
+    reachable[0][0] = true;
+    for i in 0..n {
+        for k in 0..count {
+            if !reachable[i][k] {
+                continue;
+            }
+            for syllable in &by_length {
+                if i + syllable.len() <= n && syllables.contains(&&joined[i..i + syllable.len()]) {
+                    reachable[i + syllable.len()][k + 1] = true;
+                }
+            }
+        }
+    }
+    if !reachable[n][count] {
+        return None;
+    }
+    let mut result = Vec::with_capacity(count);
+    let (mut pos, mut left) = (n, count);
+    while pos > 0 && left > 0 {
+        let mut matched = false;
+        for syllable in &by_length {
+            let Some(start) = pos.checked_sub(syllable.len()) else {
+                continue;
+            };
+            if syllables.contains(&&joined[start..pos]) && reachable[start][left - 1] {
+                result.push(joined[start..pos].to_string());
+                pos = start;
+                left -= 1;
+                matched = true;
+                break;
+            }
+        }
+        if !matched {
+            return None;
+        }
+    }
+    (left == 0 && pos == 0).then(|| {
+        result.reverse();
+        result
+    })
+}
+
 /// Mac plist：每个 `<dict>` 的前两个 `<string>` 依次为词面与快捷码。
 pub fn parse_plist(input: &[u8], options: &ImportOptions) -> Result<Vec<WordEntry>> {
     let text = decode_text(input, options)?;
@@ -140,11 +215,7 @@ pub fn parse_plist(input: &[u8], options: &ImportOptions) -> Result<Vec<WordEntr
             }
             "</dict" => {
                 if in_dict && strings.len() >= 2 {
-                    let segments: Vec<String> = strings[1]
-                        .split(' ')
-                        .filter(|s| !s.is_empty())
-                        .map(str::to_string)
-                        .collect();
+                    let segments = split_plist_shortcut(&strings[1], strings[0].chars().count());
                     entries.push(
                         WordEntry::new(&strings[0])
                             .with_rank(1)
@@ -385,4 +456,64 @@ pub fn export_plist(entries: &[WordEntry], _options: &ExportOptions) -> Result<E
         entry_count: count,
         bytes: out,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn plist_of(pairs: &[(&str, &str)]) -> Vec<u8> {
+        let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><array>");
+        for (word, shortcut) in pairs {
+            xml.push_str(&format!(
+                "<dict><key>phrase</key><string>{word}</string><key>shortcut</key><string>{shortcut}</string></dict>"
+            ));
+        }
+        xml.push_str("</array></plist>");
+        xml.into_bytes()
+    }
+
+    #[test]
+    fn plist_round_trip_preserves_syllable_segments() {
+        let entries = parse_plist(
+            &plist_of(&[("你好", "nihao"), ("西安", "xian"), ("深蓝", "shen lan"), ("hello", "hello")]),
+            &ImportOptions::default(),
+        )
+        .unwrap();
+        let segs: Vec<Vec<&str>> = entries
+            .iter()
+            .map(|e| {
+                e.code
+                    .as_ref()
+                    .unwrap()
+                    .segments()
+                    .iter()
+                    .map(|s| s[0].as_str())
+                    .collect()
+            })
+            .collect();
+        assert_eq!(
+            segs,
+            vec![
+                vec!["ni", "hao"],
+                vec!["xi", "an"],
+                vec!["shen", "lan"],
+                vec!["hello"],
+            ]
+        );
+
+        // 导出仍写无空格 shortcut，再次导入后音节边界不丢失。
+        let exported = export_plist(&entries, &ExportOptions::default()).unwrap();
+        let text = String::from_utf8(exported.bytes.clone()).unwrap();
+        assert!(text.contains("<string>nihao</string>"));
+        assert!(!text.contains("<string>ni hao</string>"));
+        let reimported = parse_plist(&exported.bytes, &ImportOptions::default()).unwrap();
+        assert_eq!(reimported, entries);
+
+        // 转微软拼音导出时逐字音节数与字数一致，不丢失边界。
+        let mspy = export_mspy(&entries[..1], &ExportOptions::default()).unwrap();
+        let mspy_text = String::from_utf8(mspy.bytes).unwrap();
+        assert!(mspy_text.contains("<ns1:InputString>ni"));
+        assert!(mspy_text.contains("hao"));
+    }
 }

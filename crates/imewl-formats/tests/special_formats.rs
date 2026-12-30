@@ -269,7 +269,7 @@ fn plist_golden_import_and_round_trip() {
     assert_eq!(entries[0].word, "深蓝词库转换器");
     assert_eq!(
         entries[0].primary_code().as_deref(),
-        Some("shenlancikuzhuanhuanqi")
+        Some("shen'lan'ci'ku'zhuan'huan'qi")
     );
     assert_eq!(export("plist", &entries), PLIST_GOLDEN);
 }
