@@ -3,7 +3,6 @@
 // Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
 // See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! GUI 二进制入口：有参数时委托共享 CLI；无参数进入 Slint 事件循环。
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -22,10 +21,7 @@ use imewl_core::request::ConversionRequest;
 use imewl_formats::detection::FormatDetectionService;
 use imewl_formats::registry::{self, Direction};
 use imewl_formats::text_encoding;
-use imewl_formats::{
-    binary_formats, extra_binary_formats, extra_windows_formats, special_formats, text_formats,
-    wetype,
-};
+use imewl_formats::wetype;
 use slint::{ComponentHandle, DataTransfer};
 use tokio_util::sync::CancellationToken;
 
@@ -650,6 +646,7 @@ fn run_gui() {
             }
             apply_codegen_prefs(&prefs.lock().unwrap(), &mut request.options.code_generation);
             let mut job = WorkerJob::new(request);
+            job.custom_format_raw = params.custom_format.clone();
             job.direct_export = state.lock().unwrap().direct_export;
             job.show_less = state.lock().unwrap().show_less;
             job.rank_generator = settings.lock().unwrap().rank_generator();
@@ -1709,7 +1706,8 @@ impl ConversionBackend for GuiBackend {
         Box::pin(async move {
             let request = job.request;
             let rank_generator = job.rank_generator.clone();
-            let (importer, exporter) = format_instances(&request)?;
+            let (importer, exporter) =
+                format_instances(&request, job.custom_format_raw.as_deref())?;
             let bindings = build_bindings(importer, exporter, &request);
             let pipeline = ConversionPipeline::new(bindings).with_rank_generator(rank_generator);
             let token = CancellationToken::new();
@@ -1738,29 +1736,14 @@ impl ConversionBackend for GuiBackend {
 }
 
 type FormatInstancePair = (Arc<dyn FormatImporter>, Arc<dyn FormatExporter>);
-fn format_instances(request: &ConversionRequest) -> Result<FormatInstancePair, String> {
-    let mut importers: HashMap<String, Arc<dyn FormatImporter>> = HashMap::new();
-    for boxed in special_formats::importers()
-        .into_iter()
-        .chain(binary_formats::importers())
-        .chain(extra_binary_formats::importers())
-        .chain(extra_windows_formats::importers())
-        .chain(text_formats::importers())
-    {
-        let id = boxed.id().to_string();
-        importers.entry(id).or_insert_with(|| Arc::from(boxed));
-    }
-    let mut exporters: HashMap<String, Arc<dyn FormatExporter>> = HashMap::new();
-    for boxed in special_formats::exporters()
-        .into_iter()
-        .chain(binary_formats::exporters())
-        .chain(extra_binary_formats::exporters())
-        .chain(extra_windows_formats::exporters())
-        .chain(text_formats::exporters())
-    {
-        let id = boxed.id().to_string();
-        exporters.entry(id).or_insert_with(|| Arc::from(boxed));
-    }
+fn format_instances(
+    request: &ConversionRequest,
+    custom_format_raw: Option<&str>,
+) -> Result<FormatInstancePair, String> {
+    let custom = imewl_app::request_factory::parse_custom_format(custom_format_raw)
+        .map_err(|err| err.message)?;
+    let (mut importers, mut exporters) =
+        imewl_app::assembly::format_indexes(custom.as_ref()).map_err(|err| err.message)?;
     let importer = importers
         .remove(&request.input_format_id)
         .ok_or_else(|| format!("未知的格式: {}", request.input_format_id))?;
@@ -1854,6 +1837,21 @@ fn apply_codegen_prefs(prefs: &UiPrefs, code_gen: &mut imewl_core::options::Code
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn custom_format_reaches_self_exporter_via_format_instances() {
+        let request = super::ConversionRequest::new("self", "self", ["in.txt"]);
+        let (_, exporter) = super::format_instances(&request, Some("123 =nyyn")).unwrap();
+        let entry = super::WordEntry::new("你好")
+            .with_code(imewl_core::model::WordCode::from_single(["ni", "hao"]))
+            .with_rank(7);
+        let outcome = exporter.export(&[entry], &request.options.export).unwrap();
+        let text = String::from_utf8(outcome.bytes).unwrap();
+        assert!(
+            text.contains("ni hao=你好"),
+            "自定义分隔符与字段顺序应生效，实际输出: {text}"
+        );
+        assert!(!text.contains('7'), "show_rank=n 时词频不应导出: {text}");
+    }
     #[test]
     fn write_save_output_writes_in_memory_bytes() {
         let path =

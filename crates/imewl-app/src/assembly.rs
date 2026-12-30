@@ -35,8 +35,8 @@ use crate::request_factory::{
 };
 use crate::runner::{self, DynProgress};
 
-type ImporterIndex = HashMap<String, Arc<dyn FormatImporter>>;
-type ExporterIndex = HashMap<String, Arc<dyn FormatExporter>>;
+pub type ImporterIndex = HashMap<String, Arc<dyn FormatImporter>>;
+pub type ExporterIndex = HashMap<String, Arc<dyn FormatExporter>>;
 
 /// `runner::run` 的转换回调：组装格式实现、执行管道并把进度事件回报给进度句柄。
 pub fn convert(args: &CliArgs, progress: &mut DynProgress) -> Result<ConversionResult, CliError> {
@@ -148,7 +148,8 @@ fn request_params(args: &CliArgs) -> RequestParams {
 }
 
 /// 按 ID 建索引，先写者优先；special 覆盖 binary/text 中的 7 个重叠 ID。
-fn format_indexes(
+/// 传入 custom 时 self 格式的导入/导出器使用对应自定义规范实例化。
+pub fn format_indexes(
     custom: Option<&CustomFormatSpec>,
 ) -> Result<(ImporterIndex, ExporterIndex), CliError> {
     let spec = custom

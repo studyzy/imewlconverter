@@ -93,6 +93,8 @@ pub struct WorkerJob {
     pub is_binary: bool,
     /// 词频生成器（由 `GuiSettings.rank` 映射，经管道注入）。
     pub rank_generator: imewl_core::word_rank::RankGenerator,
+    /// 自定义 self 格式规范串（来自格式对话框 params.custom_format），用于实例化带 spec 的 self 格式。
+    pub custom_format_raw: Option<String>,
 }
 
 impl WorkerJob {
@@ -106,6 +108,7 @@ impl WorkerJob {
             fixed_default_name,
             is_binary: false,
             rank_generator: imewl_core::word_rank::RankGenerator::Default,
+            custom_format_raw: None,
         }
     }
 }
