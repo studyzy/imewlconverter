@@ -28,7 +28,6 @@
   wanxiang        万象拼音
   qingjiantsv     青简 TSV
   qj              青简词库（.qj）
-  wetype          微信输入法
   zgpy            华宇紫光拼音
   uwl             紫光拼音词库uwl
   libpy           libpinyin
@@ -84,7 +83,6 @@
   wanxiang        万象拼音
   qingjiantsv     青简 TSV
   qj              青简词库（.qj）
-  wetype          微信输入法
   zgpy            华宇紫光拼音
   libpy           libpinyin
   pyim            Chinese-pyim

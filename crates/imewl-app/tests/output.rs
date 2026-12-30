@@ -208,8 +208,8 @@ fn json_formats_matches_golden_byte_for_byte() {
     assert_eq!(value["schema"], SCHEMA_VERSION);
     assert_eq!(value["ok"], true);
     assert_key_order(&text, &["schema", "ok", "importFormats", "exportFormats"]);
-    assert_eq!(value["importFormats"].as_array().unwrap().len(), 57);
-    assert_eq!(value["exportFormats"].as_array().unwrap().len(), 50);
+    assert_eq!(value["importFormats"].as_array().unwrap().len(), 56);
+    assert_eq!(value["exportFormats"].as_array().unwrap().len(), 49);
     for entry in value["importFormats"]
         .as_array()
         .unwrap()
@@ -230,7 +230,7 @@ fn json_formats_matches_golden_byte_for_byte() {
 fn list_formats_text_matches_golden_byte_for_byte() {
     let text = list_formats_text();
     assert_eq!(text, golden("formats/list-formats.txt"));
-    assert_eq!(text.lines().count(), 110); // 1 + 57 + 1 + 1 + 50
+    assert_eq!(text.lines().count(), 108); // 1 + 56 + 1 + 1 + 49
     assert!(text.starts_with("支持的输入格式：\n  sgpy            搜狗拼音txt\n"));
     assert!(text.contains("\n\n支持的输出格式：\n"));
 }

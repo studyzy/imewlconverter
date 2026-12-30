@@ -206,13 +206,6 @@
       "isDirectory": false
     },
     {
-      "id": "wetype",
-      "name": "微信输入法",
-      "isBinary": true,
-      "extension": "",
-      "isDirectory": true
-    },
-    {
       "id": "zgpy",
       "name": "华宇紫光拼音",
       "isBinary": false,
@@ -584,13 +577,6 @@
       "isBinary": true,
       "extension": ".qj",
       "isDirectory": false
-    },
-    {
-      "id": "wetype",
-      "name": "微信输入法",
-      "isBinary": true,
-      "extension": "",
-      "isDirectory": true
     },
     {
       "id": "zgpy",

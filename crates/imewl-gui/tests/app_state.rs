@@ -12,8 +12,8 @@ mod app_state;
 use std::path::{Path, PathBuf};
 
 use app_state::{
-    AppState, FILE_SEPARATOR, Formats, NO_SHUANGPIN, OutputTarget, PLACEHOLDER, WETYPE_ID,
-    WETYPE_OVERWRITE_LABEL, WINDOW_TITLE,
+    AppState, FILE_SEPARATOR, FormatItem, Formats, NO_SHUANGPIN, OutputTarget, PLACEHOLDER,
+    WETYPE_ID, WETYPE_OVERWRITE_LABEL, WINDOW_TITLE,
 };
 use imewl_app::output::list_formats_text;
 use imewl_app::request_factory::{ConversionRequestFactory, SHUANGPIN_SCHEMES};
@@ -36,8 +36,8 @@ fn ids_of(text: &str) -> Vec<&str> {
 fn format_models_follow_list_formats_order() {
     assert_eq!(WINDOW_TITLE, "深蓝词库转换");
     let formats = Formats::load();
-    assert_eq!(formats.import.len(), 57);
-    assert_eq!(formats.export.len(), 50);
+    assert_eq!(formats.import.len(), 56);
+    assert_eq!(formats.export.len(), 49);
 
     let text = list_formats_text();
     let (import_text, export_text) = text.split_once("支持的输出格式：").unwrap();
@@ -69,10 +69,22 @@ fn format_models_follow_list_formats_order() {
             assert_eq!(model[index + 1], item.name);
         }
     }
-    let wetype = formats
-        .export_item(formats.export_by_id(WETYPE_ID).unwrap())
-        .unwrap();
-    assert!(wetype.is_directory);
+    // 微信输入法词库已加密，不再出现在 GUI 下拉列表中
+    assert!(formats.import_by_id(WETYPE_ID).is_none());
+    assert!(formats.export_by_id(WETYPE_ID).is_none());
+}
+
+/// wetype 已从列表隐藏，但 AppState 的 wetype 选项逻辑保留：测试时直接注入目录型格式项。
+fn inject_wetype_export(state: &mut AppState) {
+    if state.formats.export_by_id(WETYPE_ID).is_none() {
+        state.formats.export.push(FormatItem {
+            id: WETYPE_ID.to_string(),
+            name: "微信输入法".to_string(),
+            is_binary: true,
+            extension: String::new(),
+            is_directory: true,
+        });
+    }
 }
 
 #[test]
@@ -84,6 +96,7 @@ fn default_state_does_not_convert_and_wetype_options_toggle() {
     assert!(!state.show_wetype_options());
     assert!(WETYPE_OVERWRITE_LABEL.contains("默认合并、只增不删"));
 
+    inject_wetype_export(&mut state);
     assert!(state.select_export_by_id(WETYPE_ID));
     assert!(state.show_wetype_options());
     assert_eq!(state.export_id(), Some(WETYPE_ID));
@@ -220,6 +233,7 @@ fn switches_map_to_request_params_and_factory_request() {
 fn wetype_overwrite_maps_to_replace_mode() {
     let mut state = AppState::new();
     assert!(state.select_import_by_id("scel"));
+    inject_wetype_export(&mut state);
     assert!(state.select_export_by_id(WETYPE_ID));
     state.set_files(vec![existing_input()]);
     state.overwrite_wetype = true;

@@ -31,7 +31,7 @@ EXPECTED_IMPORTS=(
     bcd bdict bdpy bdpybin bdsj bdsje bing cjpt emoji fit gboard ggpy
     ifly jd jdmb jdzm ld2 libimebin libimetxt libpy mspy plist pyim pyjj
     qcel qingjiantsv qj qpyd qqdy qqpy qqpye qqsj qqwb rime rimedb scel self sgpy
-    sgpybin sspy sxpy uwl wetype wb86 wb98 wbnewage win10mspy win10mspyss
+    sgpybin sspy sxpy uwl wb86 wb98 wbnewage win10mspy win10mspyss
     wanxiang win10mswb word xiaoxiao xywb yahoo zgpy
 )
 
@@ -39,7 +39,7 @@ EXPECTED_IMPORTS=(
 EXPECTED_EXPORTS=(
     bcd bdpy bdsj bdsje bing cjpt cysl dy erbi fit gboard ggpy ifly
     jd jdzm libimebin libimetxt libpy mspy plist pyim pyjj qingjiantsv qj qqdy qqpy qqpye qqsj
-    qqwb rime scel self sgpy sspy sxpy wanxiang wb86 wb98 wbnewage wetype win10mspy
+    qqwb rime scel self sgpy sspy sxpy wanxiang wb86 wb98 wbnewage win10mspy
     win10mspyss win10mswb word xiaoxiao xywb yahoo zgpy
 )
 
@@ -99,6 +99,16 @@ for fmt in "${ISSUE_FORMATS[@]}"; do
         FAILED=1
     fi
 done
+
+echo ""
+echo "检查已从列表移除的格式:"
+# 微信输入法词库已加密，不应出现在词库列表中（底层代码逻辑保留）
+if echo "${OUTPUT}" | grep -q "^  wetype "; then
+    echo "  FAIL: wetype 仍出现在列表中（应因加密移除）"
+    FAILED=1
+else
+    echo "  PASS: wetype（微信输入法词库已加密）已从列表移除"
+fi
 
 echo ""
 if [[ ${FAILED} -eq 0 ]]; then

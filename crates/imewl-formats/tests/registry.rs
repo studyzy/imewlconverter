@@ -196,13 +196,14 @@ fn ids_are_unique_and_cover_all_59_spec_ids() {
 fn direction_capabilities_match_baseline() {
     let imports: Vec<&str> = import_formats().map(|m| m.id).collect();
     let exports: Vec<&str> = export_formats().map(|m| m.id).collect();
-    assert_eq!(imports.len(), 57);
-    assert_eq!(exports.len(), 50);
+    // 列表口径（import_formats / export_formats）已移除 wetype（微信输入法词库已加密）
+    assert_eq!(imports.len(), 56);
+    assert_eq!(exports.len(), 49);
 
     let i: HashSet<&str> = imports.iter().copied().collect();
     let e: HashSet<&str> = exports.iter().copied().collect();
-    assert_eq!(i.union(&e).count(), 59);
-    assert_eq!(i.intersection(&e).count(), 48);
+    assert_eq!(i.union(&e).count(), 58);
+    assert_eq!(i.intersection(&e).count(), 47);
 
     let import_only: BTreeSet<&str> = i.difference(&e).copied().collect();
     let export_only: BTreeSet<&str> = e.difference(&i).copied().collect();
@@ -259,4 +260,13 @@ fn find_returns_direction_specific_metadata() {
 
     assert!(FORMATS.iter().all(|m| m.can_import() || m.can_export()));
     assert!(find("no-such-format").is_none());
+}
+
+#[test]
+fn wetype_excluded_from_lists_but_logic_and_metadata_kept() {
+    // 微信输入法词库已加密，只从列表移除：FORMATS 与 find() 元数据仍保留
+    assert!(FORMATS.iter().any(|m| m.id == "wetype"));
+    assert!(find("wetype").is_some_and(|m| m.is_directory && m.can_import() && m.can_export()));
+    assert!(!import_formats().any(|m| m.id == "wetype"));
+    assert!(!export_formats().any(|m| m.id == "wetype"));
 }

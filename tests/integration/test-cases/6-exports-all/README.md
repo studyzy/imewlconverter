@@ -1,6 +1,6 @@
 # 6-exports-all：导出格式全覆盖
 
-50 个用例，覆盖 `--list-formats --json` 中除 `wetype` 外的全部导出格式；每条用例
+49 个用例，覆盖 `--list-formats --json` 列出的全部 49 种导出格式（`wetype` 因微信输入法词库加密已从列表移除）；每条用例
 `-i self -o <format> -F "213 ,nyyy"`，与 `expected/x-<format>.expected` 逐字节比对。
 
 ## 数据来源

@@ -4,8 +4,9 @@
 // See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 声明式静态格式注册表。
 //!
-//! 元数据取自契约金样 `tests/golden/formats/list-formats.json`（任务 1.3 基线）：
-//! 59 个 ID、57 个可导入、50 个可导出，数组顺序即 `sort_order` 升序。
+//! `FORMATS` 静态元数据表保留 59 个 ID（`sort_order` 0..58 升序）。
+//! 其中 `wetype` 因微信输入法词库已加密，不在词库列表中展示：
+//! `import_formats` / `export_formats` 过滤后为 56 个可导入、49 个可导出（供 `--list-formats` 与 GUI 下拉列表使用）。
 //! 同一 ID 的导入/导出方向可有不同的 `is_binary` 与 `extension`，故用
 //! `Option<DirectionInfo>` 分别表达方向能力与方向相关元数据。
 
@@ -112,6 +113,7 @@ pub const FORMATS: &[FormatMetadata] = declare_formats!(
     "wanxiang", "万象拼音", 28, false, Some(direction(false, ".dict.yaml")), Some(direction(false, ".dict.yaml"));
     "qingjiantsv", "青简 TSV", 29, false, Some(direction(false, ".tsv")), Some(direction(false, ".tsv"));
     "qj", "青简词库（.qj）", 30, false, Some(direction(true, ".qj")), Some(direction(true, ".qj"));
+    // 微信输入法词库加密了，从词库列表移除（下方 UNLISTED_FORMAT_IDS 过滤；元数据与底层读写代码逻辑保留）。
     "wetype", "微信输入法", 31, true, Some(direction(true, "")), Some(direction(true, ""));
     "zgpy", "华宇紫光拼音", 32, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
     "uwl", "紫光拼音词库uwl", 33, false, Some(direction(true, ".txt")), None;
@@ -142,16 +144,28 @@ pub const FORMATS: &[FormatMetadata] = declare_formats!(
     "word", "无拼音纯汉字", 58, false, Some(direction(false, ".txt")), Some(direction(false, ".txt"));
 );
 
+/// 保留在静态注册表中、但不展示到词库列表（`--list-formats` 与 GUI 下拉）的格式 ID。
+/// 当前包含 `wetype`：微信输入法词库已加密，仅从列表移除，底层代码逻辑不删除。
+const UNLISTED_FORMAT_IDS: &[&str] = &["wetype"];
+
 pub fn find(id: &str) -> Option<&'static FormatMetadata> {
     FORMATS.iter().find(|meta| meta.id == id)
 }
 
-/// 按 `sort_order` 升序返回全部可导入格式。
-pub fn import_formats() -> impl Iterator<Item = &'static FormatMetadata> {
-    FORMATS.iter().filter(|meta| meta.can_import())
+fn is_listed(meta: &&'static FormatMetadata) -> bool {
+    !UNLISTED_FORMAT_IDS.contains(&meta.id)
 }
 
-/// 按 `sort_order` 升序返回全部可导出格式。
+/// 按 `sort_order` 升序返回词库列表中的可导入格式（不含已从列表移除的格式）。
+pub fn import_formats() -> impl Iterator<Item = &'static FormatMetadata> {
+    FORMATS
+        .iter()
+        .filter(|meta| meta.can_import() && is_listed(meta))
+}
+
+/// 按 `sort_order` 升序返回词库列表中的可导出格式（不含已从列表移除的格式）。
 pub fn export_formats() -> impl Iterator<Item = &'static FormatMetadata> {
-    FORMATS.iter().filter(|meta| meta.can_export())
+    FORMATS
+        .iter()
+        .filter(|meta| meta.can_export() && is_listed(meta))
 }

@@ -1,6 +1,6 @@
 # 5-imports-all：导入格式全覆盖
 
-57 个用例，覆盖 `--list-formats --json` 中除 `wetype` 外的全部导入格式；每条用例
+56 个用例，覆盖 `--list-formats --json` 列出的全部 56 种导入格式（`wetype` 因微信输入法词库加密已从列表移除）；每条用例
 `-i <format> -o self -F "213 ,nyyy"`，把导入结果统一输出为 CSV 并与 `expected/i-<format>.expected` 逐字节比对。
 
 ## 数据来源
