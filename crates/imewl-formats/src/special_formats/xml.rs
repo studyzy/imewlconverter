@@ -128,10 +128,7 @@ const PLIST_SYLLABLES: &str = "a ai an ang ao ba bai ban bang bao bei ben beng b
 
 /// plist shortcut 约定为无空格连写；优先按词字数切回多音节，失败时回退空格切分或原串。
 fn split_plist_shortcut(shortcut: &str, char_count: usize) -> Vec<String> {
-    let tokens: Vec<&str> = shortcut
-        .split(' ')
-        .filter(|s| !s.is_empty())
-        .collect();
+    let tokens: Vec<&str> = shortcut.split(' ').filter(|s| !s.is_empty()).collect();
     let mut segments = Vec::new();
     for token in &tokens {
         if tokens.len() == 1
@@ -148,11 +145,10 @@ fn split_plist_shortcut(shortcut: &str, char_count: usize) -> Vec<String> {
 
 /// 已知目标音节数时把连写拼音串切成音节（动态规划可达性 + 长音节优先回溯）。
 fn split_syllables_exact(joined: &str, count: usize) -> Option<Vec<String>> {
-    if count == 0 || joined.is_empty() {
+    if count == 0 || count > 256 || joined.is_empty() {
         return None;
     }
-    let syllables: Vec<&str> = PLIST_SYLLABLES.split_whitespace().collect();
-    let mut by_length = syllables.clone();
+    let mut by_length: Vec<&str> = PLIST_SYLLABLES.split_whitespace().collect();
     by_length.sort_by_key(|s| std::cmp::Reverse(s.len()));
     let n = joined.len();
     let mut reachable = vec![vec![false; count + 1]; n + 1];
@@ -163,7 +159,7 @@ fn split_syllables_exact(joined: &str, count: usize) -> Option<Vec<String>> {
                 continue;
             }
             for syllable in &by_length {
-                if i + syllable.len() <= n && syllables.contains(&&joined[i..i + syllable.len()]) {
+                if i + syllable.len() <= n && &joined[i..i + syllable.len()] == *syllable {
                     reachable[i + syllable.len()][k + 1] = true;
                 }
             }
@@ -180,7 +176,7 @@ fn split_syllables_exact(joined: &str, count: usize) -> Option<Vec<String>> {
             let Some(start) = pos.checked_sub(syllable.len()) else {
                 continue;
             };
-            if syllables.contains(&&joined[start..pos]) && reachable[start][left - 1] {
+            if &joined[start..pos] == *syllable && reachable[start][left - 1] {
                 result.push(joined[start..pos].to_string());
                 pos = start;
                 left -= 1;
@@ -463,7 +459,9 @@ mod tests {
     use super::*;
 
     fn plist_of(pairs: &[(&str, &str)]) -> Vec<u8> {
-        let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><array>");
+        let mut xml = String::from(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><array>",
+        );
         for (word, shortcut) in pairs {
             xml.push_str(&format!(
                 "<dict><key>phrase</key><string>{word}</string><key>shortcut</key><string>{shortcut}</string></dict>"
@@ -476,7 +474,12 @@ mod tests {
     #[test]
     fn plist_round_trip_preserves_syllable_segments() {
         let entries = parse_plist(
-            &plist_of(&[("你好", "nihao"), ("西安", "xian"), ("深蓝", "shen lan"), ("hello", "hello")]),
+            &plist_of(&[
+                ("你好", "nihao"),
+                ("西安", "xian"),
+                ("深蓝", "shen lan"),
+                ("hello", "hello"),
+            ]),
             &ImportOptions::default(),
         )
         .unwrap();

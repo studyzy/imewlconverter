@@ -242,6 +242,7 @@ impl Default for UiPrefs {
             self_field_split: 0,
             self_line_split: 0,
             self_code_format_text: String::new(),
+            // 默认值对齐 CodeGenerationOptions::default()（经 *_in_code 映射后），刻意不取 .slint 的初始占位值，避免未改动选项时改变转换行为。
             keep_english: true,
             keep_number: true,
             keep_punctuation: false,
@@ -1815,7 +1816,11 @@ fn build_bindings(
         .with_text_decoder(text_decoder)
 }
 
-fn should_prompt_save(flags: &JobFlags, save_request: Option<&SaveDialogRequest>, count: usize) -> bool {
+fn should_prompt_save(
+    flags: &JobFlags,
+    save_request: Option<&SaveDialogRequest>,
+    count: usize,
+) -> bool {
     if flags.dir_output || !flags.merge_output || flags.direct_export || count == 0 {
         return false;
     }
@@ -1838,10 +1843,7 @@ fn write_save_output(
     Err("没有可保存的转换结果数据，未写出文件".to_string())
 }
 
-fn apply_codegen_prefs(
-    prefs: &UiPrefs,
-    code_gen: &mut imewl_core::options::CodeGenerationOptions,
-) {
+fn apply_codegen_prefs(prefs: &UiPrefs, code_gen: &mut imewl_core::options::CodeGenerationOptions) {
     code_gen.keep_english_in_code = !prefs.keep_english_alt;
     code_gen.prefix_english_with_underscore = prefs.prefix_english;
     code_gen.keep_number_in_code = !prefs.keep_number_alt;
@@ -1852,22 +1854,60 @@ fn apply_codegen_prefs(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn write_save_output_writes_in_memory_bytes() {
+        let path =
+            std::env::temp_dir().join(format!("imewl-write-save-{}.txt", std::process::id()));
+        let req = super::SaveDialogRequest {
+            suggested_name: "test.txt".to_string(),
+            bytes: b"hello-save".to_vec(),
+        };
+        super::write_save_output(&path, Some(&req), &super::JobFlags::default()).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"hello-save");
+        let _ = std::fs::remove_file(&path);
+    }
+
     use super::{
-        apply_codegen_prefs, should_prompt_save, write_save_output, JobFlags, UiPrefs,
-        IMPORT_FILE_FILTERS,
+        IMPORT_FILE_FILTERS, JobFlags, UiPrefs, apply_codegen_prefs, should_prompt_save,
+        write_save_output,
     };
     use imewl_core::options::CodeGenerationOptions;
 
     #[test]
     fn prompt_save_skips_direct_export_and_missing_bytes() {
-        let merge_flags = JobFlags { merge_output: true, ..JobFlags::default() };
-        assert!(!should_prompt_save(&merge_flags, None, 10), "缺少内存字节时不应提示保存");
-        let direct = JobFlags { direct_export: true, ..merge_flags.clone() };
-        let req = super::SaveDialogRequest { suggested_name: "a.txt".into(), bytes: vec![1] };
-        assert!(!should_prompt_save(&direct, Some(&req), 10), "直接导出不应提示保存");
-        assert!(should_prompt_save(&merge_flags, Some(&req), 10), "有内存字节且合并导出应提示保存");
-        let stream = JobFlags { stream_export: true, export_path: "/tmp/out.txt".into(), ..merge_flags };
-        assert!(should_prompt_save(&stream, None, 10), "流式导出可从目标文件复制保存");
+        let merge_flags = JobFlags {
+            merge_output: true,
+            ..JobFlags::default()
+        };
+        assert!(
+            !should_prompt_save(&merge_flags, None, 10),
+            "缺少内存字节时不应提示保存"
+        );
+        let direct = JobFlags {
+            direct_export: true,
+            ..merge_flags.clone()
+        };
+        let req = super::SaveDialogRequest {
+            suggested_name: "a.txt".into(),
+            bytes: vec![1],
+        };
+        assert!(
+            !should_prompt_save(&direct, Some(&req), 10),
+            "直接导出不应提示保存"
+        );
+        assert!(
+            should_prompt_save(&merge_flags, Some(&req), 10),
+            "有内存字节且合并导出应提示保存"
+        );
+        let stream = JobFlags {
+            stream_export: true,
+            export_path: "/tmp/out.txt".into(),
+            ..merge_flags
+        };
+        assert!(
+            should_prompt_save(&stream, None, 10),
+            "流式导出可从目标文件复制保存"
+        );
     }
 
     #[test]
@@ -1876,7 +1916,14 @@ mod tests {
         let _ = std::fs::create_dir_all(&dir);
         let target = dir.join("out.txt");
         let _ = std::fs::remove_file(&target);
-        let res = write_save_output(&target, None, &JobFlags { merge_output: true, ..JobFlags::default() });
+        let res = write_save_output(
+            &target,
+            None,
+            &JobFlags {
+                merge_output: true,
+                ..JobFlags::default()
+            },
+        );
         assert!(res.is_err(), "缺少字节且无流式目标时必须返回错误");
         assert!(!target.exists(), "不得虚报写出文件");
         let _ = std::fs::remove_dir_all(&dir);

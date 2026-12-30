@@ -860,8 +860,21 @@ pub fn is_database_directory(path: &Path) -> bool {
 
 /// 匹配 `create_backup` 的 `{name}_backup_{yyyyMMdd_HHmmss}`（含可选 `_N` 后缀）目录名。
 fn is_backup_directory_name(name: &str) -> bool {
+    fn digits(s: &str, len: usize) -> bool {
+        s.len() == len && s.bytes().all(|b| b.is_ascii_digit())
+    }
     name.rsplit_once("_backup_").is_some_and(|(_, stamp)| {
-        !stamp.is_empty() && stamp.bytes().all(|b| b.is_ascii_digit() || b == b'_')
+        let parts: Vec<&str> = stamp.split('_').collect();
+        match parts.as_slice() {
+            [d, t] => digits(d, 8) && digits(t, 6),
+            [d, t, n] => {
+                digits(d, 8)
+                    && digits(t, 6)
+                    && !n.is_empty()
+                    && n.bytes().all(|b| b.is_ascii_digit())
+            }
+            _ => false,
+        }
     })
 }
 
@@ -1671,15 +1684,22 @@ mod tests {
 
     static COUNTER: AtomicU64 = AtomicU64::new(0);
 
+    #[test]
+    fn backup_name_matching_requires_timestamp_shape() {
+        assert!(is_backup_directory_name("acc_backup_20261229_153000"));
+        assert!(is_backup_directory_name("acc_backup_20261229_153000_12"));
+        assert!(!is_backup_directory_name("acc_backup_123"));
+        assert!(!is_backup_directory_name("acc_backup__"));
+        assert!(!is_backup_directory_name("acc_backup_20261229_1530"));
+    }
+
     struct TempDir(PathBuf);
 
     impl TempDir {
         fn new() -> Self {
             let id = COUNTER.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!(
-                "imewl-wetype-discover-{}-{id}",
-                std::process::id()
-            ));
+            let path = std::env::temp_dir()
+                .join(format!("imewl-wetype-discover-{}-{id}", std::process::id()));
             let _ = fs::remove_dir_all(&path);
             fs::create_dir_all(&path).unwrap();
             Self(path)

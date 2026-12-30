@@ -574,7 +574,6 @@ fn self_output_does_not_overwrite_import_side_encoding() {
     config.self_defining.text_encoding_index = 4; // 即便 self 对话框选了 GBK，也不能覆盖导入侧编码
     config.self_defining.code_file = Some(PathBuf::from("codes.txt"));
     let mut params = RequestParams::default();
-    params.custom_format = None;
     let mut request = ConversionRequest::new("sgpy", "self", ["in.txt"]);
     request.options.import.encoding_name = Some("GB18030".to_string());
     config.apply_to(&mut params, &mut request);
@@ -587,7 +586,10 @@ fn self_output_does_not_overwrite_import_side_encoding() {
         params.custom_format.as_deref(),
         Some(DEFAULT_CUSTOM_FORMAT_SPEC)
     );
-    assert_eq!(request.options.code_generation.target_code_type, CodeType::UserDefine);
+    assert_eq!(
+        request.options.code_generation.target_code_type,
+        CodeType::UserDefine
+    );
 }
 
 #[test]
@@ -598,7 +600,10 @@ fn self_as_both_input_and_output_keeps_both_directions() {
     let mut request = ConversionRequest::new("self", "self", ["in.txt"]);
     config.apply_to(&mut params, &mut request);
 
-    assert_eq!(request.options.import.encoding_name.as_deref(), Some("Big5"));
+    assert_eq!(
+        request.options.import.encoding_name.as_deref(),
+        Some("Big5")
+    );
     assert_eq!(
         params.custom_format.as_deref(),
         Some(DEFAULT_CUSTOM_FORMAT_SPEC)

@@ -1943,7 +1943,10 @@ mod tests {
             vec!["abc".to_string(), "def".to_string()]
         );
         assert_eq!(tokenize_libime_line("\"def"), vec!["def".to_string()]);
-        assert_eq!(tokenize_libime_line("\"a b\" 12"), vec!["a b".to_string(), "12".to_string()]);
+        assert_eq!(
+            tokenize_libime_line("\"a b\" 12"),
+            vec!["a b".to_string(), "12".to_string()]
+        );
         assert_eq!(
             tokenize_libime_line("\"a\\nb\" 1"),
             vec!["a\nb".to_string(), "1".to_string()]

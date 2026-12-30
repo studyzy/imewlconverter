@@ -375,7 +375,10 @@ async fn non_loopback_plain_http_endpoint_is_rejected() {
     let mut batch = build_batch(&config(), &["中国".to_string()]).unwrap();
     batch.endpoint = "http://example.com/v1/chat/completions".into();
     let err = client.complete(&batch).await.unwrap_err();
-    assert!(err.to_string().contains("https"), "错误应提示使用 https: {err}");
+    assert!(
+        err.to_string().contains("https"),
+        "错误应提示使用 https: {err}"
+    );
 }
 
 #[tokio::test]
@@ -384,7 +387,10 @@ async fn unsupported_scheme_endpoint_is_rejected() {
     let mut batch = build_batch(&config(), &["中国".to_string()]).unwrap();
     batch.endpoint = "ftp://127.0.0.1/v1/chat/completions".into();
     let err = client.complete(&batch).await.unwrap_err();
-    assert!(err.to_string().contains("http"), "错误应说明允许的 scheme: {err}");
+    assert!(
+        err.to_string().contains("http"),
+        "错误应说明允许的 scheme: {err}"
+    );
 }
 
 #[tokio::test]
@@ -415,6 +421,9 @@ async fn oversized_response_body_is_rejected() {
     let mut batch = build_batch(&config(), &["中国".to_string()]).unwrap();
     batch.endpoint = format!("{base}/v1/chat/completions");
     let err = client.complete(&batch).await.unwrap_err();
-    assert!(err.to_string().contains("过大") || err.to_string().contains("上限"), "应提示响应超限: {err}");
+    assert!(
+        err.to_string().contains("过大") || err.to_string().contains("上限"),
+        "应提示响应超限: {err}"
+    );
     drop(handle);
 }
