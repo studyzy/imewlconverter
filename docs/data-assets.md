@@ -205,3 +205,8 @@ rg -n "ImeWlConverterCoreTest/Test" tests/integration/ data/ docs/ | grep -v "^d
 # 任务 1.2 验收：无 .NET 工程残留
 find . -name '*.cs' -o -name '*.csproj' -o -name '*.sln' -o -name 'Directory.Build.props' -o -name 'test.runsettings'
 ```
+
+## 7. GUI 格式列表品牌图标
+
+- `crates/imewl-gui/ui/icons/` 下的 SVG/PNG 格式图标随 `imewl-gui` 编译内嵌，用于下拉列表标示对应输入法词库格式。
+- 这些品牌图标恢复自本仓库历史提交 `ade1f8a` 与 `18ac4a4`（部分矢量图来自公开图标库/品牌公开素材，部分为厂商品牌 PNG），商标与图形权利归各自权利人所有，不按 GPLNC-1.0 重新许可；仓库内无逐项再分发授权文件，再分发范围需 owner 确认。来源与权利说明见该目录 `README.md` 及 `THIRD_PARTY_NOTICES.md` 第 4 节。

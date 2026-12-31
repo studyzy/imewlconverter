@@ -34,8 +34,8 @@ fn preview_display_caps_very_long_text() {
 }
 
 #[test]
-fn format_icon_source_maps_categories_and_falls_back_to_generic() {
-    // 同类别格式共享同一中性徽标，避免 SVG 重复内嵌；图标为仓库自创，不含第三方品牌图形。
+fn format_icon_source_maps_brands_and_falls_back_to_generic() {
+    // 同品牌/同系格式共享同一图标，避免重复内嵌。
     assert_eq!(
         ui::format_icon_source("sgpy"),
         ui::format_icon_source("scel")
@@ -69,22 +69,22 @@ fn format_icon_source_maps_categories_and_falls_back_to_generic() {
         ui::format_icon_source("bdpy")
     );
     let generic = ui::format_icon_source("generic-probe");
-    for category in [
+    for brand in [
         "sgpy", "qqpy", "wetype", "ggpy", "bing", "mspy", "plist", "rime", "bdpy", "ifly",
     ] {
         assert_ne!(
             generic,
-            ui::format_icon_source(category),
-            "{category} 不应与通用图标相同"
+            ui::format_icon_source(brand),
+            "{brand} 不应与通用图标相同"
         );
     }
     assert_eq!(generic, ui::format_icon_source("self"));
     assert_eq!(generic, ui::format_icon_source("word"));
-    // 超音速录是独立速录软件，与腾讯无关，使用通用中性徽标（不引入第三方牌标）。
+    // 超音速录是独立速录软件，与腾讯无关，不应使用腾讯牌标。
     assert_eq!(generic, ui::format_icon_source("cysl"));
-    // Emoji 使用独立徽标，不再是通用图标。
+    // Emoji 使用笑脸 emoji 图标，不再是通用图标。
     assert_ne!(generic, ui::format_icon_source("emoji"));
-    // 五笔86/98/新世纪共用一个图标；极点五笔 / 极点郑码 / 极点五笔 .mb 共用同一中性徽标。
+    // 五笔86/98/新世纪共用一个图标；极点五笔 / 极点郑码 / 极点五笔 .mb 共用同一牌标。
     assert_eq!(
         ui::format_icon_source("wb86"),
         ui::format_icon_source("wb98")
@@ -102,13 +102,12 @@ fn format_icon_source_maps_categories_and_falls_back_to_generic() {
         ui::format_icon_source("xywb")
     );
     assert_ne!(ui::format_icon_source("xiaoxiao"), generic);
-    // 仓颉平台使用自创中性徽标，且与青简及通用图标区分开（不保留上游第三方图标）。
+    // 仓颉平台使用官方图标，且与青简及通用图标区分开。
     assert_ne!(ui::format_icon_source("cjpt"), generic);
     assert_ne!(
         ui::format_icon_source("cjpt"),
         ui::format_icon_source("qingjiantsv")
     );
-    assert!(ui::format_icon_source("cjpt").starts_with(b"<svg"));
 }
 
 #[test]
@@ -122,7 +121,6 @@ fn format_icons_model_matches_format_list_length() {
         // 每个格式都有图标源（占位符行除外）。
         for item in list {
             assert!(!ui::format_icon_source(&item.id).is_empty());
-            assert!(ui::format_icon_source(&item.id).starts_with(b"<svg"));
         }
     }
 }

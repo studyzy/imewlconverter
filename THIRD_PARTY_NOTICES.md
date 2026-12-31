@@ -157,17 +157,25 @@ END OF TERMS AND CONDITIONS
 
 - `assets/logo.png` 与 `crates/imewl-gui/ui/app-icon.png`：2026-12-28 在仓库内程序化绘制的
   原创几何标识，未使用第三方图像、字体或商标素材；按 GPLNC-1.0 随项目分发（见 `assets/README.md`）。
-- `crates/imewl-gui/ui/icons/` 下的 `sogou.svg`、`qq.svg` 等语义命名 SVG：2026-12-28 自创的简约中性几何格式图标，
-  不含任何第三方品牌商标或官方图形；文件名仅用于标示格式类别；按 GPLNC-1.0 随项目分发（见 `crates/imewl-gui/ui/icons/README.md`）。
-  历史提交 `ade1f8a` 引入的第三方品牌图标，以及上游 `18ac4a4` 新增的 `cangjie.png`，均已移除；
-  `cjpt` 在 rebase 后复用自创 `cangjie.svg`。
+- `crates/imewl-gui/ui/icons/` 中的格式图标已恢复为第三方品牌牌标，**不属于**仓库自创素材，见第 4 节。
 
-## 4. 数据资产来源与权利状态
+## 4. GUI 格式列表第三方品牌图标
+
+- `crates/imewl-gui/ui/icons/` 下的品牌 SVG 与品牌 PNG（如 `sogou.svg`、`qq.png`、`baidu.png`、
+  `cangjie.png`、`msime.png` 等，完整清单见该目录 `README.md`）：恢复自本仓库历史提交
+  `ade1f8a` 与 `18ac4a4`（曾于 `af46581` 被替换为自创中性几何图标，后按 owner 决定恢复）。
+- 部分矢量牌标源自公开图标库（如 Simple Icons / Iconify 收录的品牌图标，Simple Icons 本体为 CC0 1.0），
+  另有部分 PNG/SVG 为对应输入法厂商的官方或品牌图形；仓库内未逐项附带其独立授权文件。
+- 权利归属：各品牌名称、商标与图形权利归各自厂商/权利人所有，**不受 GPLNC-1.0 重新许可**。
+  在本软件中仅作指示性使用，用于在格式下拉列表中标示对应输入法/词库格式，不代表厂商背书。
+  第三方图形的再分发权利状态与码表/测试夹具类似，需由 owner 在公开发布前确认。
+
+## 5. 数据资产来源与权利状态
 
 详见 `docs/data-assets.md` 与 `NOTICE`：
 
 - `data/codetables/`（10 个码表）：由本仓库历史 `ImeWlConverter.CodeData/Resources/` 文件迁入；
-  其中 S2T/T2S 标注整理自 OpenCC（Apache-2.0，见上节），其余码表为本仓库历史资料整理，
+  其中 S2T/T2S 标注整理自 OpenCC（Apache-2.0，见第 2 节），其余码表为本仓库历史资料整理，
   仓库内无逐项第三方授权文件，再分发范围应由 owner 确认。
 - `data/fixtures/`（36 个真实输入法测试夹具）：由本仓库自身 git 历史恢复，用于回归测试；
   其中部分为输入法导出的真实词库/用户数据，仓库内无逐项第三方再分发授权文件。保留测试夹具以
@@ -177,7 +185,7 @@ END OF TERMS AND CONDITIONS
 - 原 `参考/` 目录（15 个历史第三方来源文件，含 exe/rar/7z/xls 等）已于 2026-12-28 从当前
   受跟踪树移除，不再随源码分发（仅保留在 git 历史中）；详见 `docs/data-assets.md`。
 
-## 5. 其他 Rust 依赖
+## 6. 其他 Rust 依赖
 
 `Cargo.lock` 锁定的其余第三方 Rust crate 使用 MIT / Apache-2.0（部分带 LLVM-exception）/ BSD /
 ISC / Unicode-3.0 / Zlib / BSL-1.0 / CC0 / Unlicense / MIT-0 / 0BSD / CDLA-Permissive-2.0 等

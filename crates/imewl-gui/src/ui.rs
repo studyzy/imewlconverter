@@ -90,67 +90,68 @@ fn strings(values: &[String]) -> ModelRc<SharedString> {
 
 /// 格式下拉每项的图标（首项占位符无图标）。
 ///
-/// 使用本仓库自创的中性几何徽标（按格式类别分组复用），不包含任何第三方品牌图形。
-/// 图标 SVG 以 48x48 归一化后随 crate 内嵌。
+/// 映射到「品牌牌标」：同厂商/同系格式复用同一图标，未找到官方图标的格式
+/// 统一归到通用输入法图标。图标以 48x48 基准随 crate 内嵌（SVG 或 PNG）。
 pub fn format_icon_source(format_id: &str) -> &'static [u8] {
     match format_id {
-        // 拼音/细胞词库类
+        // 搜狗
         "sgpy" | "sgpybin" | "scel" | "dy" => include_bytes!("../ui/icons/sogou.svg"),
-        // 即时通讯输入法词库类
+        // 腾讯 QQ
         "qqpy" | "qqdy" | "qcel" | "qpyd" | "qqwb" | "qqpye" | "qqsj" => {
-            include_bytes!("../ui/icons/qq.svg")
+            include_bytes!("../ui/icons/qq.png")
         }
-        // 目录型输入法
-        "wetype" => include_bytes!("../ui/icons/wetype.svg"),
-        // 拼音词库类
+        // 微信输入法
+        "wetype" => include_bytes!("../ui/icons/wetype.png"),
+        // 谷歌拼音
         "ggpy" => include_bytes!("../ui/icons/google.svg"),
-        // 键盘词库类
-        "gboard" | "gboardbin" => include_bytes!("../ui/icons/gboard.svg"),
-        // 搜索输入法
+        // Gboard
+        "gboard" | "gboardbin" => include_bytes!("../ui/icons/gboard.png"),
+        // 必应
         "bing" => include_bytes!("../ui/icons/bing.svg"),
-        // 微软拼音 / 微软五笔 / 水杉输入法
-        "mspy" | "win10mspy" | "win10mspyss" | "win10mswb" | "sspy" => {
+        // 微软拼音 / 微软五笔
+        "mspy" | "win10mspy" | "win10mspyss" | "win10mswb" => {
             include_bytes!("../ui/icons/microsoft.svg")
         }
-        // 系统自带词库
-        "plist" | "fit" => include_bytes!("../ui/icons/apple.svg"),
-        // Rime 类
+        // 苹果 / 系统自带（Mac 拼音等）
+        "plist" => include_bytes!("../ui/icons/apple.svg"),
+        "fit" => include_bytes!("../ui/icons/macos.svg"),
+        // Rime 中州韵
         "rime" | "rimedb" => include_bytes!("../ui/icons/rime.svg"),
-        // 大型词库类
+        // 百度
         "bdpy" | "bdpybin" | "bdict" | "bdsj" | "bdsje" | "bcd" => {
-            include_bytes!("../ui/icons/baidu.svg")
+            include_bytes!("../ui/icons/baidu.png")
         }
-        // 语音输入法
+        // 讯飞
         "ifly" => include_bytes!("../ui/icons/iflytek.svg"),
-        // 仓颉平台（替代原第三方图标，使用中性徽标）
-        "cjpt" => include_bytes!("../ui/icons/cangjie.svg"),
-        // Linux 系输入法
-        "libpy" | "pyim" | "libimetxt" | "libimebin" => {
-            include_bytes!("../ui/icons/linux.svg")
-        }
+        // Linux 系
+        "libpy" | "pyim" | "libimetxt" | "libimebin" => include_bytes!("../ui/icons/linux.svg"),
         // 手心输入法
-        "sxpy" => include_bytes!("../ui/icons/shouxin.svg"),
+        "sxpy" => include_bytes!("../ui/icons/shouxin.png"),
         // 五笔系（五笔86/98/新世纪）
-        "wb86" | "wb98" | "wbnewage" => include_bytes!("../ui/icons/wubi.svg"),
-        // 极点五笔 / 极点郑码 / 极点五笔 .mb 共用同一中性徽标
-        "jd" | "jdzm" | "jdmb" => include_bytes!("../ui/icons/jidian.svg"),
+        "wb86" | "wb98" | "wbnewage" => include_bytes!("../ui/icons/wubi.png"),
+        // 极点五笔 / 极点郑码 / 极点五笔 .mb 共用同一牌标
+        "jd" | "jdzm" | "jdmb" => include_bytes!("../ui/icons/jidian.png"),
         // 小鸭五笔
-        "xywb" => include_bytes!("../ui/icons/xywb.svg"),
-        // 小小输入法
-        "xiaoxiao" => include_bytes!("../ui/icons/xiaoxiao.svg"),
-        // 灵格斯词库
-        "ld2" => include_bytes!("../ui/icons/lingoes.svg"),
+        "xywb" => include_bytes!("../ui/icons/xywb.png"),
+        // 小小输入法（Yong）
+        "xiaoxiao" => include_bytes!("../ui/icons/xiaoxiao.png"),
+        // 灵格斯词霸
+        "ld2" => include_bytes!("../ui/icons/lingoes.png"),
         // 青简（TSV 与 .qj 词库共用）
         "qingjiantsv" | "qj" => include_bytes!("../ui/icons/qingjian.svg"),
-        // 紫光拼音词库
-        "zgpy" | "uwl" => include_bytes!("../ui/icons/ziguang.svg"),
+        // 仓颉平台
+        "cjpt" => include_bytes!("../ui/icons/cangjie.png"),
+        // 华宇紫光拼音 / 紫光拼音词库
+        "zgpy" | "uwl" => include_bytes!("../ui/icons/ziguang.png"),
         // 雅虎奇摩
-        "yahoo" => include_bytes!("../ui/icons/yahoo.svg"),
+        "yahoo" => include_bytes!("../ui/icons/yahoo.png"),
         // Emoji
         "emoji" => include_bytes!("../ui/icons/emoji.svg"),
         // 拼音加加
-        "pyjj" => include_bytes!("../ui/icons/pyjj.svg"),
-        // 其余（自定义、纯汉字、超音速录 cysl、二笔、万象拼音等）统一通用中性图标
+        "pyjj" => include_bytes!("../ui/icons/pyjj.png"),
+        // 水杉输入法（msime）
+        "sspy" => include_bytes!("../ui/icons/msime.png"),
+        // 其余（自定义、纯汉字、二笔、万象拼音、超音速录等无官方牌标的格式）统一通用图标
         _ => include_bytes!("../ui/icons/generic.svg"),
     }
 }
