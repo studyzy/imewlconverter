@@ -183,9 +183,14 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ## 3. 仓库自创素材
 
-- `assets/logo.png` 与 `crates/imewl-gui/ui/app-icon.png`、`crates/imewl-gui/ui/app-icon.ico`：2026-12-28 在仓库内程序化绘制的
-  原创几何标识（`app-icon.ico` 由 `app-icon.png` 按 16/24/32/48/64/128/256 七档尺寸缩放编码为 PNG 帧组成的 ICO），
-  未使用第三方图像、字体或商标素材；按 GPLNC-1.0 随项目分发（见 `assets/README.md`）。
+- `assets/logo.png` 与 `crates/imewl-gui/ui/app-icon.png`、`crates/imewl-gui/ui/app-icon.ico`：深蓝词库转换官方应用图标
+  （蓝绿词典转换图案），主图 `assets/logo.png` 为项目维护者提供的 `蓝绿词典转换图标.png` 原始字节
+  （1254×1254 RGBA，SHA-256 `1462ddce91acbe82280127d9f1f45bc6c6e4f0eaad7ead12e975c8f705dcc6d2`）。
+  原文件内嵌 C2PA 凭证记录由 `ChatGPT`（`gpt-image`）/`OpenAI Media Service API` 于 2026-12-26 生成；
+  2026-12-31 项目维护者（owner）明确确认为本软件官方图标并授权随项目按 GPLNC-1.0 分发。
+  该图案此前见于提交 `4e9bbe5`，曾在 `af46581` 被替换为临时几何占位图，现已恢复并取代全部旧占位图标。
+  `app-icon.png` 为 256×256 缩放版；`app-icon.ico` 由同一主图按 16/24/32/48/64/128/256 七档尺寸编码为 PNG 帧组成；
+  macOS `AppIcon.icns` 亦由同一主图生成。统一生成脚本为 `scripts/update-app-icons.sh`，详见 `assets/README.md`。
 - `crates/imewl-gui/ui/alipay-qr.png` 与 `crates/imewl-gui/ui/wechat-qr.png`：作者本人的支付宝收款码与
   微信打赏码图片，逐字节恢复自本仓库自身 git 历史提交 `c92d98a~1` 的
   `src/IME WL Converter Win/Resources/支付宝收钱码.png` 与 `微信打赏码.png`（原 WinForms 捐赠窗体与

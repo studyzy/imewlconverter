@@ -218,3 +218,10 @@ find . -name '*.cs' -o -name '*.csproj' -o -name '*.sln' -o -name 'Directory.Bui
 - `crates/imewl-gui/ui/alipay-qr.png`（226×226 PNG，12 025 字节）：SHA-256 `4131fab48796c875b92437f9c57f847836f6fc7fa08f4a66842eab47f7fdb277`，逐字节取自本仓库 git 历史 `c92d98a~1:src/IME WL Converter Win/Resources/支付宝收钱码.png`。
 - `crates/imewl-gui/ui/wechat-qr.png`（313×307 PNG，67 193 字节）：SHA-256 `51feeb1ef3ab39f0098bc8e11c377ca68cf15bd59a0e89332c24a634991861d1`，逐字节取自本仓库 git 历史 `c92d98a~1:src/IME WL Converter Win/Resources/微信打赏码.png`。
 - 两者均为作者本人的收款/打赏二维码，随 `imewl-gui` 以 Slint `@image-url` 编译内嵌，用于「帮助 → 捐赠」窗口；支付宝/微信标识权利归对应平台所有，说明见 `THIRD_PARTY_NOTICES.md` 第 3 节。
+
+## 9. 应用图标（Logo）
+
+- `assets/logo.png`：1254×1254 RGBA PNG，716 084 字节，SHA-256 `1462ddce91acbe82280127d9f1f45bc6c6e4f0eaad7ead12e975c8f705dcc6d2`，逐字节复制自项目维护者提供的 `蓝绿词典转换图标.png`（内嵌 C2PA 生成凭证，owner 于 2026-12-31 确认为官方图标并授权随 GPLNC-1.0 分发）。
+- `crates/imewl-gui/ui/app-icon.png`：由主图生成的 256×256 RGBA PNG（42 343 字节，SHA-256 `290251e958ec64d4fe8875e9c2de58a0291d3b8dc845d2059e6095ba7b1d5640`），供 Slint 窗口/界面徽标与 macOS Dock 使用。
+- `crates/imewl-gui/ui/app-icon.ico`：由主图生成的七档尺寸（16/24/32/48/64/128/256）PNG 帧 ICO（67 556 字节，SHA-256 `9dbf5c0583270473be2cdbbb4196e387f00d6a271b0f0935e40ce090ed2324b3`），由 `crates/imewl-gui/build.rs` 嵌入 Windows GUI 可执行文件。
+- macOS `assets/AppIcon.icns` 不纳入 Git 跟踪，由 `scripts/create-icon.sh` 从 `assets/logo.png` 生成；全套图标统一用 `scripts/update-app-icons.sh` 再生成。

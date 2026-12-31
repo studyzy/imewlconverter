@@ -12,7 +12,7 @@
 # 环境变量:
 #   IMEWL_VERSION  必需，构建版本（由 package.sh 从 cargo build script 输出取得，
 #                  与 build/version.rs 注入二进制的版本同源，本脚本不计算版本）
-#   IMEWL_APP_ICON 可选，.icns 图标路径；缺省为 <repo>/assets/AppIcon.icns
+#   IMEWL_APP_ICON 可选，.icns 图标路径；缺省为 <repo>/assets/AppIcon.icns（每次由 assets/logo.png 重新生成）
 #   MACOSX_DEPLOYMENT_TARGET 可选，编译部署目标版本，同时写入 LSMinimumSystemVersion
 #                  （未设置时按主机架构默认：arm64 11.0，其余 10.15；arm64 系统最低即 macOS 11）
 #
@@ -99,9 +99,13 @@ for legal in LICENSE NOTICE THIRD_PARTY_NOTICES.md; do
     cp "$PROJECT_ROOT/$legal" "$RESOURCES_DIR/$legal"
 done
 
-# 图标：优先使用指定/仓库内图标，缺失时尝试用 create-icon.sh 生成（仅 macOS 有 sips/iconutil）
+# 图标：默认每次由 assets/logo.png 重新生成，避免旧 assets/AppIcon.icns 缓存残留旧图标；
+# 显式指定 IMEWL_APP_ICON 时优先使用该文件，仅在缺失时尝试调用 create-icon.sh（仅 macOS 有 sips/iconutil）。
 ICON_FILE="${IMEWL_APP_ICON:-$PROJECT_ROOT/assets/AppIcon.icns}"
-if [ ! -f "$ICON_FILE" ]; then
+if [ -z "${IMEWL_APP_ICON:-}" ]; then
+    rm -f "$ICON_FILE"
+    bash "$SCRIPT_DIR/create-icon.sh" "$ICON_FILE"
+elif [ ! -f "$ICON_FILE" ]; then
     bash "$SCRIPT_DIR/create-icon.sh" "$ICON_FILE"
 fi
 ICON_PLIST=""

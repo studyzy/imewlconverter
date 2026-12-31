@@ -4,6 +4,7 @@
 # 打包与临时输出
 /dist/
 *.app
+/assets/AppIcon.icns
 /output.txt
 /output2.txt
 

@@ -87,9 +87,21 @@ bash scripts/create-app-bundle.sh target/aarch64-apple-darwin/release "深蓝词
     └── THIRD_PARTY_NOTICES.md  # Slint / OpenCC 等第三方声明
 ```
 
-图标路径由 `IMEWL_APP_ICON` 指定，缺省为仓库根 `assets/AppIcon.icns`；文件缺失时调用
-`scripts/create-icon.sh [output-icns-path]`，以仓库 Logo `assets/logo.png` 生成 iconset
-（仅 macOS 有 `sips`/`iconutil` 时生成，其他平台打印警告并跳过，`.app` 仍完整可用）。
+图标路径由 `IMEWL_APP_ICON` 指定。未指定时缺省使用 `assets/AppIcon.icns`，并在每次打包时先删除旧缓存、
+调用 `scripts/create-icon.sh` 以 `assets/logo.png` 重新生成，避免旧图标缓存混入新包；显式指定 `IMEWL_APP_ICON`
+且文件已存在时直接使用该文件（文件缺失时同样调用 `create-icon.sh` 尝试生成）。
+仅 macOS 有 `sips`/`iconutil` 时可生成 `.icns`，其他平台打印警告并跳过，`.app` 仍完整可用。
+
+维护者更换应用图标主图时使用统一脚本（不要在多处手工替换）：
+
+```bash
+bash scripts/update-app-icons.sh /path/to/蓝绿词典转换图标.png   # 更新 assets/logo.png 并同步全部派生图标
+bash scripts/update-app-icons.sh                                 # 不更换主图，仅重新生成派生图标
+```
+
+该脚本从同一主图生成 `assets/logo.png`（原样保留源 PNG 与 C2PA 元数据）、
+`crates/imewl-gui/ui/app-icon.png`（256×256）、`crates/imewl-gui/ui/app-icon.ico`
+（16/24/32/48/64/128/256 七档 PNG 帧）与 `assets/AppIcon.icns`，需要 macOS `sips`、`iconutil` 和 `python3`。
 `CFBundleIconFile` 仅在图标存在时写入。`LSMinimumSystemVersion` 取环境变量 `MACOSX_DEPLOYMENT_TARGET`
 （未设置时默认 arm64 `11.0`、其他 `10.15`），Release workflow 按矩阵显式设置（x64 `10.15`、arm64 `11.0`）
 以保证与编译部署目标一致。

@@ -201,6 +201,81 @@ fn windows_gui_uses_window_subsystem_and_embeds_logo_and_chinese_name() {
     assert!(package_sh.contains("$STAGE/bin/$CLI"));
 }
 
+fn png_size_and_format(bytes: &[u8], label: &str) -> (u32, u32) {
+    assert!(
+        bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
+        "{label} 不是有效 PNG"
+    );
+    assert!(bytes.len() >= 26, "{label} PNG 头不完整");
+    assert_eq!(&bytes[12..16], b"IHDR", "{label} 缺少 IHDR");
+    assert_eq!(bytes[24], 8, "{label} 应为 8-bit PNG");
+    assert_eq!(bytes[25], 6, "{label} 应为 RGBA PNG");
+    (
+        u32::from_be_bytes(bytes[16..20].try_into().unwrap()),
+        u32::from_be_bytes(bytes[20..24].try_into().unwrap()),
+    )
+}
+
+#[test]
+fn app_icon_assets_use_official_logo_across_all_platforms() {
+    // 官方主图：用户提供的「蓝绿词典转换图标.png」原始字节（SHA-256 见 assets/README.md）
+    let logo = &include_bytes!("../../../assets/logo.png")[..];
+    assert_eq!(png_size_and_format(logo, "assets/logo.png"), (1254, 1254));
+    assert_eq!(logo.len(), 716_084, "assets/logo.png 与官方主图字节数不符");
+    assert_eq!(
+        &logo[logo.len() - 8..],
+        b"IEND\xaeB\x60\x82",
+        "assets/logo.png 缺少完整 IEND 尾块"
+    );
+
+    // Slint 窗口/徽标与 macOS 直接运行 Dock 图标共用 256×256 PNG
+    let png = &include_bytes!("../ui/app-icon.png")[..];
+    assert_eq!(png_size_and_format(png, "app-icon.png"), (256, 256));
+    let main_window = include_str!("../ui/main-window.slint");
+    assert!(main_window.contains("icon: @image-url(\"app-icon.png\");"));
+    assert!(include_str!("../ui/dialogs.slint").contains("@image-url(\"app-icon.png\")"));
+    assert!(include_str!("../ui/widgets.slint").contains("@image-url(\"app-icon.png\")"));
+    assert!(include_str!("../src/macos.rs").contains("include_bytes!(\"../ui/app-icon.png\")"));
+
+    // Windows PE 图标：七档尺寸均为有效 PNG 帧，且目录项尺寸、偏移与实际载荷一致
+    let ico = &include_bytes!("../ui/app-icon.ico")[..];
+    assert_eq!(&ico[0..4], b"\x00\x00\x01\x00");
+    let count = u16::from_le_bytes([ico[4], ico[5]]) as usize;
+    assert_eq!(count, 7, "app-icon.ico 应包含 7 档尺寸");
+    let expected_sizes = [16u32, 24, 32, 48, 64, 128, 256];
+    let mut next_offset = 6 + 16 * count;
+    for (index, expected_size) in expected_sizes.iter().enumerate() {
+        let entry = 6 + index * 16;
+        let w_byte = ico[entry] as u32;
+        let h_byte = ico[entry + 1] as u32;
+        let width = if w_byte == 0 { 256 } else { w_byte };
+        let height = if h_byte == 0 { 256 } else { h_byte };
+        assert_eq!((width, height), (*expected_size, *expected_size));
+        assert_eq!(u16::from_le_bytes([ico[entry + 4], ico[entry + 5]]), 1);
+        assert_eq!(u16::from_le_bytes([ico[entry + 6], ico[entry + 7]]), 32);
+        let size = u32::from_le_bytes(ico[entry + 8..entry + 12].try_into().unwrap()) as usize;
+        let offset = u32::from_le_bytes(ico[entry + 12..entry + 16].try_into().unwrap()) as usize;
+        assert_eq!(offset, next_offset, "第 {index} 帧偏移不连续");
+        let end = offset + size;
+        assert!(end <= ico.len(), "第 {index} 帧超出 ICO 文件范围");
+        assert_eq!(
+            png_size_and_format(&ico[offset..end], "app-icon.ico 帧"),
+            (*expected_size, *expected_size)
+        );
+        next_offset = end;
+    }
+    assert_eq!(next_offset, ico.len(), "app-icon.ico 存在多余尾部字节");
+
+    // 生成链路：macOS .icns 从同一主图生成，打包默认刷新缓存而非沿用旧 .icns
+    assert!(
+        include_str!("../../../scripts/create-icon.sh")
+            .contains("LOGO_FILE=\"$PROJECT_ROOT/assets/logo.png\"")
+    );
+    let bundle_script = include_str!("../../../scripts/create-app-bundle.sh");
+    assert!(bundle_script.contains("[ -z \"${IMEWL_APP_ICON:-}\" ]"));
+    assert!(include_str!("../../../scripts/update-app-icons.sh").contains("app-icon.ico"));
+}
+
 #[test]
 fn gui_binary_delegates_cli_version_and_exit_code() {
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_imewlconverter-gui"))
