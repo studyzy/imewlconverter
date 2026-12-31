@@ -2,7 +2,7 @@
 
 本文件是 `NOTICE` 与 `LICENSE` 的补充声明，随发布包（zip / tar.gz / `.app`）与源码一并分发。
 本项目管理许可证为 GPLNC-1.0（PerryLink edition, revised 2026-12-21；
-`LicenseRef-PerryLink-GPLNC-1.0`）；项目版权行：Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)。
+`LicenseRef-PerryLink-GPLNC-1.0`）；项目版权行：Copyright (C) 2010-2027 studyzy (深蓝, 曾毅)。
 本文件中列出的第三方组件与素材仍受各自许可证约束，不得视为由 GPLNC-1.0 重新许可。
 
 ## 1. Slint（GUI 依赖，按 Slint Royalty-free 2.0 使用）

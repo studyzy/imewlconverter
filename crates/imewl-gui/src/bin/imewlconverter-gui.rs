@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
-// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Copyright (C) 2010-2027 studyzy (深蓝, 曾毅)
 // Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
 // See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 // Windows 下按窗口子系统链接：双击只打开 GUI 不弹黑色控制台；带参数时由 AttachConsole 附着父控制台输出。

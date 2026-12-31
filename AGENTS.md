@@ -218,7 +218,7 @@ CLI 通过 `--filter` 参数启用过滤：`-f "len:2-10|rm:eng|rm:num"`
 
 ### 许可证与源文件头
 
-- 所有受跟踪源码/脚本（`.rs`、`.sh`、`.ps1`、`.slint`）必须包含统一文件头：`SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0`、项目版权行 `Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)`，以及指向 `LICENSE`/`NOTICE` 的许可说明；`#!` shebang 必须保持第一行。
+- 所有受跟踪源码/脚本（`.rs`、`.sh`、`.ps1`、`.slint`）必须包含统一文件头：`SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0`、项目版权行 `Copyright (C) 2010-2027 studyzy (深蓝, 曾毅)`，以及指向 `LICENSE`/`NOTICE` 的许可说明；`#!` shebang 必须保持第一行。
 - 新增文件提交前用 `git ls-files '*.rs' '*.sh' '*.ps1' '*.slint'` 逐个检查，不得出现缺少许可证头的新文件；Rust 文件头置于模块文档注释/内部属性之前。
 - 修改/新增第三方依赖或素材时同步更新 `THIRD_PARTY_NOTICES.md`、`docs/data-assets.md`；发布打包必须包含 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`。
 

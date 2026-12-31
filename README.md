@@ -409,7 +409,7 @@ cd tests/integration && IMEWL_CLI="$(cd .. && pwd)/target/release/imewlconverter
 
 ## 许可证
 
-项目版权：Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)。
+项目版权：Copyright (C) 2010-2027 studyzy (深蓝, 曾毅)。
 
 本项目采用 **GPLNC-1.0**（GPLv3-Derived Copyleft + NO CLAUDE License，PerryLink edition，修订日期 2026-12-21；`LicenseRef-PerryLink-GPLNC-1.0`）发布。完整条款见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)，第三方声明、Slint/OpenCC 许可全文与数据来源说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 

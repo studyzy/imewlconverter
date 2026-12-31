@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
-// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Copyright (C) 2010-2027 studyzy (深蓝, 曾毅)
 // Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
 // See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! 任务 3.6 验收测试：编码类型推断、全部生成器、多字词规则、后处理与自定义码表。

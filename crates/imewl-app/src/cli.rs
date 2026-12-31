@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PerryLink-GPLNC-1.0
-// Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
+// Copyright (C) 2010-2027 studyzy (深蓝, 曾毅)
 // Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
 // See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
 //! CLI 参数定义、解析与校验（任务 5.2）。
@@ -31,7 +31,7 @@ const ABOUT: &str =
 /// CLI 与 GUI 共用的许可证告示组成行（GPLNC-1.0 法律告示）。
 pub const LICENSE_NAME: &str = "GPLNC-1.0 (PerryLink edition, revised 2026-12-21)";
 /// 项目版权行，见 LICENSE/NOTICE/README 与源文件头。
-pub const COPYRIGHT_LINE: &str = "Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)";
+pub const COPYRIGHT_LINE: &str = "Copyright (C) 2010-2027 studyzy (深蓝, 曾毅)";
 /// 免责声明与 LICENSE/NOTICE/第三方声明位置。
 pub const NO_WARRANTY_LINE: &str =
     "NO WARRANTY. See LICENSE, NOTICE and THIRD_PARTY_NOTICES.md in the distribution/repository.";

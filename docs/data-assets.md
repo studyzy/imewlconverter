@@ -88,28 +88,28 @@
 | `8a67a62e4225783063dc47a56d97bdef500d24e7f4fd5f0a78637685e8849c16` | `tests/integration/test-cases/4-regression/expected/r04-word-to-wbnewage.expected` |
 | `795f56cb3ba0990d2ca779ce36ae51f33fcbd4428f57b948585a1fc6b4b2fa38` | `tests/integration/test-cases/4-regression/source/word-list.txt` |
 | `9efbb5ded0f80101fd6a9ecfd12f45346aba8de740c70a3489eff87e1e51f56f` | `tests/integration/test-cases/4-regression/test-config.yaml` |
-| `3bf5460173dc977c3801bd2478f905f65ee7a866af6348d0e148a39eae42574c` | `tests/integration/test-cases/4-regression/verify-list-formats.sh` |
+| `842afbdce43dae69a9f06209a25bf7c24d9214031513a1861efff38c0b545049` | `tests/integration/test-cases/4-regression/verify-list-formats.sh` |
 
 ### 3.2 测试框架与文档（19 个）
 
 | SHA-256 | 路径 |
 |---|---|
-| `bc002378ee9a1ef5403d019ef20a3d92d458d048c15e066c6eb6f3a80632edcd` | `tests/integration/cli-baseline.sh` |
+| `de376df09706809974eeabdc8b474d9362b09701d20261c75e4ab6c14a436c68` | `tests/integration/cli-baseline.sh` |
 | `2a8663f564abe538e108d6c15abf56bda12e2772cf938866c042499a5a43a3fd` | `tests/integration/docs/adding-tests.md` |
 | `792524b87eb15fe03c833bbc1e5bda0e6c31b8c09c17b14f71b5c5274f282f6b` | `tests/integration/.gitignore` |
-| `300309fbdde0359726ea8466b09bd83263a8e4e8bd7084c319c67cc8123a5c2f` | `tests/integration/lib/color-output.sh` |
+| `559f858d5f3a9cbd9e5a2ea36062bb810f454374605d0910ba860dd018e58fa2` | `tests/integration/lib/color-output.sh` |
 | `4aa0754a0df8846c1f59467e3d7da9d3485cf7c7c638610ece7b04a7eda81d60` | `tests/integration/lib/gui-automation.ps1` |
-| `f0e797ef85ae8b6787ba61b97cc45ed548b387e71601cfe78d39f1ecb06e535d` | `tests/integration/lib/report-generator.sh` |
+| `e04d2fecc0bc5ce3e2dc7fca65242f0443ad40bc2d33c9a08471a3faa274bb3c` | `tests/integration/lib/report-generator.sh` |
 | `69c476e5a504d9f3d70e95e2b81208300d5bba7fdfcd739364e19c7d697c5515` | `tests/integration/lib/take-screenshot.ps1` |
-| `05ac294c21b7f0c06013e46d90c5c4686851a57152d674506e77947101cf5d19` | `tests/integration/lib/test-helpers.sh` |
-| `79862cb1eae7e7d089034a048d9686602f9a46d5665917fe688cc087e517003f` | `tests/integration/lib/yaml-parser.sh` |
+| `0c79fd9d0388020c54c4262c51c54ca9bd96571b6aa171b5486a618c0350174d` | `tests/integration/lib/test-helpers.sh` |
+| `7225a48139bc4a639c6ed7d350a4de59eadac538238eaf0c97d8379ad89d4960` | `tests/integration/lib/yaml-parser.sh` |
 | `3cb9a674d4f23c199974d8d758b6b583af3a47b58d89c1534ad42894f2c21e46` | `tests/integration/MIGRATION-GUIDE.md` |
 | `53c9535c7ee578b1b31d8cc3a54a02cee72618409aeea41a096d45907461b373` | `tests/integration/README.md` |
 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | `tests/integration/reports/.gitkeep` |
 | `da506b0ca265a14b8839abd8a8db16a27e0dad0c44fe299c06bfade8c952c70a` | `tests/integration/reports/test-results.xml` |
-| `8b817debc001d16ee46ffdf604c2b55062da5f6498f39e459f65e4dc475b1491` | `tests/integration/run-tests.sh` |
-| `f5cf40a7cd442836174b54b607e3c2fc9d1137f8875488d0889de5e62284bbb8` | `tests/integration/scripts/regenerate-expected-csv.sh` |
-| `1314544057beccc1ca447131525fc82d4dfa92ff9b2c272a7a84b5acbc9a2412` | `tests/integration/scripts/regenerate-expected-exports.sh` |
+| `0a88efb3bd913e95062a098d4b4145c8122f38a2d395c0559dba82fbd64a3944` | `tests/integration/run-tests.sh` |
+| `70032c28503c74ba4294ab6403ff651a14bec9c1f78485f88e03cbe061e67ebd` | `tests/integration/scripts/regenerate-expected-csv.sh` |
+| `ab4b176bf53aa1e3225d48fe497cbc2262d9fd6c0acfe59e3f0ac9e5db25c7f9` | `tests/integration/scripts/regenerate-expected-exports.sh` |
 | `728007679c1b877177597a9071bae6f1cf33b88864ae5d51de961f1dc2983c85` | `tests/integration/TEST-MATRIX.md` |
 | `21e7fb4148c9c0ef8351405fc628c5ff9c003863aee076fab0805d240a95638f` | `tests/integration/windows-gui-matrix.ps1` |
 | `1909e2dcc2c43931f32ef15e772faac006be5220e1bde247431145e7a054c8a6` | `tests/integration/windows-ime-e2e.ps1` |
