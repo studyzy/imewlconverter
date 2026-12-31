@@ -60,6 +60,9 @@ Windows PE 版本资源属于任务 8.4 验证范围，本次打包脚本不实�
 workflow 的 `dist/*` 上传与 `release-assets/*.{zip,tar.gz,dmg}` 汇总无需硬编码产物名。
 Windows zip 优先用 `zip` 打包、`unzip` 校验；当环境没有 MSYS `zip`（如部分 Windows Git Bash）时自动
 回退原生 PowerShell `Compress-Archive`（`unzip` 缺失时回退 `Expand-Archive` 解压核对）。
+macOS `.app` 的 zip 在 `ditto` 可用时优先用 `ditto -c -k --keepParent` 打包（正确写入 UTF-8 文件名标记），
+并通过 `ditto -x -k` 解压到临时目录核对 `.app` 可执行文件、`Info.plist` 与法律文件（避免 `unzip -Z1` 在
+C locale 下把中文路径转义导致误报缺失）。
 Windows GUI 产物命名对齐 design：`imewlconverter-gui.exe`；CLI 为 `imewlconverter.exe`（其他平台 `imewlconverter`）。
 
 ## macOS `.app` 脚本

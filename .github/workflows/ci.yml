@@ -25,6 +25,11 @@ concurrency:
 permissions:
   contents: read
 
+# 全部 run 步骤统一用 bash（Windows runner 默认是 pwsh，会破坏 export / \ 续行 / 管道等写法）
+defaults:
+  run:
+    shell: bash
+
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
@@ -288,8 +293,13 @@ jobs:
         run: make gui-equivalence-test
 
       # x64 与 arm64 都在原生 runner 上用 Xvfb + 软件渲染实际启动 GUI 事件循环并验证委托
-      - name: Ensure xvfb-run for GUI smoke
-        run: command -v xvfb-run >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y xvfb)
+      - name: Install Xvfb and X11/font runtime libs for GUI smoke
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xvfb libxkbcommon0 libxkbcommon-x11-0 libx11-6 libxext6 libxrandr2 \
+            libxfixes3 libxcursor1 libxi6 libxcb1 libxcb-xkb1 libxcb-cursor0 \
+            libfontconfig1 fontconfig fonts-liberation fonts-noto-cjk
 
       - name: Run Linux GUI smoke tests
         env:

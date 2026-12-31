@@ -46,9 +46,10 @@ resolve_version() {
         return
     fi
     local output version
-    for output in "$RELEASE_DIR"/build/*/output; do
+    # 旧哈希目录可能残留旧版本 output（Fresh 命中缓存时不重写），按修改时间最新优先
+    for output in $(ls -t "$RELEASE_DIR"/build/*/output 2>/dev/null); do
         [ -f "$output" ] || continue
-        version="$(sed -n 's/^cargo:rustc-env=IMEWL_VERSION=//p' "$output" | head -n 1)"
+        version="$(sed -n 's/^cargo::\?rustc-env=IMEWL_VERSION=//p' "$output" | head -n 1)"
         if [ -n "$version" ]; then
             printf '%s' "$version"
             return
@@ -229,10 +230,30 @@ case "$TARGET" in
         IMEWL_VERSION="$VERSION" bash "$SCRIPT_DIR/create-app-bundle.sh" \
             "$RELEASE_DIR" "$APP_NAME" "$STAGE/app"
         GUI_ARCHIVE="$DIST_DIR/imewlconverter-gui-$VERSION-$TARGET.zip"
-        create_zip "$GUI_ARCHIVE" "$STAGE/app" "$APP_NAME.app"
         APP_LEGAL_FILES=()
         for file in "${LEGAL_FILES[@]}"; do APP_LEGAL_FILES+=("$APP_NAME.app/Contents/Resources/$file"); done
-        verify_zip_entries "$GUI_ARCHIVE" "${APP_LEGAL_FILES[@]}"
+        if command -v ditto > /dev/null 2>&1; then
+            # ditto 原生写入 UTF-8 文件名标记并保留 bundle 元数据；unzip -Z1 在 C locale 下会转义中文名，
+            # 故校验改为解压后按文件存在性核对（同时验证 .app 二进制与 Info.plist 存在）。
+            ditto -c -k --keepParent "$STAGE/app/$APP_NAME.app" "$GUI_ARCHIVE"
+            UNZIP_VERIFY="$STAGE/verify-app-$$"
+            mkdir -p "$UNZIP_VERIFY"
+            ditto -x -k "$GUI_ARCHIVE" "$UNZIP_VERIFY"
+            test -x "$UNZIP_VERIFY/$APP_NAME.app/Contents/MacOS/imewlconverter-gui"
+            test -f "$UNZIP_VERIFY/$APP_NAME.app/Contents/Info.plist"
+            for file in "${APP_LEGAL_FILES[@]}"; do
+                if [ ! -f "$UNZIP_VERIFY/$file" ]; then
+                    echo "错误: 归档 $GUI_ARCHIVE 缺少条目 $file"
+                    rm -rf "$UNZIP_VERIFY"
+                    exit 1
+                fi
+            done
+            rm -rf "$UNZIP_VERIFY"
+            echo "已校验 GUI zip（ditto 打包并解压核对）: $(basename "$GUI_ARCHIVE")"
+        else
+            create_zip "$GUI_ARCHIVE" "$STAGE/app" "$APP_NAME.app"
+            verify_zip_entries "$GUI_ARCHIVE" "${APP_LEGAL_FILES[@]}"
+        fi
         ARCHIVES+=("$GUI_ARCHIVE")
 
         # 生成 DMG（含 .app 与 Applications 拖放快捷方式），并实际挂载核对内容

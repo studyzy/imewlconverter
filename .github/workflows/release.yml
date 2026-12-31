@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -262,7 +266,11 @@ jobs:
           IMEWL_GUI_SMOKE_BACKEND: winit-software
         run: |
           set -euo pipefail
-          command -v xvfb-run >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y xvfb)
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xvfb libxkbcommon0 libxkbcommon-x11-0 libx11-6 libxext6 libxrandr2 \
+            libxfixes3 libxcursor1 libxi6 libxcb1 libxcb-xkb1 libxcb-cursor0 \
+            libfontconfig1 fontconfig fonts-liberation fonts-noto-cjk
           test -f "dist/$EXPECTED_ARCHIVE" || { echo "缺少预期产物 dist/$EXPECTED_ARCHIVE"; ls -la dist; exit 1; }
           UNPACK_DIR="$RUNNER_TEMP/pkg-smoke-linux"
           rm -rf "$UNPACK_DIR"

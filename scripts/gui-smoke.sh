@@ -201,24 +201,10 @@ extract_version() {
     tr ' ' '\n' <"$1" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?([-+][0-9A-Za-z.-]+)?$' | head -n 1
 }
 
+# 版本基准：只取显式传入的 IMEWL_VERSION；不传时不读 cargo build/*/output
+# （Cargo 命中缓存 Fresh 时不重写 output，且旧哈希目录可能残留旧版本），直接比 GUI/CLI 进程版本。
 injected_version() {
-    if [ -n "${IMEWL_VERSION:-}" ]; then
-        printf '%s' "$IMEWL_VERSION"
-        return
-    fi
-    local dir="$BUILD_DIR" output version
-    # 显式指定 CLI 路径且其同级存在 cargo build 目录（如 target/<triple>/release）时，优先读该目录
-    if [ -n "$CLI_BIN" ] && [ -d "$(dirname "$CLI_BIN")/build" ]; then
-        dir="$(dirname "$CLI_BIN")"
-    fi
-    for output in "${dir}"/build/*/output; do
-        [ -f "$output" ] || continue
-        version="$(sed -n 's/^cargo:rustc-env=IMEWL_VERSION=//p' "$output" | head -n 1)"
-        if [ -n "$version" ]; then
-            printf '%s' "$version"
-            return
-        fi
-    done
+    printf '%s' "${IMEWL_VERSION:-}"
 }
 
 # ---- C1 构建 --------------------------------------------------------------
@@ -241,34 +227,48 @@ else
     fail "[无头] C2 GUI 产物可执行" "不存在或不可执行: $GUI_BIN"
 fi
 
-# ---- C3 版本一致性 --------------------------------------------------------
+# ---- C3 版本一致性（外部给基准则对基准，否则比 GUI 与 CLI 进程版本互等） ----
 VERSION="$(injected_version)"
+GUI_VER=""; gui_ver_rc=0
+CLI_VER=""; cli_ver_rc=0
+if [ -x "$GUI_BIN" ]; then
+    run_with_timeout "$TIMEOUT" "$TMP/gui-ver.out" "$TMP/gui-ver.err" launch_env "$GUI_BIN" --version
+    gui_ver_rc=$?
+    GUI_VER="$(extract_version "$TMP/gui-ver.out")"
+fi
+if [ -x "$CLI_BIN" ]; then
+    run_with_timeout "$TIMEOUT" "$TMP/cli-ver.out" "$TMP/cli-ver.err" "$CLI_BIN" --version
+    cli_ver_rc=$?
+    CLI_VER="$(extract_version "$TMP/cli-ver.out")"
+fi
+
+if [ -n "$VERSION" ]; then
+    BASE_LABEL="期望版本 IMEWL_VERSION"
+else
+    # 未显式指定基准时以 GUI 进程版本为基准，要求 CLI 与之完全一致
+    VERSION="$GUI_VER"
+    BASE_LABEL="GUI 进程版本"
+fi
 if [ -z "$VERSION" ]; then
-    skip "[无头] C3 版本一致性" "无法确定注入版本（设置 IMEWL_VERSION 或先构建）"
+    fail "[无头] C3 版本一致性" "GUI/CLI --version 均未取得有效版本号"
 else
     if [ -x "$GUI_BIN" ]; then
-        run_with_timeout "$TIMEOUT" "$TMP/gui-ver.out" "$TMP/gui-ver.err" launch_env "$GUI_BIN" --version
-        gui_ver_rc=$?
-        GUI_VER="$(extract_version "$TMP/gui-ver.out")"
-        if [ "$gui_ver_rc" -eq 0 ] && [ "$GUI_VER" = "$VERSION" ]; then
-            pass "[无头] C3a 注入版本 == GUI --version" "$VERSION"
+        if [ "$gui_ver_rc" -eq 0 ] && [ -n "$GUI_VER" ] && [ "$GUI_VER" = "$VERSION" ]; then
+            pass "[无头] C3a 版本一致 (GUI)" "${BASE_LABEL} == GUI --version = $VERSION"
         else
-            fail "[无头] C3a 注入版本 == GUI --version" "rc=$gui_ver_rc 注入='$VERSION' GUI='${GUI_VER:-<无版本输出>}'"
+            fail "[无头] C3a 版本一致 (GUI)" "rc=$gui_ver_rc 基准('$BASE_LABEL')='$VERSION' GUI='${GUI_VER:-<无版本输出>}'"
         fi
     else
-        skip "[无头] C3a 注入版本 == GUI --version" "GUI 二进制不可用"
+        skip "[无头] C3a 版本一致 (GUI)" "GUI 二进制不可用"
     fi
     if [ -x "$CLI_BIN" ]; then
-        run_with_timeout "$TIMEOUT" "$TMP/cli-ver.out" "$TMP/cli-ver.err" "$CLI_BIN" --version
-        cli_ver_rc=$?
-        CLI_VER="$(extract_version "$TMP/cli-ver.out")"
-        if [ "$cli_ver_rc" -eq 0 ] && [ "$CLI_VER" = "$VERSION" ]; then
-            pass "[无头] C3b 注入版本 == CLI --version" "$VERSION"
+        if [ "$cli_ver_rc" -eq 0 ] && [ -n "$CLI_VER" ] && [ "$CLI_VER" = "$VERSION" ]; then
+            pass "[无头] C3b 版本一致 (CLI)" "${BASE_LABEL} == CLI --version = $VERSION"
         else
-            fail "[无头] C3b 注入版本 == CLI --version" "rc=$cli_ver_rc 注入='$VERSION' CLI='${CLI_VER:-<无版本输出>}'"
+            fail "[无头] C3b 版本一致 (CLI)" "rc=$cli_ver_rc 基准('$BASE_LABEL')='$VERSION' CLI='${CLI_VER:-<无版本输出>}'"
         fi
     else
-        skip "[无头] C3b 注入版本 == CLI --version" "CLI 二进制不存在: $CLI_BIN（cargo build -p imewl-app 或 --cli-bin 指定）"
+        skip "[无头] C3b 版本一致 (CLI)" "CLI 二进制不存在: $CLI_BIN"
     fi
 fi
 note "[人工] 关于对话框版本" "DG-R10.e / DG-S20 由 docs/gui-checklist.md 人工清单核对，脚本只比构建注入与进程版本"
@@ -293,6 +293,8 @@ else
         pass "[显示] C5 无参数启动主窗口" "事件循环存活 ${TIMEOUT}s 后以 TERM 关闭；窗口标题/控件由人工清单 DG-R1 核对"
     else
         fail "[显示] C5 无参数启动主窗口" "无参数进程提前退出（rc=${startup_rc}），未进入 Slint 事件循环"
+        tail -n 25 "$TMP/startup.err" >&2 || true
+        tail -n 15 "$TMP/startup.out" >&2 || true
     fi
 fi
 

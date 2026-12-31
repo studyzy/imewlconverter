@@ -86,9 +86,10 @@ bash scripts/gui-smoke.sh --display --gui-bin target/debug/imewlconverter-gui
   - macOS arm64：直接以 runner Aqua 会话运行（C2、C3、C5、C6、C7 全跑）。
   - CI 与 Release 冒烟均传 `--release --skip-build --no-tests`（复用已构建的 release 产物，C4 的 Rust 测试由
     独立 `cargo test` 步骤承担；`--release` 下 C4 也会执行 `cargo test --release -p imewl-gui`）。
-- **显式指定外部产物路径**时（如 `--gui-bin target/<triple>/release/imewlconverter-gui`），若二进制同级
-  存在 cargo `build/` 目录，`injected_version` 自动从该目录读取注入版本；若指向解压后的发布包（无 cargo
-  `build/` 目录），通过 `IMEWL_VERSION` 环境变量显式传入期望版本（Release 冒烟即传入由 tag 计算的期望版本）。
+- **C3 版本一致性判定**：显式传入 `IMEWL_VERSION` 环境变量时，以它为基准分别核对 GUI 与 CLI 的
+  `--version`（Release 冒烟传入由 tag 计算的期望版本，做严格比对）；未传 `IMEWL_VERSION` 时直接比对
+  GUI `--version` 与 CLI `--version` 非空且相等。脚本刻意不读取 cargo `build/*/output` 作为判据，
+  因为 Cargo 命中缓存 Fresh 时不重写 `output`，且旧哈希目录可能残留旧版本号文件造成误判。
 
 ## 5. 三平台差异
 
