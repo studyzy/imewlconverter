@@ -15,7 +15,8 @@ import {
 } from "widgets.slint";
 import {
     ChineseConversionDialog, RimeDialog, ErbiDialog, XiaoxiaoDialog, Ld2Dialog, PinyinDialog, PhraseDialog,
-    SelfDefiningDialog, FilterConfigDialog, RankDialog, SplitFileDialog, MergeWLDialog, InfoDialog, AboutDialog,
+    SelfDefiningDialog, FilterConfigDialog, RankDialog, SplitFileDialog, MergeWLDialog, InfoDialog,
+    AboutDialog, DonateDialog, HelpDialog,
 } from "dialogs.slint";
 
 export { Theme }
@@ -148,6 +149,11 @@ export component MainWindow inherits Window {
     in property <string> about-text: "";
     in property <string> help-text: "";
     in property <string> donate-text: "";
+    in property <string> about-version: "";
+    in property <string> format-summary: "";
+    in property <string> license-name: "";
+    in property <string> copyright-text: "";
+    in property <string> legal-note: "";
     in property <bool> about-visible: false;
     in property <bool> help-visible: false;
     in property <bool> donate-visible: false;
@@ -827,28 +833,24 @@ export component MainWindow inherits Window {
     }
     if root.about-visible : AboutDialog {
         body: root.about-text;
+        version-text: root.about-version;
+        format-summary: root.format-summary;
+        license-name: root.license-name;
+        copyright-text: root.copyright-text;
+        legal-note: root.legal-note;
         accepted => { root.info-accepted(); }
         cancelled => { root.info-accepted(); }
         close-requested => { root.close-dialog(); }
     }
-    if root.help-visible : InfoDialog {
-        title: "帮助";
-        badge: "?";
-        card-w: 640px;
-        card-h: 480px;
-        body: root.help-text;
-        button-text: "关闭";
+    if root.help-visible : HelpDialog {
+        changelog: root.help-text;
+        format-summary: root.format-summary;
         accepted => { root.info-accepted(); }
         cancelled => { root.info-accepted(); }
         close-requested => { root.close-dialog(); }
     }
-    if root.donate-visible : InfoDialog {
-        title: "捐赠深蓝词库转换";
-        badge: "赠";
-        card-w: 520px;
-        card-h: 340px;
+    if root.donate-visible : DonateDialog {
         body: root.donate-text;
-        button-text: "关闭";
         accepted => { root.info-accepted(); }
         cancelled => { root.info-accepted(); }
         close-requested => { root.close-dialog(); }

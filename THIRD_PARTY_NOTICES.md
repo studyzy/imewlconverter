@@ -157,6 +157,11 @@ END OF TERMS AND CONDITIONS
 
 - `assets/logo.png` 与 `crates/imewl-gui/ui/app-icon.png`：2026-12-28 在仓库内程序化绘制的
   原创几何标识，未使用第三方图像、字体或商标素材；按 GPLNC-1.0 随项目分发（见 `assets/README.md`）。
+- `crates/imewl-gui/ui/alipay-qr.png` 与 `crates/imewl-gui/ui/wechat-qr.png`：作者本人的支付宝收款码与
+  微信打赏码图片，逐字节恢复自本仓库自身 git 历史提交 `c92d98a~1` 的
+  `src/IME WL Converter Win/Resources/支付宝收钱码.png` 与 `微信打赏码.png`（原 WinForms 捐赠窗体与
+  Avalonia 捐赠窗口使用的同一组素材），以 `@image-url` 编译内嵌到「帮助 → 捐赠」窗口；图片中的
+  支付宝/微信支付图形仅作收款渠道指示，相关商标与图形权利归对应厂商所有，不按 GPLNC-1.0 重新许可。
 - `crates/imewl-gui/ui/icons/` 中的格式图标已恢复为第三方品牌牌标，**不属于**仓库自创素材，见第 4 节。
 
 ## 4. GUI 格式列表第三方品牌图标

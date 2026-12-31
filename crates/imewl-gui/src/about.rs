@@ -5,7 +5,8 @@
 //! 帮助、关于、官网/捐赠入口与 GUI 二进制命令行分流（任务 6.6）。
 //!
 //! 纯逻辑、无显示环境依赖：版本号与 CLI `--version` 共用 `imewl_core::VERSION`，
-//! 帮助文本复用 `imewl_app::cli::help_text()`，分流与入口信息可无头测试。
+//! 关于/帮助/捐赠文案与分流入口均为纯逻辑（无显示环境依赖），可无头测试；
+//! 命令行 `--help` 文本仍由 `imewl_app::cli::help_text()` 提供。
 
 use imewl_app::cli::{
     COPYRIGHT_LINE, LICENSE_NAME, NO_WARRANTY_LINE, version_text as cli_version_text,
@@ -85,50 +86,51 @@ pub fn window_title() -> String {
     format!("{APP_NAME} {}", display_version())
 }
 
-/// 帮助文本对齐 WinForms HelpForm 的版本更新记录。
+/// 当前词库列表中的导入/导出格式数量摘要（随注册表动态计算，不写死）。
+pub fn format_summary() -> String {
+    let import_count = imewl_formats::registry::import_formats().count();
+    let export_count = imewl_formats::registry::export_formats().count();
+    format!("{import_count} 种格式可导入 · {export_count} 种格式可导出")
+}
+
+/// GPLNC-1.0 免责声明与 Slint 许可证归属说明。
+pub fn legal_notice_text() -> String {
+    format!(
+        "{NO_WARRANTY_LINE}\nSlint is used under the Slint Royalty-free 2.0 license (see THIRD_PARTY_NOTICES.md)."
+    )
+}
+
+/// 帮助窗口「更新日志」分页文本：以近期版本与当前 Rust/Slint 架构为主，早期版本合并概述。
 pub fn help_text() -> String {
-    [
-        "深蓝词库转换 - 版本更新记录\r\n\r\n",
-        "注意：该小工具基于Rust开发，支持Windows、Linux和macOS平台。\r\n\r\n",
-        "1.1版支持搜狗的细胞词库（scel格式）的转换，您可以到搜狗网站下载细胞词库导入到您其他输入法或者手机输入法中！\r\n",
-        "1.2版支持了紫光拼音输入法和拼音加加输入法的词库导入导出功能。增加了批量导入的功能。修复了有些scel格式词库导入时报错。\r\n",
-        "1.3版增强了多音字注音功能和外挂多音字注音词库功能，另外还提供了直接导出而不显示转换结果的选项。\r\n",
-        "1.4版增加了对触宝输入法的支持，增加了拖拽功能。\r\n",
-        "1.5版增加了百度分类词库bdict格式的转换，增加了命令行调用功能。\r\n",
-        "1.6版修改了搜狗细胞词库解析和QQ手机词库解析的函数，支持最新格式。\r\n",
-        "1.7版增加了QQ分类词库（qpyd格式）的转换，调整了下拉列表的顺序，增加了拖拽文件时的文件类型自动识别等功能。\r\n",
-        "1.8版增加了自定义编码的输出，增强了命令行功能。实现了百度手机分类词库（bcd格式）、小小输入法和微软拼音输入法的词库功能。\r\n",
-        "1.9版增加了微软英库拼音输入法、FIT输入法、搜狗Bin格式备份词库、中州韵（小狼毫、鼠须管）、各种常用五笔输入法的支持，增加词库文件分割功能。\r\n",
-        "2.0版支持多种编码的Rime输入法和小小输入法，增加了灵格斯ld2格式、简繁体转换、雅虎奇摩、仓颉平台支持，增强了五笔和郑码输入法支持。\r\n",
-        "2.1版修复了自定义导出Bug，增加了超音速写、手心输入法等支持，增加了批量转换一对一和词库合并功能。升级为.NET 3.5。\r\n",
-        "2.2版全面支持Win10微软拼音输入法词库导入导出。\r\n",
-        "2.3版增加了文件夹作为源的功能，支持将文件夹中所有词库文件批量转换。\r\n",
-        "2.4版增加了最新搜狗输入法备份词库的解析。\r\n",
-        "2.5版增加了Win10微软五笔支持，增加了Linux和macOS命令行模式。\r\n",
-        "2.6版增加了对Emoji颜文字的支持，微软拼音自定义短语支持小鹤双拼编码。\r\n",
-        "2.7版增加了QQ拼音新细胞词库qcel格式和MacOS原生拼音自定义短语plist支持。升级dotnet到3.1。\r\n",
-        "2.8版增加了微软拼音自学习词库的导入导出功能，增强双拼支持。\r\n",
-        "2.9版增加了对GBoard手机输入法的词库导入导出功能。\r\n",
-        "3.0版增加了新世纪五笔的支持，升级dotnet到6.0。\r\n",
-        "3.1版增加了对rime userdb的支持，修复了搜狗备份词库解析问题，升级.NET到8.0。\r\n",
-        "3.2版增加了百度拼音备份词库、LibIME拼音词库的支持，修复搜狗细胞词库和微软自学习词汇索引溢出问题。\r\n",
-        "3.3版增加了macOS GUI应用（基于Avalonia UI），修复了自定义编码、Rime拼音码表、新世纪五笔生成器等问题。\r\n",
-        "3.4版升级.NET到10.0，支持导出搜狗细胞词库scel格式，增加LLM词频生成功能，重构命令行参数为GNU风格，增加集成测试框架，修复多个Bug。\r\n",
-        "3.5版修复了百度bdict词库旧版头部解析问题（此前官网下载及部分词库导入为空），新增Windows GUI自动化转换矩阵测试，覆盖35条转换路径，接入搜狗备份、百度bcd/bdict、紫光uwl、Gboard等多种真实词库测试样本。\r\n\r\n",
-        "关于各种输入法的词库转换操作方法或提交新的Issue，请前往项目网站：\r\nhttps://github.com/studyzy/imewlconverter/\r\n\r\n",
-        "有任何问题和建议请联系我：studyzy@163.com\r\n",
-    ].concat()
+    format!(
+        "深蓝词库转换 - 版本更新记录\n\n\
+当前版本基于 Rust 原生开发，界面采用 Slint，支持 Windows、Linux 和 macOS，无需安装 .NET 等额外运行时环境。当前词库列表提供 {}，完整格式代码可运行 imewlconverter --list-formats 查看。\n\n\
+4.0版：整体以 Rust 原生重写，统一为单一跨平台 Slint 图形界面与原生命令行程序，告别 .NET 运行时依赖；统一 ConversionPipeline 转换管道，支持转换取消、逐文件错误累积、目录型词库契约与完整的 CLI/GUI 等价性测试。\n\n\
+3.8版：新增万象拼音（wanxiang）和 QQ 输入法自定义短语（qqdy）格式导入导出，恢复双拼方案转换，新增 Windows ARM64 发布包；许可证升级为 GPLNC-1.0。\n\n\
+3.7版：新增百度手机 bcd 词库导出与水杉输入法全拼词库（sspy）导入导出；修复 libimebin 压缩帧布局、GUI 导出 scel 被误存为文本等问题。\n\n\
+3.6版：新增 Fcitx5 / libime 二进制拼音词库（libimebin）导入导出；修复 libimetxt 列顺序与转义、生僻字（CJK 扩展区与私用区）拼音丢失、姓名间隔号导致拼音错位等问题。\n\n\
+3.5版：修复百度 bdict 词库旧版头部解析导入为空的问题，补充多种真实词库测试样本与 Windows GUI 自动化转换测试。\n\n\
+3.4版：支持导出搜狗细胞词库 scel 格式，新增 LLM 大模型词频生成功能，命令行参数重构为 GNU 风格并完善集成测试。\n\n\
+3.3版：新增 macOS 图形界面支持，修复自定义编码、Rime 拼音码表与新世纪五笔生成器等问题。\n\n\
+3.2版：新增百度拼音备份词库、LibIME 拼音词库导入支持，修复搜狗细胞词库与微软自学习词库索引溢出问题。\n\n\
+更早版本（3.1 ~ 1.1）：陆续加入 Rime UserDb、GBoard、微软拼音自学习词库、双拼、Mac 原生拼音 plist、Emoji、简繁转换、灵格斯 ld2、中州韵、自定义编码、五笔/二笔/仓颉/注音、百度 bdict/bcd、QQ qpyd/qcel、搜狗 scel 等格式，以及批量转换、文件夹源、拖拽导入、文件分割与词库合并功能。\n\n\
+各输入法词库的导出方法与详细教程请查看 Wiki：\n{HELP_URL}\n\n\
+问题反馈与功能建议（GitHub Issues）：\nhttps://github.com/studyzy/imewlconverter/issues\n\n\
+联系作者：深蓝 studyzy@163.com\n",
+        format_summary()
+    )
 }
 
 pub fn donate_text() -> String {
-    "很高兴深蓝词库转换这个小工具能够帮助你，同时也感谢您的支持。\n您可以通过小额捐赠的方式支持这款小工具的开发工作。\n通过支付宝捐赠\n支付宝收款账户：曾毅 studyzy@163.com\n也可通过扫码捐赠:".to_string()
+    "很高兴深蓝词库转换这个小工具能够帮助你，同时也感谢您的支持！\n您可以通过扫码或转账进行小额捐赠，支持这款小工具的持续开发与维护。".to_string()
 }
 
-/// 关于对话框文本；版本必须出现在其中，并包含 GPLNC-1.0 法律告示与第三方声明位置。
+/// 关于信息纯文本（供 `Entry::About` 与无头契约测试使用）；图形界面使用 `AboutDialog` 的结构化排版。
 pub fn about_text() -> String {
     format!(
-        "深蓝词库转换\n版本 {}\nCopyright © 2010-2026\n深蓝 http://studyzy.cnblogs.com\n随手写的一个词库转换小工具，支持主流的电脑和手机输入法，希望大家喜欢。\n有问题请联系我：studyzy@163.com\nGitHub: https://github.com/studyzy/imewlconverter\n\nLicense: {LICENSE_NAME}\nCopyright: {COPYRIGHT_LINE}\n{NO_WARRANTY_LINE}\nSlint is used under the Slint Royalty-free 2.0 license (see THIRD_PARTY_NOTICES.md).",
-        display_version()
+        "{APP_NAME}\n版本 {}\n{}\n\n跨平台的输入法词库格式转换工具，支持主流电脑与手机输入法词库互转，内置简繁转换、双拼、编码生成、词条过滤与词频生成。\n\n作者：深蓝（曾毅）\n邮箱：studyzy@163.com\nGitHub: https://github.com/studyzy/imewlconverter\n\nLicense: {LICENSE_NAME}\nCopyright: {COPYRIGHT_LINE}\n{NO_WARRANTY_LINE}\nSlint is used under the Slint Royalty-free 2.0 license (see THIRD_PARTY_NOTICES.md).",
+        display_version(),
+        format_summary()
     )
 }
 

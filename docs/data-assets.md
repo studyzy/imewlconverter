@@ -210,3 +210,9 @@ find . -name '*.cs' -o -name '*.csproj' -o -name '*.sln' -o -name 'Directory.Bui
 
 - `crates/imewl-gui/ui/icons/` 下的 SVG/PNG 格式图标随 `imewl-gui` 编译内嵌，用于下拉列表标示对应输入法词库格式。
 - 这些品牌图标恢复自本仓库历史提交 `ade1f8a` 与 `18ac4a4`（部分矢量图来自公开图标库/品牌公开素材，部分为厂商品牌 PNG），商标与图形权利归各自权利人所有，不按 GPLNC-1.0 重新许可；仓库内无逐项再分发授权文件，再分发范围需 owner 确认。来源与权利说明见该目录 `README.md` 及 `THIRD_PARTY_NOTICES.md` 第 4 节。
+
+## 8. GUI 捐赠收款二维码
+
+- `crates/imewl-gui/ui/alipay-qr.png`（226×226 PNG，12 025 字节）：SHA-256 `4131fab48796c875b92437f9c57f847836f6fc7fa08f4a66842eab47f7fdb277`，逐字节取自本仓库 git 历史 `c92d98a~1:src/IME WL Converter Win/Resources/支付宝收钱码.png`。
+- `crates/imewl-gui/ui/wechat-qr.png`（313×307 PNG，67 193 字节）：SHA-256 `51feeb1ef3ab39f0098bc8e11c377ca68cf15bd59a0e89332c24a634991861d1`，逐字节取自本仓库 git 历史 `c92d98a~1:src/IME WL Converter Win/Resources/微信打赏码.png`。
+- 两者均为作者本人的收款/打赏二维码，随 `imewl-gui` 以 Slint `@image-url` 编译内嵌，用于「帮助 → 捐赠」窗口；支付宝/微信标识权利归对应平台所有，说明见 `THIRD_PARTY_NOTICES.md` 第 3 节。

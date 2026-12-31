@@ -1262,6 +1262,11 @@ fn run_gui() {
     window.set_about_text(about::about_text().into());
     window.set_help_text(about::help_text().into());
     window.set_donate_text(about::donate_text().into());
+    window.set_about_version(about::display_version().into());
+    window.set_format_summary(about::format_summary().into());
+    window.set_license_name(imewl_app::cli::LICENSE_NAME.into());
+    window.set_copyright_text(imewl_app::cli::COPYRIGHT_LINE.into());
+    window.set_legal_note(about::legal_notice_text().into());
     window.show().expect("显示主窗口失败");
     center_window_on_work_area(&window);
     schedule_file_drop(&window, 0);

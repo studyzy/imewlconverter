@@ -97,8 +97,70 @@ fn about_version_matches_cli_version_and_build_injection() {
 fn help_entry_uses_changelog_text() {
     let text = about::help_text();
     assert!(text.contains("版本更新记录"));
-    assert!(text.contains("3.5版"));
+    // 近期版本必须覆盖到 3.8 与 Rust 重构版 4.0，不能停留在 3.5
+    for expected in ["4.0版", "3.8版", "3.7版", "3.6版", "3.5版"] {
+        assert!(text.contains(expected), "帮助更新记录缺少 {expected}");
+    }
+    // 当前技术栈说明不应残留旧的 .NET 运行时要求表述
+    assert!(text.contains("Rust"));
+    assert!(!text.contains("升级.NET到10.0"));
     assert_eq!(Entry::Help.content(), text);
+}
+
+#[test]
+fn format_summary_matches_visible_registry_counts() {
+    let summary = about::format_summary();
+    let import_count = imewl_formats::registry::import_formats().count();
+    let export_count = imewl_formats::registry::export_formats().count();
+    assert_eq!(
+        summary,
+        format!("{import_count} 种格式可导入 · {export_count} 种格式可导出")
+    );
+}
+
+#[test]
+fn donate_dialog_embeds_alipay_and_wechat_qr_images() {
+    let manifest_dir = env!("CARGO_MANIFEST_DIR");
+    for (file, bytes) in [
+        (
+            "ui/alipay-qr.png",
+            &include_bytes!("../ui/alipay-qr.png")[..],
+        ),
+        (
+            "ui/wechat-qr.png",
+            &include_bytes!("../ui/wechat-qr.png")[..],
+        ),
+    ] {
+        assert!(
+            bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
+            "{file} 不是有效 PNG"
+        );
+        assert!(
+            std::path::Path::new(manifest_dir).join(file).is_file(),
+            "缺少二维码文件 {file}"
+        );
+    }
+
+    let dialogs = include_str!("../ui/dialogs.slint");
+    let main_window = include_str!("../ui/main-window.slint");
+    assert!(dialogs.contains("export component DonateDialog"));
+    assert!(dialogs.contains("@image-url(\"alipay-qr.png\")"));
+    assert!(dialogs.contains("@image-url(\"wechat-qr.png\")"));
+    assert!(main_window.contains("if root.donate-visible : DonateDialog"));
+    assert!(
+        !main_window.contains("if root.donate-visible : InfoDialog"),
+        "捐赠窗口不应退化为纯文本 InfoDialog"
+    );
+}
+
+#[test]
+fn help_and_about_dialogs_use_structured_components() {
+    let dialogs = include_str!("../ui/dialogs.slint");
+    let main_window = include_str!("../ui/main-window.slint");
+    assert!(dialogs.contains("export component HelpDialog"));
+    assert!(main_window.contains("if root.help-visible : HelpDialog"));
+    assert!(!main_window.contains("if root.help-visible : InfoDialog"));
+    assert!(main_window.contains("version-text: root.about-version;"));
 }
 
 #[test]
