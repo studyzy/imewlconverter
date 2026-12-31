@@ -372,10 +372,17 @@ jobs:
           ditto -x -k "dist/$ZIP_ARCHIVE" "$ROOT/app"
           APP="$ROOT/app/深蓝词库转换.app"
           PLIST="$APP/Contents/Info.plist"
+          # Apple plist 版本字段要求纯数值（create-app-bundle.sh 会剥离 -prerelease 后缀）：
+          # CFBundleVersion 取数值核心 4 段（如 4.0.0.0），ShortVersionString 取前三段（如 4.0.0）。
+          NUM_CORE="${EXPECTED_VERSION%%-*}"
+          PLIST_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")"
+          PLIST_SHORT="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")"
+          PLIST_MIN="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$PLIST")"
+          echo "Info.plist: CFBundleVersion=$PLIST_BUILD（期望 $NUM_CORE）, ShortVersion=$PLIST_SHORT（期望 $EXPECTED_SHORT）, LSMinimumSystemVersion=$PLIST_MIN（期望 ${{ matrix.min-macos }}）"
           test -x "$APP/Contents/MacOS/imewlconverter-gui"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")" = "$EXPECTED_VERSION"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")" = "$EXPECTED_SHORT"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$PLIST")" = "${{ matrix.min-macos }}"
+          test "$PLIST_BUILD" = "$NUM_CORE"
+          test "$PLIST_SHORT" = "$EXPECTED_SHORT"
+          test "$PLIST_MIN" = "${{ matrix.min-macos }}"
 
           # x64 交叉切片需 Rosetta 才能在本机执行；有 Rosetta 则做运行冒烟，否则校验包结构与版本字段
           CAN_RUN=1
