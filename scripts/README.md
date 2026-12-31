@@ -44,26 +44,26 @@ macOS `.app` 的 `Info.plist` 由 `create-app-bundle.sh` 从 `IMEWL_VERSION` 生
 该规则与 `build/version.rs` 的 `VersionInfo::assembly_version()` / `short_version()` 相同，
 预发布（`-beta.1`）与开发版本（`0.0.0-dev.42.abc1234`）会去掉非数值后缀，
 以满足 Apple 对 plist 版本字段的数值格式要求；二进制内嵌版本仍是完整的 `IMEWL_VERSION`。
-Windows PE 版本资源属于任务 8.4 验证范围，本次打包脚本不实现。
+Windows PE 图标与版本资源由 GUI crate 的 `build.rs` 通过 `winresource` 嵌入（不在打包脚本内实现）；打包脚本负责将构建产物 `imewlconverter-gui.exe` 以 `深蓝词库转换.exe` 名称收入 zip。
 
 ## 产物清单
 
 | target | 压缩包 | 内容 |
 |---|---|---|
-| `*-pc-windows-*` | `imewlconverter-<version>-<target>.zip` | `imewlconverter.exe`、`imewlconverter-gui.exe`、`LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md` |
+| `*-pc-windows-*` | `imewlconverter-<version>-<target>.zip` | `imewlconverter.exe`（CLI）、`深蓝词库转换.exe`（GUI，由构建产物 `imewlconverter-gui.exe` 打包时更名，已嵌入应用 Logo 图标与版本资源，链接为窗口子系统双击不弹控制台）、`LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md` |
 | `*-unknown-linux-*` | `imewlconverter-<version>-<target>.tar.gz` | `imewlconverter`、`imewlconverter-gui`（CLI 压缩包同时含 GUI 二进制）、`LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md` |
 | `*-apple-darwin` | `imewlconverter-<version>-<target>-cli.tar.gz` | `imewlconverter`、`LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md` |
 | `*-apple-darwin` | `imewlconverter-gui-<version>-<target>.zip` | `<app-name>.app`（默认 `深蓝词库转换.app`；`Contents/Resources/` 含 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`） |
-| `*-apple-darwin` | `imewlconverter-gui-<version>-<target>.dmg` | UDZO 压缩 DMG：根目录含 `<app-name>.app` 与 `/Applications` 拖放快捷方式 |
+| `*-apple-darwin` | `imewlconverter-gui-<version>-<target>.dmg` | UDZO 压缩 DMG：根目录含 `<app-name>.app`、`/Applications` 拖放快捷方式与 `首次打开说明.txt`（macOS 去隔离/重签名说明） |
 
 压缩包名含 target，矩阵中 Windows x86/x64/arm64、Linux x64/arm64、macOS x64/arm64 互不冲突，
 workflow 的 `dist/*` 上传与 `release-assets/*.{zip,tar.gz,dmg}` 汇总无需硬编码产物名。
-Windows zip 优先用 `zip` 打包、`unzip` 校验；当环境没有 MSYS `zip`（如部分 Windows Git Bash）时自动
-回退原生 PowerShell `Compress-Archive`（`unzip` 缺失时回退 `Expand-Archive` 解压核对）。
+Windows zip 统一使用原生 PowerShell `Compress-Archive` 打包与 `Expand-Archive` 解压核对（确保 `深蓝词库转换.exe`
+中文条目名带 UTF-8 EFS 标记，在资源管理器中显示正常）；非 Windows 平台优先 `zip`/`unzip`。
 macOS `.app` 的 zip 在 `ditto` 可用时优先用 `ditto -c -k --keepParent` 打包（正确写入 UTF-8 文件名标记），
 并通过 `ditto -x -k` 解压到临时目录核对 `.app` 可执行文件、`Info.plist` 与法律文件（避免 `unzip -Z1` 在
 C locale 下把中文路径转义导致误报缺失）。
-Windows GUI 产物命名对齐 design：`imewlconverter-gui.exe`；CLI 为 `imewlconverter.exe`（其他平台 `imewlconverter`）。
+构建期 GUI 二进制名为 `imewlconverter-gui.exe`（供 CI 测试、L1 委托与无头工具链定位），打包进 Windows zip 时更名为用户友好的 `深蓝词库转换.exe`；CLI 在各平台保持 `imewlconverter.exe`（其他平台 `imewlconverter`）不变。
 
 ## macOS `.app` 脚本
 

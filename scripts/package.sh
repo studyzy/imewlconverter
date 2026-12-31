@@ -17,7 +17,7 @@
 #
 # 产物（每个归档根目录均包含 LICENSE、NOTICE、THIRD_PARTY_NOTICES.md）：
 #   *-pc-windows-*    imewlconverter-<version>-<target>.zip
-#                     （imewlconverter.exe + imewlconverter-gui.exe + 法律文件）
+#                     （imewlconverter.exe + 深蓝词库转换.exe + 法律文件；GUI 打包时更名为中文名）
 #   *-unknown-linux-* imewlconverter-<version>-<target>.tar.gz
 #                     （imewlconverter + imewlconverter-gui + 法律文件）
 #   *-apple-darwin    imewlconverter-<version>-<target>-cli.tar.gz（imewlconverter + 法律文件）
@@ -120,13 +120,20 @@ ps_quote() {
     printf "'%s'" "$(printf '%s' "$1" | sed "s/'/''/g")"
 }
 
-# zip 打包：优先 MSYS/系统 zip；Windows Git Bash 常不带 zip，回退原生 PowerShell Compress-Archive
+# zip 打包：非 Windows 优先系统 zip，Windows 优先 PowerShell Compress-Archive（UTF-8 文件名标记），缺失再回退
 create_zip() {
     local archive="$1" src_dir="$2"; shift 2
-    if command -v zip > /dev/null 2>&1; then
-        (cd "$src_dir" && zip -q -r "$archive" "$@")
-        return
-    fi
+    # Windows（MSYS/Git Bash）统一优先 PowerShell Compress-Archive：.NET 写入 UTF-8 EFS 文件名标记，
+    # 保证 zip 内中文名（深蓝词库转换.exe）在资源管理器/Expand-Archive 解压时不乱码；MSYS zip 不保证该标记。
+    case "$(uname -s)" in
+        MINGW*|MSYS*|CYGWIN*) ;;
+        *)
+            if command -v zip > /dev/null 2>&1; then
+                (cd "$src_dir" && zip -q -r "$archive" "$@")
+                return
+            fi
+            ;;
+    esac
     local ps a s
     ps="$(find_powershell)" || { echo "错误: 未找到 zip 或 PowerShell，无法创建 zip"; exit 1; }
     a="$(ps_quote "$(to_ps_path "$archive")")"
@@ -135,22 +142,28 @@ create_zip() {
         "Compress-Archive -Path (Join-Path $s '*') -DestinationPath $a -Force"
 }
 
-# zip 校验：优先 unzip 列表核对；缺 unzip 时用 PowerShell Expand-Archive 实际解压后核对文件
+# zip 校验：非 Windows 优先 unzip 列表核对；Windows 或缺 unzip 时用 Expand-Archive 实际解压后核对
 verify_zip_entries() {
     local archive="$1"; shift
     local file
-    if command -v unzip > /dev/null 2>&1; then
-        local entries
-        entries="$(unzip -Z1 "$archive")"
-        for file in "$@"; do
-            if ! printf '%s\n' "$entries" | grep -Fxq "$file"; then
-                echo "错误: 归档 $archive 缺少条目 $file"
-                exit 1
+    # Windows 走 PowerShell Expand-Archive 实际解压核对：避免 unzip -Z1 在 C locale 下转义中文条目名
+    case "$(uname -s)" in
+        MINGW*|MSYS*|CYGWIN*) ;;
+        *)
+            if command -v unzip > /dev/null 2>&1; then
+                local entries
+                entries="$(unzip -Z1 "$archive")"
+                for file in "$@"; do
+                    if ! printf '%s\n' "$entries" | grep -Fxq "$file"; then
+                        echo "错误: 归档 $archive 缺少条目 $file"
+                        exit 1
+                    fi
+                done
+                echo "已校验 zip: $(basename "$archive") 包含所需文件"
+                return
             fi
-        done
-        echo "已校验 zip: $(basename "$archive") 包含所需文件"
-        return
-    fi
+            ;;
+    esac
     local ps a v vdir
     ps="$(find_powershell)" || { echo "错误: 未找到 unzip 或 PowerShell，无法校验 zip"; exit 1; }
     vdir="$STAGE/verify-zip-$$"
@@ -186,14 +199,16 @@ case "$TARGET" in
     *-pc-windows-*)
         CLI="imewlconverter.exe"
         GUI="imewlconverter-gui.exe"
+        GUI_PKG="深蓝词库转换.exe"
         require_file "$RELEASE_DIR/$CLI"
         require_file "$RELEASE_DIR/$GUI"
         mkdir -p "$STAGE/bin"
-        cp "$RELEASE_DIR/$CLI" "$RELEASE_DIR/$GUI" "$STAGE/bin/"
+        cp "$RELEASE_DIR/$CLI" "$STAGE/bin/$CLI"
+        cp "$RELEASE_DIR/$GUI" "$STAGE/bin/$GUI_PKG"
         copy_legal_files "$STAGE/bin"
         ARCHIVE="$DIST_DIR/imewlconverter-$VERSION-$TARGET.zip"
-        create_zip "$ARCHIVE" "$STAGE/bin" "$CLI" "$GUI" "${LEGAL_FILES[@]}"
-        verify_zip_entries "$ARCHIVE" "${LEGAL_FILES[@]}"
+        create_zip "$ARCHIVE" "$STAGE/bin" "$CLI" "$GUI_PKG" "${LEGAL_FILES[@]}"
+        verify_zip_entries "$ARCHIVE" "$CLI" "$GUI_PKG" "${LEGAL_FILES[@]}"
         ARCHIVES+=("$ARCHIVE")
         ;;
     *-unknown-linux-*)

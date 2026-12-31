@@ -153,10 +153,39 @@ You may add Your own copyright statement to Your modifications and may provide a
 END OF TERMS AND CONDITIONS
 ```
 
+### 2.1 winresource（Windows 构建期资源嵌入工具，MIT）
+
+`crates/imewl-gui/build.rs` 在构建 Windows GUI 可执行文件时使用 `winresource` crate（`0.1` 系列）
+将 `.ico` 图标与版本信息嵌入 PE 资源。`winresource` 仅在构建期执行，其代码不链接进发布的可执行文件。
+其采用 MIT 许可证，其依赖 `toml`、`version_check` 许可分别为 `MIT OR Apache-2.0` / `MIT/Apache-2.0`，与 GPLNC-1.0 兼容。
+
+- 项目主页：https://github.com/BenjaminRi/winresource
+- 版权归属与 MIT 许可全文：
+
+```text
+Copyright 2016 Max Resch
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the
+following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial
+portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
 ## 3. 仓库自创素材
 
-- `assets/logo.png` 与 `crates/imewl-gui/ui/app-icon.png`：2026-12-28 在仓库内程序化绘制的
-  原创几何标识，未使用第三方图像、字体或商标素材；按 GPLNC-1.0 随项目分发（见 `assets/README.md`）。
+- `assets/logo.png` 与 `crates/imewl-gui/ui/app-icon.png`、`crates/imewl-gui/ui/app-icon.ico`：2026-12-28 在仓库内程序化绘制的
+  原创几何标识（`app-icon.ico` 由 `app-icon.png` 按 16/24/32/48/64/128/256 七档尺寸缩放编码为 PNG 帧组成的 ICO），
+  未使用第三方图像、字体或商标素材；按 GPLNC-1.0 随项目分发（见 `assets/README.md`）。
 - `crates/imewl-gui/ui/alipay-qr.png` 与 `crates/imewl-gui/ui/wechat-qr.png`：作者本人的支付宝收款码与
   微信打赏码图片，逐字节恢复自本仓库自身 git 历史提交 `c92d98a~1` 的
   `src/IME WL Converter Win/Resources/支付宝收钱码.png` 与 `微信打赏码.png`（原 WinForms 捐赠窗体与

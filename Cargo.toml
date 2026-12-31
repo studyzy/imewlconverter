@@ -69,6 +69,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 slint-build = "1"
+winresource = "0.1"
 
 # 测试
 insta = "1"

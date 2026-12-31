@@ -169,3 +169,47 @@ pub fn attach_parent_console() -> bool {
 pub fn attach_parent_console() -> bool {
     true
 }
+
+/// Windows 窗口子系统下若启动方给的标准句柄为 NULL 或 INVALID_HANDLE_VALUE（例如部分 CreateProcess 调用方），
+/// 在 `attach_parent_console` 之后用 `CONIN$`/`CONOUT$` 补齐句柄；已有管道或文件重定向句柄保持不变。
+#[cfg(windows)]
+pub fn fix_missing_console_std_handles() {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::System::Console::{
+        GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, SetStdHandle,
+    };
+
+    for (id, is_input) in [
+        (STD_INPUT_HANDLE, true),
+        (STD_OUTPUT_HANDLE, false),
+        (STD_ERROR_HANDLE, false),
+    ] {
+        // SAFETY: id 为标准句柄常量；仅在句柄为空或 -1 时替换，不触碰有效的管道/文件/控制台句柄。
+        let handle = unsafe { GetStdHandle(id) };
+        let value = handle as isize;
+        if value != 0 && value != -1 {
+            continue;
+        }
+        let opened = if is_input {
+            std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open("CONIN$")
+        } else {
+            std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open("CONOUT$")
+        };
+        if let Ok(file) = opened {
+            let raw = file.as_raw_handle();
+            // SAFETY: file 持有有效句柄，mem::forget 防止 Drop 关闭正交给进程使用的标准句柄。
+            unsafe { SetStdHandle(id, raw as _) };
+            std::mem::forget(file);
+        }
+    }
+}
+
+/// 非 Windows 平台无需补齐句柄。
+#[cfg(not(windows))]
+pub fn fix_missing_console_std_handles() {}

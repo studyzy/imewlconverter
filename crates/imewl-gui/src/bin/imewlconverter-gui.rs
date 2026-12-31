@@ -2,6 +2,8 @@
 // Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
 // Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
 // See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
+// Windows 下按窗口子系统链接：双击只打开 GUI 不弹黑色控制台；带参数时由 AttachConsole 附着父控制台输出。
+#![windows_subsystem = "windows"]
 //! GUI 二进制入口：有参数时委托共享 CLI；无参数进入 Slint 事件循环。
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -270,6 +272,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     match about::launch_mode(args.iter().cloned(), about::attach_parent_console) {
         LaunchMode::Cli => {
+            about::fix_missing_console_std_handles();
             let code = imewl_app::runner::run(|args, progress| {
                 imewl_app::assembly::convert(args, progress)
             });

@@ -74,15 +74,15 @@
 
 ### 发布产物清单
 
-每个压缩包均包含 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`（`.app` 位于 `Contents/Resources/` 内）。GUI 均为 Rust + Slint 原生应用（原 C# WinForms 已被单一 Slint GUI 替代），不依赖 .NET 运行时；macOS 同时提供 `.app` zip 和 `.dmg` 安装镜像（内含 `深蓝词库转换.app` 与 `Applications` 快捷方式）以及独立的 CLI `tar.gz`：
+每个压缩包均包含 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`（`.app` 位于 `Contents/Resources/` 内）。GUI 均为 Rust + Slint 原生应用（原 C# WinForms 已被单一 Slint GUI 替代），不依赖 .NET 运行时；macOS 同时提供 `.app` zip 和 `.dmg` 安装镜像（内含 `深蓝词库转换.app`、`Applications` 快捷方式与 `首次打开说明.txt` 去隔离指南）以及独立的 CLI `tar.gz`：
 
 | 平台与架构 | 产物 |
 |---|---|
-| Windows x86 / x64 / arm64 | `imewlconverter-<版本>-<target>.zip`（含 `imewlconverter.exe` + `imewlconverter-gui.exe`） |
+| Windows x86 / x64 / arm64 | `imewlconverter-<版本>-<target>.zip`（含 `imewlconverter.exe`（CLI）+ `深蓝词库转换.exe`（GUI，带应用图标、窗口子系统双击不弹控制台）） |
 | Linux x64 / arm64 | `imewlconverter-<版本>-<target>.tar.gz`（含 `imewlconverter` + `imewlconverter-gui`） |
 | macOS x64 / arm64 | `imewlconverter-<版本>-<target>-cli.tar.gz`（CLI）<br>`imewlconverter-gui-<版本>-<target>.zip`（`.app` 压缩包）<br>`imewlconverter-gui-<版本>-<target>.dmg`（DMG 安装镜像） |
 
-> 注：macOS 产物目前未做 Apple 开发者证书签名与公证（`.app` 与 CLI 均无 `codesign`/`notarytool` 步骤），Windows exe 也未接 `winresource` PE 版本资源；`workflow_dispatch` 仅用于手动重跑已存在的 tag。
+> 注：macOS 产物目前未做 Apple 开发者证书签名与公证（`.app` 与 CLI 均无 `codesign`/`notarytool` 步骤）；Windows GUI（打包内名 `深蓝词库转换.exe`）已通过 `winresource` 嵌入应用图标与 PE 版本资源，且链接为窗口子系统；`workflow_dispatch` 仅用于手动重跑已存在的 tag。
 
 4. **验证发布**
    - 访问 [GitHub Releases 页面](https://github.com/studyzy/imewlconverter/releases)
@@ -100,7 +100,7 @@
   # 显示 IMEWL_VERSION：正式版如 4.0.0.0，开发版如 0.0.0-dev.1.abc1234
   ```
 
-- **Windows GUI**：查看「关于」对话框；Windows PE 版本资源（`winresource`）尚未接入 `build.rs`，属待接项，当前仅按「关于」对话框与 `--version` 核对版本
+- **Windows GUI**：资源管理器中 `深蓝词库转换.exe` 属性已显示嵌入的 PE 图标与版本信息（由 `winresource` 在 `build.rs` 嵌入），同时可查看「关于」对话框与运行 `--version` 核对版本
 - **macOS GUI**：查看「关于」对话框或 `.app` 内 `Info.plist` 的版本字段
 
 ## 预发布版本（可选）

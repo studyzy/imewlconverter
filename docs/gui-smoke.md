@@ -95,7 +95,7 @@ bash scripts/gui-smoke.sh --display --gui-bin target/debug/imewlconverter-gui
 
 | 平台 | 显示判定 | 产物/会话 | 冒烟注意事项 |
 |---|---|---|---|
-| Windows（Git Bash / MSYS） | 无需 DISPLAY/Wayland，按原生桌面会话处理 | `target/<profile>/imewlconverter-gui.exe`；`.exe` 后缀自动判定；`imewlconverter-gui.exe` 随 `scripts/package.sh` 的 zip 发布 | 带参数委托走 `AttachConsole(ATTACH_PARENT_PROCESS)`（DG-R9.d，仅 W，人工核对）；i686 目标用软件渲染后端（`docs/platform-build-spike.md` §2/§3），可设 `IMEWL_GUI_SMOKE_BACKEND=winit-software`；`rfd` 为原生后端，无需 D-Bus |
+| Windows（Git Bash / MSYS） | 无需 DISPLAY/Wayland，按原生桌面会话处理 | `target/<profile>/imewlconverter-gui.exe`；`.exe` 后缀自动判定；Windows zip 内该 GUI 更名为 `深蓝词库转换.exe` 发布 | 二进制链接为 `windows` 窗口子系统，双击无控制台；带参数委托走 `AttachConsole(ATTACH_PARENT_PROCESS)`；i686 目标运行时回退软件渲染后端，可设 `IMEWL_GUI_SMOKE_BACKEND=winit-software`；`rfd` 为原生后端，无需 D-Bus |
 | macOS | 无需 DISPLAY/Wayland，按 Aqua 会话处理 | `imewlconverter-gui` 二进制 / `.app` bundle（`scripts/create-app-bundle.sh`）；`Info.plist` 版本与 C3 的注入版本同源（8.4） | 无 GNU `timeout`，已用 `run_with_timeout` 规避；x86_64 产物可用 Rosetta 冒烟（`platform-build-spike.md` §2）；`rfd` 走 AppKit 原生对话框 |
 | Linux | **必须** `DISPLAY` 或 `WAYLAND_DISPLAY`；否则整组 SKIP | `target/<profile>/imewlconverter-gui`；随 CLI 打入 tar.gz | `rfd` 默认 xdg-portal（D-Bus）需桌面会话/portal；Slint 走 wayland/x11 后端，无头 CI 可配合 Xvfb 或 `SLINT_BACKEND=testing`/`winit-software` 后加 `--display` 强制（脚本不因后端设置自动跳过 SKIP 判定）；arm64 产物须在 arm64 环境启动冒烟 |
 

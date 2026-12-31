@@ -164,6 +164,44 @@ fn help_and_about_dialogs_use_structured_components() {
 }
 
 #[test]
+fn windows_gui_uses_window_subsystem_and_embeds_logo_and_chinese_name() {
+    let gui_bin_src = include_str!("../src/bin/imewlconverter-gui.rs");
+    assert!(
+        gui_bin_src.contains("#![windows_subsystem = \"windows\"]"),
+        "Windows GUI 二进制必须链接为窗口子系统，双击不应弹出控制台"
+    );
+    assert!(
+        gui_bin_src.contains("about::fix_missing_console_std_handles();"),
+        "CLI 委托分支应在运行前补齐缺失的控制台句柄"
+    );
+
+    let ico = include_bytes!("../ui/app-icon.ico");
+    assert!(ico.len() > 1024, "app-icon.ico 尺寸异常");
+    assert_eq!(
+        &ico[0..4],
+        b"\x00\x00\x01\x00",
+        "app-icon.ico 不是有效 ICO 头"
+    );
+    let count = u16::from_le_bytes([ico[4], ico[5]]);
+    assert!(
+        count >= 3,
+        "app-icon.ico 应包含多个尺寸图标，实际 {count} 个"
+    );
+
+    let build_rs = include_str!("../build.rs");
+    assert!(build_rs.contains("winresource::WindowsResource"));
+    assert!(build_rs.contains("app-icon.ico"));
+
+    let package_sh = include_str!("../../../scripts/package.sh");
+    assert!(
+        package_sh.contains("GUI_PKG=\"深蓝词库转换.exe\"")
+            && package_sh.contains("$STAGE/bin/$GUI_PKG"),
+        "package.sh 应在 Windows zip 内将 GUI 命名为 深蓝词库转换.exe"
+    );
+    assert!(package_sh.contains("$STAGE/bin/$CLI"));
+}
+
+#[test]
 fn gui_binary_delegates_cli_version_and_exit_code() {
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_imewlconverter-gui"))
         .arg("--version")

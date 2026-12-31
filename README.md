@@ -162,17 +162,17 @@ PC 端：
 
 ### GUI 程序的命令行模式
 
-`imewlconverter-gui` 支持双模式：
+GUI 程序支持双模式（开发构建产物为 `imewlconverter-gui`，Windows 发布 zip 内名为 `深蓝词库转换.exe`）：
 
-- **双击运行**（无参数）：打开 Slint 图形界面
+- **双击运行**（无参数）：以窗口子系统直接打开 Slint 图形界面，**不会弹出黑色控制台窗口**
 - **带参数运行**：委托 `imewl-app` 的 CLI 运行器，输出与退出码和 `imewlconverter` 一致
 
 ```bat
-imewlconverter-gui.exe --help
-imewlconverter-gui.exe -i scel -o qqpy -O output.txt input.scel
+深蓝词库转换.exe --help
+深蓝词库转换.exe -i scel -o qqpy -O output.txt input.scel
 ```
 
-> 注意：Windows 下 GUI 程序为窗口子系统，输出通过附着父控制台（AttachConsole）实现。交互式命令行（cmd、PowerShell、Windows Terminal）下输出可见，但**不支持输出重定向和管道**（`imewlconverter-gui.exe --help > help.txt` 会得到空文件）。需要重定向/管道/脚本调用的场景请使用 `imewlconverter.exe`。
+> 注意：Windows 下 GUI 程序链接为窗口子系统。带参数时通过 `AttachConsole` 附着父控制台输出，管道与文件重定向（如 `深蓝词库转换.exe --help > help.txt`）同样可用；不过在 cmd/PowerShell 交互式终端中 Windows 不会阻塞等待 GUI 子系统进程结束，提示符可能先于输出出现，因此脚本、批处理与自动化场景仍推荐使用原生控制台程序 `imewlconverter.exe`。
 
 ### 基本语法
 

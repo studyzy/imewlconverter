@@ -197,7 +197,7 @@ jobs:
           [ "$CLI_VER" = "$EXPECTED_VERSION" ] || { echo "解压后 CLI 版本 '$CLI_VER' != 期望 '$EXPECTED_VERSION'"; exit 1; }
           IMEWL_VERSION="$EXPECTED_VERSION" NO_COLOR=1 bash scripts/gui-smoke.sh \
             --release --skip-build --no-tests \
-            --gui-bin "$UNPACK_DIR/imewlconverter-gui.exe" \
+            --gui-bin "$UNPACK_DIR/深蓝词库转换.exe" \
             --cli-bin "$UNPACK_DIR/imewlconverter.exe"
 
       - name: Upload package
