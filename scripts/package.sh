@@ -256,9 +256,29 @@ case "$TARGET" in
         fi
         ARCHIVES+=("$GUI_ARCHIVE")
 
-        # 生成 DMG（含 .app 与 Applications 拖放快捷方式），并实际挂载核对内容
+        # 生成 DMG（含 .app、Applications 拖放快捷方式与首次打开说明），并实际挂载核对内容
         require_cmd hdiutil
         ln -sfn /Applications "$STAGE/app/Applications"
+        FIRST_OPEN_GUIDE="首次打开说明.txt"
+        cat > "$STAGE/app/$FIRST_OPEN_GUIDE" <<EOF
+深蓝词库转换 — macOS 首次打开说明
+
+本应用未使用 Apple 开发者证书签名/公证，从浏览器或聊天工具下载后可能提示“无法打开”或“已损坏”。
+
+解决方法（推荐）：
+1. 将「$APP_NAME.app」拖入「应用程序」（Applications）文件夹。
+2. 打开「终端」（Terminal），执行以下命令去除隔离属性并打开：
+
+   xattr -cr "/Applications/$APP_NAME.app"
+   open "/Applications/$APP_NAME.app"
+
+如仍提示签名问题，可再执行一次 ad-hoc 重签名后打开：
+
+   codesign --force --deep --sign - "/Applications/$APP_NAME.app"
+   open "/Applications/$APP_NAME.app"
+
+提示：xattr -cr 会清除整个应用的扩展属性（含隔离标记），请只对从本仓库官方 Release 下载的应用执行。
+EOF
         DMG_ARCHIVE="$DIST_DIR/imewlconverter-gui-$VERSION-$TARGET.dmg"
         hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE/app" -ov -format UDZO "$DMG_ARCHIVE"
         MOUNT_DIR="$(mktemp -d)"
@@ -269,6 +289,7 @@ case "$TARGET" in
         fi
         DMG_OK=1
         [ -d "$MOUNT_DIR/$APP_NAME.app" ] || DMG_OK=0
+        [ -f "$MOUNT_DIR/$FIRST_OPEN_GUIDE" ] || DMG_OK=0
         for file in "${APP_LEGAL_FILES[@]}"; do
             [ -f "$MOUNT_DIR/$file" ] || DMG_OK=0
         done
