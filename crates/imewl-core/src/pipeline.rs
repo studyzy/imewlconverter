@@ -12,6 +12,8 @@
 //! 导出统一以完整字节为边界：非目录型格式先拿到 [`ExportOutcome::bytes`] 再原子写文件，
 //! 流式导出直接把同一份字节放进结果，故文件输出与流输出字节一致且失败不留半截输出。
 
+use std::cmp::Reverse;
+use std::collections::{HashMap, hash_map::Entry};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -24,8 +26,8 @@ use crate::code_generation::{CodeGenerationService, remove_empty_code_entries};
 use crate::error::{CliError, ConversionError, CoreError, ErrorCode, Result};
 use crate::filters::FilterPipeline;
 use crate::formats::{ExportOutcome, FormatExporter, FormatImporter, ImportOutcome};
-use crate::model::{SortType, WordEntry};
-use crate::options::{ConversionOptions, ExportOptions, FilterConfig, ImportOptions};
+use crate::model::{CodeType, SortType, WordEntry};
+use crate::options::{ConversionOptions, DedupMode, ExportOptions, FilterConfig, ImportOptions};
 use crate::request::{ConversionRequest, ConversionResult, OutputInfo};
 use crate::shuangpin::ShuangpinConverter;
 use crate::word_rank::{RankGenerator, generate_ranks};
@@ -225,9 +227,18 @@ impl<'a> EntryStageService<'a> {
         ctx.report(PipelineStage::Shuangpin, entries.len());
         ctx.check_cancel()?;
 
-        let entries = remove_empty_code_entries(entries);
+        let mut entries = if self.options.export.target_code_type == CodeType::NoCode {
+            entries
+        } else {
+            remove_empty_code_entries(entries)
+        };
         ctx.report(PipelineStage::RemoveEmpty, entries.len());
         ctx.check_cancel()?;
+
+        if let Some(mode) = self.options.dedup {
+            deduplicate(&mut entries, mode);
+            ctx.check_cancel()?;
+        }
 
         Ok(StageOutcome {
             entries,
@@ -236,27 +247,46 @@ impl<'a> EntryStageService<'a> {
     }
 }
 
+/// Keep the first position of each key and the highest-ranked entry, preferring the first on ties.
+fn deduplicate(entries: &mut Vec<WordEntry>, mode: DedupMode) {
+    let mut positions = HashMap::new();
+    let mut kept = 0;
+    for i in 0..entries.len() {
+        let entry = &entries[i];
+        let code = match mode {
+            DedupMode::Word => None,
+            DedupMode::WordCode => entry.primary_code(),
+        };
+        match positions.entry((entry.word.clone(), code)) {
+            Entry::Vacant(slot) => {
+                slot.insert(kept);
+                entries.swap(i, kept);
+                kept += 1;
+            }
+            Entry::Occupied(slot) => {
+                let previous = *slot.get();
+                if entry.rank > entries[previous].rank {
+                    entries.swap(i, previous);
+                }
+            }
+        }
+    }
+    entries.truncate(kept);
+}
+
 /// 按 `ExportOptions` 的输出排序策略原地稳定排序（在词条阶段之后、导出之前）。
 pub fn sort_entries(entries: &mut [WordEntry], sort_type: SortType, descending: bool) {
-    if sort_type == SortType::Default {
-        return;
+    // Joining the code segments allocates a string, so compute it only once per entry.
+    let code = |entry: &WordEntry| entry.primary_code().unwrap_or_default();
+    match (sort_type, descending) {
+        (SortType::Default, _) => {}
+        (SortType::ByWord, false) => entries.sort_by(|a, b| a.word.cmp(&b.word)),
+        (SortType::ByWord, true) => entries.sort_by(|a, b| b.word.cmp(&a.word)),
+        (SortType::ByCode, false) => entries.sort_by_cached_key(code),
+        (SortType::ByCode, true) => entries.sort_by_cached_key(|e| Reverse(code(e))),
+        (SortType::ByRank, false) => entries.sort_by_key(|e| e.rank),
+        (SortType::ByRank, true) => entries.sort_by_key(|e| Reverse(e.rank)),
     }
-    entries.sort_by(|a, b| {
-        let ordering = match sort_type {
-            SortType::ByWord => a.word.cmp(&b.word),
-            SortType::ByCode => a
-                .primary_code()
-                .unwrap_or_default()
-                .cmp(&b.primary_code().unwrap_or_default()),
-            SortType::ByRank => a.rank.cmp(&b.rank),
-            SortType::Default => std::cmp::Ordering::Equal,
-        };
-        if descending {
-            ordering.reverse()
-        } else {
-            ordering
-        }
-    });
 }
 
 /// 异步转换管道：由 app 层装配格式实现后调用 [`Self::execute`]。

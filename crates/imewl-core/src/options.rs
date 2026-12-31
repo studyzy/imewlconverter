@@ -166,6 +166,14 @@ impl Default for CodeGenerationOptions {
     }
 }
 
+/// Key used to identify duplicates after code generation and shuangpin conversion.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DedupMode {
+    Word,
+    WordCode,
+}
+
 /// 整条转换管道的选项。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConversionOptions {
@@ -175,4 +183,6 @@ pub struct ConversionOptions {
     pub chinese_conversion: ChineseConversionMode,
     /// 双拼方案名（Shuangpin.txt 表头名）；None/空/"全拼" 表示不转换，在编码生成之后执行。
     pub shuangpin_scheme: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dedup: Option<DedupMode>,
 }

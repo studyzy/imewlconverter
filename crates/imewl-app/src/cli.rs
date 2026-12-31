@@ -77,6 +77,23 @@ pub struct CliArgs {
         help = "过滤条件 (例如: \"len:1-100|rm:eng|rm:num\")"
     )]
     pub filter: Option<String>,
+    /// Deduplication key. Require '=' so a bare flag never consumes an input path.
+    #[arg(
+        long,
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "auto",
+        value_name = "mode",
+        help = "导出前按词语 word 或词语和编码 word-code 去重，保留最高词频"
+    )]
+    pub dedup: Option<String>,
+    /// Sort key and direction.
+    #[arg(
+        long,
+        value_name = "key[:asc|desc]",
+        help = "按词语 word、编码 code 或词频 rank 排序，默认升序"
+    )]
+    pub sort: Option<String>,
     /// `self` 自定义格式配置。
     #[arg(
         short = 'F',

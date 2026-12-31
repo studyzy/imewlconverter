@@ -5,7 +5,7 @@
 //! 行式格式：Rime/Wanxiang（YAML 子集）、Rime UserDb、Gboard 文本、libime 文本。
 
 use imewl_core::error::Result;
-use imewl_core::model::{CodeType, WordCode, WordEntry};
+use imewl_core::model::{CodeType, SortType, WordCode, WordEntry};
 use imewl_core::options::{ExportOptions, ImportOptions};
 
 use crate::special_formats::{decode_text, sort_by_rank_descending, utf8_bytes};
@@ -317,11 +317,12 @@ fn outcome(entry_count: usize, text: &str, bom: bool) -> Result<ExportResult> {
 }
 
 /// 生成 `word\tcode\trank` 行；code 用空格连接各音节。
-fn yaml_entry_lines(entries: &[WordEntry]) -> (usize, String) {
-    let sorted = sort_by_rank_descending(entries);
+fn yaml_entry_lines(entries: &[WordEntry], options: &ExportOptions) -> (usize, String) {
+    // An explicit order has already been applied by the conversion pipeline.
+    let sorted = (options.sort_type == SortType::Default).then(|| sort_by_rank_descending(entries));
     let mut text = String::new();
     let mut count = 0usize;
-    for entry in &sorted {
+    for entry in sorted.as_deref().unwrap_or(entries) {
         let code = entry
             .code
             .as_ref()
@@ -341,8 +342,8 @@ fn yaml_entry_lines(entries: &[WordEntry]) -> (usize, String) {
     (count, text)
 }
 
-pub fn export_rime(entries: &[WordEntry], _options: &ExportOptions) -> Result<ExportResult> {
-    let (count, text) = yaml_entry_lines(entries);
+pub fn export_rime(entries: &[WordEntry], options: &ExportOptions) -> Result<ExportResult> {
+    let (count, text) = yaml_entry_lines(entries, options);
     outcome(count, &text, false)
 }
 
@@ -357,8 +358,8 @@ const WANXIANG_HEADER: &str = concat!(
     "..."
 );
 
-pub fn export_wanxiang(entries: &[WordEntry], _options: &ExportOptions) -> Result<ExportResult> {
-    let (count, body) = yaml_entry_lines(entries);
+pub fn export_wanxiang(entries: &[WordEntry], options: &ExportOptions) -> Result<ExportResult> {
+    let (count, body) = yaml_entry_lines(entries, options);
     let mut text = String::from(WANXIANG_HEADER);
     text.push('\n');
     text.push_str(&body);
