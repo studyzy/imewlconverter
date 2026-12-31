@@ -205,6 +205,52 @@ fi
 assert_exit "--shuangpin 与非拼音编码类型冲突退出码 1" 1 \
     CLI -i self -o self -F "213',nyyy" -t wubi --shuangpin xiaohe -O "${TMP_DIR}/x.txt" "${SP_INPUT}"
 
+# 11. Deduplication and stable sorting across input files.
+FIRST="${TMP_DIR}/first.txt"
+SECOND="${TMP_DIR}/second.txt"
+SORTED="${TMP_DIR}/sorted.txt"
+EXPECTED="${TMP_DIR}/expected.txt"
+printf '行\txing\t3\n甲\tjia\t11\n行\thang\t9\n' > "${FIRST}"
+printf '行\txing\t9\n型\txing\t9\n行\thang\t2\n' > "${SECOND}"
+assert_exit "默认合并导出 Rime" 0 \
+    CLI -i rime -o rime -O "${SORTED}" "${FIRST}" "${SECOND}"
+printf '甲\tjia\t11\n行\thang\t9\n行\txing\t9\n型\txing\t9\n行\txing\t3\n行\thang\t2\n' > "${EXPECTED}"
+assert_exit "未指定选项时保留重复项和 Rime 默认的词频降序" 0 cmp "${EXPECTED}" "${SORTED}"
+
+assert_exit "单独指定 --sort" 0 \
+    CLI -i rime -o rime -O "${SORTED}" --sort rank:asc "${FIRST}" "${SECOND}"
+printf '行\thang\t2\n行\txing\t3\n行\thang\t9\n行\txing\t9\n型\txing\t9\n甲\tjia\t11\n' > "${EXPECTED}"
+assert_exit "只排序时保留重复项" 0 cmp "${EXPECTED}" "${SORTED}"
+
+assert_exit "--dedup 后按主编码排序" 0 \
+    CLI -i rime -o rime -O "${SORTED}" --sort code --dedup "${FIRST}" "${SECOND}"
+printf '行\thang\t9\n甲\tjia\t11\n行\txing\t9\n型\txing\t9\n' > "${EXPECTED}"
+assert_exit "跨文件取最高词频，保留同词异码和同码异词，Rime 尊重指定顺序" 0 cmp "${EXPECTED}" "${SORTED}"
+
+assert_exit "--dedup=word 后按词频降序排列" 0 \
+    CLI -i rime -o self -O "${SORTED}" --dedup=word --sort rank:desc "${FIRST}" "${SECOND}"
+printf '甲,jia,11\n行,hang,9\n型,xing,9\n' > "${EXPECTED}"
+assert_exit "同词同频保留先出现的读音，同频排序稳定" 0 cmp "${EXPECTED}" "${SORTED}"
+
+printf '略\tlve\t3\n略\tlue\t8\n' > "${FIRST}"
+assert_exit "--dedup=word-code 在双拼转换后去重" 0 \
+    CLI -i rime -o rime -O "${SORTED}" --dedup=word-code --shuangpin xiaohe "${FIRST}"
+printf '略\tlt\t8\n' > "${EXPECTED}"
+assert_exit "不同全拼转为相同双拼后只保留一条" 0 cmp "${EXPECTED}" "${SORTED}"
+
+printf '甲\n乙\n甲\n丙\n' > "${FIRST}"
+assert_exit "纯词表去重排序" 0 \
+    CLI -i word -o word -O "${SORTED}" --dedup --sort word:asc "${FIRST}"
+printf '丙\r\n乙\r\n甲\r\n' > "${EXPECTED}"
+assert_exit "无编码词条按词语去重排序" 0 cmp "${EXPECTED}" "${SORTED}"
+
+for option in --dedup=bogus --sort=bogus --sort=rank:bogus; do
+    assert_exit "${option} 退出码 1" 1 \
+        CLI -i word -o word -O "${SORTED}" "${option}" "${FIRST}"
+    JSON_ERR="$(CLI --json -i word -o word -O "${SORTED}" "${option}" "${FIRST}" 2>/dev/null)"
+    assert_exit "${option} 返回 invalid-spec" 0 grep -Fq '"code": "invalid-spec"' <<< "${JSON_ERR}"
+done
+
 rm -rf "${TMP_DIR}"
 
 echo ""

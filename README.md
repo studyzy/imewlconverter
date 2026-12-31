@@ -281,6 +281,16 @@ imewlconverter -i sgpy -o bcd -O output.bcd input.txt
 imewlconverter -i scel -o ggpy -O output.txt file1.scel file2.scel file3.scel
 ```
 
+**合并多个词库，全局去重后按词频降序导出**
+
+```bash
+imewlconverter -i scel -o rime --dedup --sort rank:desc -O output.yaml file1.scel file2.scel
+```
+
+- `--dedup` 默认按词语和转换后的主编码去重，保留同词异码。纯词表（如 `word`）自动按词语去重。可用 `--dedup=word` 或 `--dedup=word-code` 指定规则。重复项保留词频最高的一条，同频取最早出现的一条，位置以该组首次出现为准。
+- `--sort` 可按词语（`word`，Unicode 顺序）、主编码（`code`）或词频（`rank`）排序。默认升序（`:asc`），加 `:desc` 降序。排序值相同的词条保持原有顺序。需要分组或索引的格式仍按格式要求组织数据。
+- 两项可单独使用。合并输出时跨输入文件处理，输出到目录时每个文件独立处理。未指定时不去重，沿用目标格式的默认顺序。
+
 **批量转换到目录**（输出目录以 `/` 结尾）：
 
 ```bash

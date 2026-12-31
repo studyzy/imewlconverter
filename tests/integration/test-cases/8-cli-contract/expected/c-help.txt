@@ -19,6 +19,11 @@ Options:
                                            rm:num       - 移除包含数字的词条
                                            rm:space     - 移除包含空格的词条
                                            rm:pun       - 移除包含标点的词条
+  --dedup[=mode]                         去重并保留最高词频，同频取首条。合并时跨文件去重，分文件输出时各自去重
+                                           auto（默认）按词语和主编码去重，纯词表按词语去重
+                                           word 只看词语，word-code 同时比较词语和主编码
+  --sort <key[:asc|desc]>                按词语 word、主编码 code 或词频 rank 稳定排序，默认升序
+                                           例如 --sort rank:desc 按词频降序。省略 --sort 时沿用格式默认顺序
   -F, --custom-format <custom-format>    自定义格式配置 (用于 self 格式)
                                            格式: <顺序><拼音分隔符><字段分隔符><位置><显示>
                                            示例: "213 ,nyyy" = 词语,拼音(空格分隔),词频

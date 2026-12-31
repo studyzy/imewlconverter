@@ -94,7 +94,7 @@
 
 | SHA-256 | 路径 |
 |---|---|
-| `4cd80cf71efb2847e97a0144b6cd1999fbd5e073c8c73fb4e41167b53b4f8c59` | `tests/integration/cli-baseline.sh` |
+| `bc002378ee9a1ef5403d019ef20a3d92d458d048c15e066c6eb6f3a80632edcd` | `tests/integration/cli-baseline.sh` |
 | `2a8663f564abe538e108d6c15abf56bda12e2772cf938866c042499a5a43a3fd` | `tests/integration/docs/adding-tests.md` |
 | `792524b87eb15fe03c833bbc1e5bda0e6c31b8c09c17b14f71b5c5274f282f6b` | `tests/integration/.gitignore` |
 | `300309fbdde0359726ea8466b09bd83263a8e4e8bd7084c319c67cc8123a5c2f` | `tests/integration/lib/color-output.sh` |

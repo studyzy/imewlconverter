@@ -11,7 +11,9 @@ use std::path::{Path, PathBuf};
 
 use imewl_core::error::{CliError, ErrorCode};
 use imewl_core::model::{ChineseConversionMode, CodeType, ExistingDataMode, SortType};
-use imewl_core::options::{CodeGenerationOptions, ConversionOptions, ExportOptions, ImportOptions};
+use imewl_core::options::{
+    CodeGenerationOptions, ConversionOptions, DedupMode, ExportOptions, ImportOptions,
+};
 use imewl_core::request::ConversionRequest;
 use imewl_formats::registry;
 
@@ -75,6 +77,8 @@ pub struct RequestParams {
     /// `<input-files>...` 位置参数。
     pub input_files: Vec<String>,
     pub filter: Option<String>,
+    pub dedup: Option<String>,
+    pub sort: Option<String>,
     pub custom_format: Option<String>,
     pub code_type: Option<String>,
     pub code_file: Option<String>,
@@ -158,7 +162,13 @@ impl ConversionRequestFactory {
         let input_format = required(params.input_format.as_deref(), "--input-format")?;
         let output_format = required(params.output_format.as_deref(), "--output-format")?;
         let filter = parse_filter_spec(params.filter.as_deref())?;
+        let (sort_type, sort_descending) = parse_sort(params.sort.as_deref())?;
         let custom_format = parse_custom_format(params.custom_format.as_deref())?;
+        let dedup = parse_dedup(
+            params.dedup.as_deref(),
+            &output_format,
+            custom_format.as_ref(),
+        )?;
         let shuangpin_scheme = normalize_shuangpin(params.shuangpin.as_deref())?;
         let rank_generator = parse_rank_generator(params.rank_generator.as_deref())?;
         let llm = llm_config(params);
@@ -225,8 +235,8 @@ impl ConversionRequestFactory {
             export: ExportOptions {
                 target_code_type,
                 encoding_name: None,
-                sort_type: SortType::Default,
-                sort_descending: false,
+                sort_type,
+                sort_descending,
                 dictionary_id: params.dict_id.clone(),
                 dictionary_name: params.dict_name.clone(),
                 dictionary_category: params.dict_category.clone(),
@@ -244,6 +254,7 @@ impl ConversionRequestFactory {
             },
             chinese_conversion: ChineseConversionMode::None,
             shuangpin_scheme,
+            dedup,
         };
 
         Ok(FactoryOutput {
@@ -253,6 +264,55 @@ impl ConversionRequestFactory {
             custom_format,
         })
     }
+}
+
+fn parse_dedup(
+    spec: Option<&str>,
+    output_format: &str,
+    custom_format: Option<&CustomFormatSpec>,
+) -> Result<Option<DedupMode>, CliError> {
+    let Some(spec) = spec else {
+        return Ok(None);
+    };
+    let omits_code = matches!(output_format, "word" | "ifly" | "qqpye" | "bdsje")
+        || (output_format == "self" && custom_format.is_some_and(|s| !s.show_pinyin));
+    match spec.trim().to_ascii_lowercase().as_str() {
+        "auto" if omits_code => Ok(Some(DedupMode::Word)),
+        "auto" | "word-code" => Ok(Some(DedupMode::WordCode)),
+        "word" => Ok(Some(DedupMode::Word)),
+        _ => Err(CliError::with_target(
+            ErrorCode::InvalidSpec,
+            "--dedup",
+            format!("无效的去重方式 \"{spec}\"，请使用 auto、word 或 word-code"),
+        )),
+    }
+}
+
+fn parse_sort(spec: Option<&str>) -> Result<(SortType, bool), CliError> {
+    let Some(spec) = spec else {
+        return Ok((SortType::Default, false));
+    };
+    let invalid = || {
+        CliError::with_target(
+            ErrorCode::InvalidSpec,
+            "--sort",
+            format!("无效的排序规则 \"{spec}\"，请使用 word、code 或 rank，可加 :asc 或 :desc"),
+        )
+    };
+    let rule = spec.trim().to_ascii_lowercase();
+    let (key, direction) = rule.split_once(':').unwrap_or((&rule, "asc"));
+    let sort_type = match key {
+        "word" => SortType::ByWord,
+        "code" => SortType::ByCode,
+        "rank" => SortType::ByRank,
+        _ => return Err(invalid()),
+    };
+    let descending = match direction {
+        "asc" => false,
+        "desc" => true,
+        _ => return Err(invalid()),
+    };
+    Ok((sort_type, descending))
 }
 
 fn required(value: Option<&str>, option: &str) -> Result<String, CliError> {

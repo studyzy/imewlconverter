@@ -128,6 +128,8 @@ fn request_params(args: &CliArgs) -> RequestParams {
         output: args.output.clone(),
         input_files: args.input_files.clone(),
         filter: args.filter.clone(),
+        dedup: args.dedup.clone(),
+        sort: args.sort.clone(),
         custom_format: args.custom_format.clone(),
         code_type: args.code_type.clone(),
         code_file: args.code_file.clone(),
