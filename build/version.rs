@@ -12,6 +12,7 @@
 //! [`VersionInfo::assembly_version`] 与 [`VersionInfo::short_version`]，与 `IMEWL_VERSION` 同源。
 
 use std::cmp::Ordering;
+use std::path::PathBuf;
 use std::process::Command;
 
 /// git 探测结果：字段均来自 `git` 命令原始输出，可直接在测试中注入。
@@ -366,9 +367,46 @@ pub fn release_tag_from_env() -> Option<String> {
     None
 }
 
+/// 生成 `cargo:rerun-if-*` 指令（纯函数，便于单测断言）。
+///
+/// Cargo 在 build script 未输出任何 `rerun-if-*` 时默认只监听本 crate 目录；跨 commit / 跨 tag
+/// 且未改动本 crate 源码时不会重跑，且 `build.rs` 内读取 `std::env::var` 的环境变量也不被 Cargo 追踪。
+/// 显式监听 HEAD 引用、reflog、packed-refs、tags 目录与 Release tag 环境变量，避免缓存出旧版本号。
+fn rerun_directives(git_dir: Option<&str>, git_common_dir: Option<&str>) -> Vec<String> {
+    let mut lines = vec![
+        "cargo:rerun-if-env-changed=IMEWL_RELEASE_TAG".to_string(),
+        "cargo:rerun-if-env-changed=GITHUB_REF_TYPE".to_string(),
+        "cargo:rerun-if-env-changed=GITHUB_REF_NAME".to_string(),
+    ];
+    if let Some(dir) = git_dir {
+        let dir = PathBuf::from(dir);
+        for rel in ["HEAD", "logs/HEAD"] {
+            lines.push(format!(
+                "cargo:rerun-if-changed={}",
+                dir.join(rel).display()
+            ));
+        }
+    }
+    if let Some(dir) = git_common_dir {
+        let dir = PathBuf::from(dir);
+        for rel in ["packed-refs", "refs/tags"] {
+            lines.push(format!(
+                "cargo:rerun-if-changed={}",
+                dir.join(rel).display()
+            ));
+        }
+    }
+    lines
+}
+
 /// 各 crate `build.rs` 的唯一入口。
 pub fn run() -> VersionInfo {
     let info = compute_version(&probe_git(), release_tag_from_env().as_deref());
+    let git_dir = git_output(&["rev-parse", "--absolute-git-dir"]);
+    let git_common_dir = git_output(&["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+    for line in rerun_directives(git_dir.as_deref(), git_common_dir.as_deref()) {
+        println!("{line}");
+    }
     emit(&info);
     info
 }
@@ -605,5 +643,30 @@ mod tests {
         ] {
             assert!(parse_tag(tag).is_none(), "应判为非法: {tag}");
         }
+    }
+
+    #[test]
+    fn rerun_directives_cover_release_env_and_git_refs() {
+        let lines = rerun_directives(Some("/repo/.git"), Some("/repo/.git"));
+        assert!(lines.contains(&"cargo:rerun-if-env-changed=IMEWL_RELEASE_TAG".to_string()));
+        assert!(lines.contains(&"cargo:rerun-if-env-changed=GITHUB_REF_TYPE".to_string()));
+        assert!(lines.contains(&"cargo:rerun-if-env-changed=GITHUB_REF_NAME".to_string()));
+        for rel in ["HEAD", "logs/HEAD", "packed-refs", "refs/tags"] {
+            let expected = format!(
+                "cargo:rerun-if-changed={}",
+                PathBuf::from("/repo/.git").join(rel).display()
+            );
+            assert!(
+                lines.contains(&expected),
+                "缺少重跑路径 {expected}: {lines:?}"
+            );
+        }
+
+        let no_git = rerun_directives(None, None);
+        assert!(
+            no_git
+                .iter()
+                .all(|l| l.starts_with("cargo:rerun-if-env-changed="))
+        );
     }
 }

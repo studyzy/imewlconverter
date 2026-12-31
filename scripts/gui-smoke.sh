@@ -15,9 +15,9 @@
 #   [无头] C3  版本一致性：构建注入版本 / GUI --version / CLI --version
 #   [无头] C4  Slint 状态模型与 UI 桥接的无头/可注入检查（cargo test -p imewl-gui）
 #   [显示] C5  无参数启动：进入 Slint 事件循环（DG-R9.c）
-#   [显示] C6  带参数分流：不进入事件循环、退出码与 CLI 一致（DG-R9.a/c）
-#   [显示] C7  命令行委托：--version/--help/--list-formats 的 stdout/stderr/
-#              退出码与独立 imewlconverter 二进制逐字节一致（DG-R9.b）
+#   [分流] C6  带参数分流：不进入事件循环、退出码与 CLI 一致（DG-R9.a/c，无需显示环境）
+#   [分流] C7  命令行委托：--version/--help/--list-formats 的 stdout/stderr/
+#              退出码与独立 imewlconverter 二进制逐字节一致（DG-R9.b，无需显示环境）
 #
 # 不覆盖（明确标注，由人工清单核对）：
 #   主窗口控件、格式下拉展示、文件/保存对话框、拖放、配置对话框、进度/取消、
@@ -25,10 +25,11 @@
 #   见 docs/gui-checklist.md 的「人工 + 冒烟脚本」条目与 36 个锚点。
 #   本脚本对主窗口只做无头状态模型检查，不实例化窗口、不发送真实鼠标键盘。
 #
-# 无显示环境策略：Linux 上若 DISPLAY 与 WAYLAND_DISPLAY 均未设置，所有 [显示]
-#   检查整组 SKIP 并打印明确原因，绝不把 SKIP 记为 PASS；退出码 0 仅表示
-#   「无 FAIL」，不代表 GUI 冒烟已通过。Windows/macOS 使用原生桌面会话，
-#   不需要 DISPLAY/Wayland；CI 无虚拟显示时可用 --headless 强制 SKIP。
+# 无显示环境策略：Linux 上若 DISPLAY 与 WAYLAND_DISPLAY 均未设置，[显示] C5 无参数
+#   窗口启动检查 SKIP 并打印明确原因，绝不把 SKIP 记为 PASS；C6/C7 命令行委托冒烟
+#   不实例化窗口，在无显示环境照常执行。退出码 0 仅表示「无 FAIL」。
+#   Windows/macOS 默认按原生桌面会话处理，不需要 DISPLAY/Wayland；CI 若确认
+#   会话不可创建窗口，可用 --headless 强制跳过 C5（C6/C7 仍会执行）。
 #
 # 用法：
 #   bash scripts/gui-smoke.sh [选项]
@@ -40,7 +41,7 @@
 #   --no-tests        跳过 C4 的 cargo test -p imewl-gui
 #   --gui-bin <path>  指定 GUI 二进制路径（覆盖默认查找路径）
 #   --cli-bin <path>  指定 CLI 二进制路径（覆盖默认查找路径）
-#   --timeout <sec>   [显示] 检查的单次进程超时秒数（默认 8）
+#   --timeout <sec>   子进程单次运行超时秒数（默认 8，作用于 C3/C5/C6/C7）
 #   --headless        强制按「无显示环境」处理（[显示] 检查全部 SKIP）
 #   --display         强制按「有显示环境」处理（例如 Xvfb / 软件渲染后端）
 #   -h, --help        显示本帮助
@@ -53,11 +54,11 @@
 #                            供无头 CI 用可注入后端启动；不改变 SKIP 判定
 #   NO_COLOR=1               关闭彩色状态输出
 #
-# 前置条件：bash、cargo（Rust workspace）、coreutils 基础命令；[显示] 检查另需
-#   桌面会话（Linux 为 X11/Wayland，见 docs/gui-smoke.md 三平台差异）。
+# 前置条件：bash、cargo（Rust workspace）、coreutils 基础命令；[显示] C5 窗口启动
+#   检查另需桌面会话（Linux 为 X11/Wayland，可配合 xvfb-run，见 docs/gui-smoke.md）。
 #
-# 隔离：本脚本位于 scripts/，不被 Makefile、CI workflow、tests/integration
-#   自动调用；与 tools/ 下手动差分工具一样是手动开发工具。
+# 调用：既支持本地手动执行，也接入 CI（build-windows / build-linux / build-macos）
+#   与 Release（package-* 打包后产物冒烟）；进入 make 默认依赖与否由 Makefile 决定。
 #
 # 退出码：0=无 FAIL（允许 SKIP，但不代表冒烟通过）；1=存在 FAIL；2=参数/环境错误。
 # ============================================================================
@@ -205,8 +206,12 @@ injected_version() {
         printf '%s' "$IMEWL_VERSION"
         return
     fi
-    local output version
-    for output in "${BUILD_DIR}"/build/*/output; do
+    local dir="$BUILD_DIR" output version
+    # 显式指定 CLI 路径且其同级存在 cargo build 目录（如 target/<triple>/release）时，优先读该目录
+    if [ -n "$CLI_BIN" ] && [ -d "$(dirname "$CLI_BIN")/build" ]; then
+        dir="$(dirname "$CLI_BIN")"
+    fi
+    for output in "${dir}"/build/*/output; do
         [ -f "$output" ] || continue
         version="$(sed -n 's/^cargo:rustc-env=IMEWL_VERSION=//p' "$output" | head -n 1)"
         if [ -n "$version" ]; then
@@ -242,23 +247,25 @@ if [ -z "$VERSION" ]; then
     skip "[无头] C3 版本一致性" "无法确定注入版本（设置 IMEWL_VERSION 或先构建）"
 else
     if [ -x "$GUI_BIN" ]; then
-        launch_env "$GUI_BIN" --version >"$TMP/gui-ver.out" 2>"$TMP/gui-ver.err"
+        run_with_timeout "$TIMEOUT" "$TMP/gui-ver.out" "$TMP/gui-ver.err" launch_env "$GUI_BIN" --version
+        gui_ver_rc=$?
         GUI_VER="$(extract_version "$TMP/gui-ver.out")"
-        if [ "$GUI_VER" = "$VERSION" ]; then
+        if [ "$gui_ver_rc" -eq 0 ] && [ "$GUI_VER" = "$VERSION" ]; then
             pass "[无头] C3a 注入版本 == GUI --version" "$VERSION"
         else
-            fail "[无头] C3a 注入版本 == GUI --version" "注入='$VERSION' GUI='${GUI_VER:-<无版本输出>}'"
+            fail "[无头] C3a 注入版本 == GUI --version" "rc=$gui_ver_rc 注入='$VERSION' GUI='${GUI_VER:-<无版本输出>}'"
         fi
     else
         skip "[无头] C3a 注入版本 == GUI --version" "GUI 二进制不可用"
     fi
     if [ -x "$CLI_BIN" ]; then
-        "$CLI_BIN" --version >"$TMP/cli-ver.out" 2>"$TMP/cli-ver.err"
+        run_with_timeout "$TIMEOUT" "$TMP/cli-ver.out" "$TMP/cli-ver.err" "$CLI_BIN" --version
+        cli_ver_rc=$?
         CLI_VER="$(extract_version "$TMP/cli-ver.out")"
-        if [ "$CLI_VER" = "$VERSION" ]; then
+        if [ "$cli_ver_rc" -eq 0 ] && [ "$CLI_VER" = "$VERSION" ]; then
             pass "[无头] C3b 注入版本 == CLI --version" "$VERSION"
         else
-            fail "[无头] C3b 注入版本 == CLI --version" "注入='$VERSION' CLI='${CLI_VER:-<无版本输出>}'"
+            fail "[无头] C3b 注入版本 == CLI --version" "rc=$cli_ver_rc 注入='$VERSION' CLI='${CLI_VER:-<无版本输出>}'"
         fi
     else
         skip "[无头] C3b 注入版本 == CLI --version" "CLI 二进制不存在: $CLI_BIN（cargo build -p imewl-app 或 --cli-bin 指定）"
@@ -269,21 +276,17 @@ note "[人工] 关于对话框版本" "DG-R10.e / DG-S20 由 docs/gui-checklist.
 # ---- C4 无头状态模型/UI 桥接检查 ------------------------------------------
 if [ "$RUN_TESTS" = false ]; then
     skip "[无头] C4 cargo test -p imewl-gui" "--no-tests：跳过"
-elif (cd "$REPO_ROOT" && cargo test -p imewl-gui) >"$TMP/test.out" 2>"$TMP/test.err"; then
+elif (cd "$REPO_ROOT" && if [ "$PROFILE" = release ]; then cargo test --release -p imewl-gui; else cargo test -p imewl-gui; fi) >"$TMP/test.out" 2>"$TMP/test.err"; then
     pass "[无头] C4 cargo test -p imewl-gui" "状态模型/UI 桥接无头测试通过（不实例化窗口）"
 else
     fail "[无头] C4 cargo test -p imewl-gui" "无头测试失败"; tail -n 15 "$TMP/test.err" >&2
 fi
 note "[人工] Slint 主窗口交互" "控件/下拉/对话框/拖放/保存/进度/取消按 docs/gui-checklist.md 逐锚点核对"
 
-# ---- [显示] 检查组 --------------------------------------------------------
+# ---- [显示] C5 无参数启动主窗口（需显示会话，否则显式 SKIP） ---------------
 if [ "$DISPLAY_AVAILABLE" != true ]; then
     skip "[显示] C5 无参数启动主窗口" "SKIP：${DISPLAY_REASON}"
-    skip "[显示] C6 带参数分流与退出码" "SKIP：${DISPLAY_REASON}"
-    skip "[显示] C7 命令行委托输出一致" "SKIP：${DISPLAY_REASON}"
-    skip "[显示] 启动/关闭与主窗口视觉核对" "SKIP：${DISPLAY_REASON}；由 docs/gui-checklist.md 人工清单在有桌面的 W/M/L 覆盖"
 else
-    # C5 无参数启动：应持续运行 Slint 事件循环，被超时终止（124）
     run_with_timeout "$TIMEOUT" "$TMP/startup.out" "$TMP/startup.err" launch_env "$GUI_BIN"
     startup_rc=$?
     if [ "$startup_rc" -eq 124 ]; then
@@ -291,44 +294,42 @@ else
     else
         fail "[显示] C5 无参数启动主窗口" "无参数进程提前退出（rc=${startup_rc}），未进入 Slint 事件循环"
     fi
+fi
 
+# ---- [分流] C6/C7 带参数与命令行委托（不实例化窗口，无显示环境也执行） -----
+if [ ! -x "$GUI_BIN" ]; then
+    skip "[分流] C6 带参数分流与退出码" "GUI 二进制不可用: $GUI_BIN"
+    skip "[分流] C7 命令行委托输出一致" "GUI 二进制不可用: $GUI_BIN"
+elif [ ! -x "$CLI_BIN" ]; then
+    skip "[分流] C6 带参数分流与退出码" "CLI 二进制不存在，无法对照退出码: $CLI_BIN"
+    skip "[分流] C7 命令行委托输出一致" "CLI 二进制不存在: $CLI_BIN"
+else
     # C6 带参数分流：不进入事件循环，且退出码与 CLI --version 一致
     run_with_timeout "$TIMEOUT" "$TMP/gui-rc.out" "$TMP/gui-rc.err" launch_env "$GUI_BIN" --version
     gui_rc=$?
-    if [ -x "$CLI_BIN" ]; then
-        run_with_timeout "$TIMEOUT" "$TMP/cli-rc.out" "$TMP/cli-rc.err" "$CLI_BIN" --version
-        cli_rc=$?
+    run_with_timeout "$TIMEOUT" "$TMP/cli-rc.out" "$TMP/cli-rc.err" "$CLI_BIN" --version
+    cli_rc=$?
+    if [ "$gui_rc" -ne 124 ] && [ "$gui_rc" -eq "$cli_rc" ]; then
+        pass "[分流] C6 带参数分流与退出码" "GUI 带参数在超时前退出且 rc=${gui_rc} 与 CLI 一致（未进入事件循环，DG-R9.a/c）"
     else
-        cli_rc=0
-        skip "[显示] C6 带参数分流与退出码" "CLI 二进制不存在，无法对照退出码: $CLI_BIN"
-    fi
-    if [ -x "$CLI_BIN" ]; then
-        if [ "$gui_rc" -ne 124 ] && [ "$gui_rc" -eq "$cli_rc" ]; then
-            pass "[显示] C6 带参数分流与退出码" "GUI 带参数在超时前退出且 rc=${gui_rc} 与 CLI 一致（未进入事件循环，DG-R9.a/c）"
-        else
-            fail "[显示] C6 带参数分流与退出码" "GUI rc=${gui_rc}（124=疑似打开窗口/挂起）, CLI rc=${cli_rc}"
-        fi
+        fail "[分流] C6 带参数分流与退出码" "GUI rc=${gui_rc}（124=疑似打开窗口/挂起）, CLI rc=${cli_rc}"
     fi
 
     # C7 命令行委托：stdout/stderr/退出码与独立 CLI 逐字节一致
-    if [ ! -x "$CLI_BIN" ]; then
-        skip "[显示] C7 命令行委托输出一致" "CLI 二进制不存在: $CLI_BIN"
-    else
-        for arg_set in "--version" "--help" "--list-formats"; do
-            run_with_timeout "$TIMEOUT" "$TMP/g.out" "$TMP/g.err" launch_env "$GUI_BIN" $arg_set
-            g_rc=$?
-            run_with_timeout "$TIMEOUT" "$TMP/c.out" "$TMP/c.err" "$CLI_BIN" $arg_set
-            c_rc=$?
-            if [ "$g_rc" -eq "$c_rc" ] && cmp -s "$TMP/g.out" "$TMP/c.out" && cmp -s "$TMP/g.err" "$TMP/c.err"; then
-                pass "[显示] C7 委托 ${arg_set}" "stdout/stderr/rc 与 CLI 逐字节一致（DG-R9.b）"
-            else
-                fail "[显示] C7 委托 ${arg_set}" "不一致：GUI rc=${g_rc} CLI rc=${c_rc}；stdout/stderr 见 diff"
-                diff -u "$TMP/c.out" "$TMP/g.out" | head -n 10 >&2 || true
-                diff -u "$TMP/c.err" "$TMP/g.err" | head -n 10 >&2 || true
-            fi
-        done
-        note "[人工] 完整转换委托" "DG-S19 的一次转换与 cli-baseline.sh 契约断言配合人工清单核对"
-    fi
+    for arg_set in "--version" "--help" "--list-formats"; do
+        run_with_timeout "$TIMEOUT" "$TMP/g.out" "$TMP/g.err" launch_env "$GUI_BIN" $arg_set
+        g_rc=$?
+        run_with_timeout "$TIMEOUT" "$TMP/c.out" "$TMP/c.err" "$CLI_BIN" $arg_set
+        c_rc=$?
+        if [ "$g_rc" -eq "$c_rc" ] && cmp -s "$TMP/g.out" "$TMP/c.out" && cmp -s "$TMP/g.err" "$TMP/c.err"; then
+            pass "[分流] C7 委托 ${arg_set}" "stdout/stderr/rc 与 CLI 逐字节一致（DG-R9.b）"
+        else
+            fail "[分流] C7 委托 ${arg_set}" "不一致：GUI rc=${g_rc} CLI rc=${c_rc}；stdout/stderr 见 diff"
+            diff -u "$TMP/c.out" "$TMP/g.out" | head -n 10 >&2 || true
+            diff -u "$TMP/c.err" "$TMP/g.err" | head -n 10 >&2 || true
+        fi
+    done
+    note "[人工] 完整转换委托" "DG-S19 的一次转换与 cli-baseline.sh 契约断言配合人工清单核对"
 fi
 
 # ---- 汇总 -----------------------------------------------------------------
@@ -338,8 +339,8 @@ if [ "$FAIL" -gt 0 ]; then
     echo "结论: 存在 FAIL，GUI 冒烟未通过"
     exit 1
 elif [ "$DISPLAY_AVAILABLE" != true ]; then
-    echo "结论: [显示] 检查整组 SKIP（${DISPLAY_REASON}）；SKIP 不等于通过，GUI 启动/委托/分流冒烟未实际执行"
-    echo "      请在有桌面会话的 Windows/macOS/Linux 重跑，并按 docs/gui-checklist.md 人工清单逐项核对"
+    echo "结论: [显示] C5 无参数窗口启动检查 SKIP（${DISPLAY_REASON}）；SKIP 不等于通过，窗口启动冒烟未实际执行"
+    echo "      （无头模式下 C6/C7 命令行委托冒烟已照常执行）请在有桌面会话的环境重跑，并按 docs/gui-checklist.md 人工清单核对"
     exit 0
 else
     echo "结论: [显示] + [无头] 检查无 FAIL；主窗口交互仍须按 docs/gui-checklist.md 人工清单核对"

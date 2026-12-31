@@ -65,10 +65,24 @@
 
 3. **自动构建和发布**
    - GitHub Actions 会自动检测到新 tag
-   - 触发 `.github/workflows/release.yml` 工作流（Rust 工具链 + cargo 缓存）
-   - 按平台矩阵构建 CLI（`imewl-app`）与 Slint GUI（`imewl-gui`），覆盖 7 个目标三元组：Windows `i686-pc-windows-msvc` / `x86_64-pc-windows-msvc` / `aarch64-pc-windows-msvc`，Linux `x86_64-unknown-linux-gnu` / `aarch64-unknown-linux-gnu`，macOS `x86_64-apple-darwin` / `aarch64-apple-darwin`（runner 与工具链方案见 `docs/platform-build-spike.md`）
-   - 打包统一入口：`bash scripts/package.sh <target-triple> <build-dir> <dist-dir>`，产物命名与压缩包内容由脚本负责
-   - 生成 changelog，自动创建 GitHub Release 并上传 `dist/*`；预发布 tag 会标记为 prerelease
+   - 触发 `.github/workflows/release.yml` 工作流（Rust 工具链 + cargo 缓存）。**仅接受 tag 触发**：若手动 `workflow_dispatch` 选择了分支而非 tag，`preflight` 会直接报错拒绝，防止把分支当正式版发布。
+   - **`preflight` 前置测试门禁**（所有打包 job 都 `needs: preflight`）：校验 tag 格式为 `vX.Y.Z` 或 `vX.Y.Z-<prerelease>`（与 `build/version.rs` 一致），并从 tag 计算期望二进制版本（`v4.0.0` → `4.0.0.0`，`v4.0.0-beta.1` → `4.0.0.0-beta.1`）；随后执行 `cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace --release`、`make integration-test`、`make gui-equivalence-test`，任一失败即中止发版。
+   - 按平台矩阵构建 CLI（`imewl-app`）与 Slint GUI（`imewl-gui`），覆盖 7 个目标三元组：Windows `i686-pc-windows-msvc` / `x86_64-pc-windows-msvc` / `aarch64-pc-windows-msvc`，Linux `x86_64-unknown-linux-gnu` / `aarch64-unknown-linux-gnu`，macOS `x86_64-apple-darwin` / `aarch64-apple-darwin`（`MACOSX_DEPLOYMENT_TARGET` 分别设为 `10.15` / `11.0`）
+   - 打包统一入口：`bash scripts/package.sh <target-triple> <build-dir> <dist-dir>`，显式传入 `IMEWL_VERSION` 期望版本
+   - **打包后产物验证与冒烟**（在各平台原生 runner 上执行）：解压各归档，核对文件名含期望版本、`imewlconverter --version` 首行等于期望版本，并用解压出的 CLI/GUI 二进制运行 `scripts/gui-smoke.sh`（Linux 在 `xvfb-run` + 软件渲染下连窗口启动一起验证）；macOS 额外核对 `.app` 的 `Info.plist`（`CFBundleVersion`、`CFBundleShortVersionString`、`LSMinimumSystemVersion`）与 `.dmg` 产物存在（`.dmg` 内容在 `package.sh` 内挂载核对）
+   - 生成 changelog，自动创建 GitHub Release 并上传全部 `.zip`、`.tar.gz`、`.dmg`（外加独立副本 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`）；tag 名含 `-`（如 `-beta.1`、`-rc.1`、`-preview` 等任意预发布后缀）时标记为 `prerelease`
+
+### 发布产物清单
+
+每个压缩包均包含 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`（`.app` 位于 `Contents/Resources/` 内）。GUI 均为 Rust + Slint 原生应用（原 C# WinForms 已被单一 Slint GUI 替代），不依赖 .NET 运行时；macOS 同时提供 `.app` zip 和 `.dmg` 安装镜像（内含 `深蓝词库转换.app` 与 `Applications` 快捷方式）以及独立的 CLI `tar.gz`：
+
+| 平台与架构 | 产物 |
+|---|---|
+| Windows x86 / x64 / arm64 | `imewlconverter-<版本>-<target>.zip`（含 `imewlconverter.exe` + `imewlconverter-gui.exe`） |
+| Linux x64 / arm64 | `imewlconverter-<版本>-<target>.tar.gz`（含 `imewlconverter` + `imewlconverter-gui`） |
+| macOS x64 / arm64 | `imewlconverter-<版本>-<target>-cli.tar.gz`（CLI）<br>`imewlconverter-gui-<版本>-<target>.zip`（`.app` 压缩包）<br>`imewlconverter-gui-<版本>-<target>.dmg`（DMG 安装镜像） |
+
+> 注：macOS 产物目前未做 Apple 开发者证书签名与公证（`.app` 与 CLI 均无 `codesign`/`notarytool` 步骤），Windows exe 也未接 `winresource` PE 版本资源；`workflow_dispatch` 仅用于手动重跑已存在的 tag。
 
 4. **验证发布**
    - 访问 [GitHub Releases 页面](https://github.com/studyzy/imewlconverter/releases)

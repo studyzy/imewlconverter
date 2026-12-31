@@ -28,8 +28,9 @@ bash scripts/package.sh x86_64-unknown-linux-gnu target/x86_64-unknown-linux-gnu
 
 1. 环境变量 `IMEWL_VERSION`（显式指定时优先，例如本地从 `Building version:` 构建日志取得）；
 2. 否则读取 `<cargo-target-dir>/release/build/*/output`（cargo build script 输出，即构建日志）
-   中的 `cargo:rustc-env=IMEWL_VERSION=...`。Release workflow 无需额外设置环境变量：
-   `cargo build --release` 已生成这些 output 文件。
+   中的 `cargo:rustc-env=IMEWL_VERSION=...`（`build/version.rs` 已声明 git 引用与 tag 环境变量的
+   `rerun-if-*`，跨 commit/tag 构建不会缓存旧版本）。Release workflow 在打包步骤显式传入 `preflight`
+   从 tag 计算的 `IMEWL_VERSION`（如 `4.0.0.0`），并在打包后核对二进制 `--version` 与该值一致。
 
 两者都无法取得时脚本报错退出，避免产出版本不一致的压缩包。压缩包名中的版本即该值。
 
@@ -53,9 +54,12 @@ Windows PE 版本资源属于任务 8.4 验证范围，本次打包脚本不实�
 | `*-unknown-linux-*` | `imewlconverter-<version>-<target>.tar.gz` | `imewlconverter`、`imewlconverter-gui`（CLI 压缩包同时含 GUI 二进制）、`LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md` |
 | `*-apple-darwin` | `imewlconverter-<version>-<target>-cli.tar.gz` | `imewlconverter`、`LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md` |
 | `*-apple-darwin` | `imewlconverter-gui-<version>-<target>.zip` | `<app-name>.app`（默认 `深蓝词库转换.app`；`Contents/Resources/` 含 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`） |
+| `*-apple-darwin` | `imewlconverter-gui-<version>-<target>.dmg` | UDZO 压缩 DMG：根目录含 `<app-name>.app` 与 `/Applications` 拖放快捷方式 |
 
 压缩包名含 target，矩阵中 Windows x86/x64/arm64、Linux x64/arm64、macOS x64/arm64 互不冲突，
-workflow 的 `dist/*` 上传与 `release-assets/*.zip|*.tar.gz` 汇总无需硬编码产物名。
+workflow 的 `dist/*` 上传与 `release-assets/*.{zip,tar.gz,dmg}` 汇总无需硬编码产物名。
+Windows zip 优先用 `zip` 打包、`unzip` 校验；当环境没有 MSYS `zip`（如部分 Windows Git Bash）时自动
+回退原生 PowerShell `Compress-Archive`（`unzip` 缺失时回退 `Expand-Archive` 解压核对）。
 Windows GUI 产物命名对齐 design：`imewlconverter-gui.exe`；CLI 为 `imewlconverter.exe`（其他平台 `imewlconverter`）。
 
 ## macOS `.app` 脚本
@@ -83,14 +87,20 @@ bash scripts/create-app-bundle.sh target/aarch64-apple-darwin/release "深蓝词
 图标路径由 `IMEWL_APP_ICON` 指定，缺省为仓库根 `assets/AppIcon.icns`；文件缺失时调用
 `scripts/create-icon.sh [output-icns-path]`，以仓库 Logo `assets/logo.png` 生成 iconset
 （仅 macOS 有 `sips`/`iconutil` 时生成，其他平台打印警告并跳过，`.app` 仍完整可用）。
-`CFBundleIconFile` 仅在图标存在时写入。
+`CFBundleIconFile` 仅在图标存在时写入。`LSMinimumSystemVersion` 取环境变量 `MACOSX_DEPLOYMENT_TARGET`
+（未设置时默认 arm64 `11.0`、其他 `10.15`），Release workflow 按矩阵显式设置（x64 `10.15`、arm64 `11.0`）
+以保证与编译部署目标一致。
 
-## 与 Release workflow（7.3）的约定
+## 与 Release workflow 的约定
 
+- 所有打包 job 依赖 `preflight` 通过后才执行，并在打包步骤显式传入 `IMEWL_VERSION`（与 tag 对应的二进制版本，如 `v4.0.0` → `4.0.0.0`）；
 - 三平台统一入口：`bash scripts/package.sh "${{ matrix.target }}" "target/${{ matrix.target }}/release" dist`；
 - `package.sh` 按 target 判定压缩包类型与命名并输出到 `dist/`（Windows/Linux 单包含 CLI 与 GUI；
-  macOS 输出 CLI 压缩包 + GUI `.app` 压缩包）；
-- workflow 用 `path: dist/*` 上传，不硬编码产物名；Release 资产同时分发 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`，并在正文提供对应源码仓库/tag/commit 地址；
-- `package.sh` 生成归档后自动校验其内包含 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`（`.app` 为 `Contents/Resources/` 下），缺失即失败；
+  macOS 输出 CLI `tar.gz` + GUI `.app` `zip` + GUI `.dmg`）；
+- workflow 在打包后用独立步骤解压各归档，核对预期文件名与 `imewlconverter --version` 首行等于期望版本，
+  并调用 `scripts/gui-smoke.sh` 对解压出的 CLI/GUI 二进制做冒烟（macOS 另核对 `Info.plist` 各版本字段与 `LSMinimumSystemVersion`）；
+- workflow 用 `path: dist/*` 上传中间产物，`create-release` 汇总 `*.zip`、`*.tar.gz`、`*.dmg` 上传到 GitHub Release，并附带 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md` 与对应源码 tag/commit 链接；
+- `package.sh` 生成归档后自动校验：zip/tar.gz 核对 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`（`.app` 为 `Contents/Resources/` 下）；
+  DMG 则实际用 `hdiutil attach` 挂载核对 `.app` 与法律文件后再 `hdiutil detach` 卸载；
 - Windows x86 软件渲染、平台 runner 选择、changelog 与 Release 创建均由 workflow/构建配置负责，
   打包脚本不参与；版本校验发生在 `build.rs`，打包脚本只读已构建的版本值。

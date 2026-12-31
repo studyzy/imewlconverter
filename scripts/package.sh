@@ -22,6 +22,7 @@
 #                     （imewlconverter + imewlconverter-gui + 法律文件）
 #   *-apple-darwin    imewlconverter-<version>-<target>-cli.tar.gz（imewlconverter + 法律文件）
 #                     imewlconverter-gui-<version>-<target>.zip（<app-name>.app，法律文件在 Contents/Resources）
+#                     imewlconverter-gui-<version>-<target>.dmg（<app-name>.app + Applications 快捷方式，UDZO 压缩镜像）
 
 set -e
 
@@ -83,7 +84,6 @@ verify_archive_entries() {
     local archive="$1" list_cmd="$2"; shift 2
     local entries file
     case "$list_cmd" in
-        zip) require_cmd unzip; entries="$(unzip -Z1 "$archive")" ;;
         tar) entries="$(tar -tzf "$archive" | sed 's|^\./||')" ;;
         *) echo "错误: 未知归档校验方式: $list_cmd"; exit 1 ;;
     esac
@@ -94,6 +94,78 @@ verify_archive_entries() {
         fi
     done
     echo "已校验法律文件: $(basename "$archive") 包含 LICENSE / NOTICE / THIRD_PARTY_NOTICES.md"
+}
+
+find_powershell() {
+    local cand
+    for cand in powershell.exe powershell pwsh; do
+        if command -v "$cand" > /dev/null 2>&1; then
+            printf '%s' "$cand"
+            return 0
+        fi
+    done
+    return 1
+}
+
+to_ps_path() {
+    if command -v cygpath > /dev/null 2>&1; then
+        cygpath -m "$1"
+    else
+        printf '%s' "$1"
+    fi
+}
+
+ps_quote() {
+    printf "'%s'" "$(printf '%s' "$1" | sed "s/'/''/g")"
+}
+
+# zip 打包：优先 MSYS/系统 zip；Windows Git Bash 常不带 zip，回退原生 PowerShell Compress-Archive
+create_zip() {
+    local archive="$1" src_dir="$2"; shift 2
+    if command -v zip > /dev/null 2>&1; then
+        (cd "$src_dir" && zip -q -r "$archive" "$@")
+        return
+    fi
+    local ps a s
+    ps="$(find_powershell)" || { echo "错误: 未找到 zip 或 PowerShell，无法创建 zip"; exit 1; }
+    a="$(ps_quote "$(to_ps_path "$archive")")"
+    s="$(ps_quote "$(to_ps_path "$src_dir")")"
+    "$ps" -NoProfile -ExecutionPolicy Bypass -Command \
+        "Compress-Archive -Path (Join-Path $s '*') -DestinationPath $a -Force"
+}
+
+# zip 校验：优先 unzip 列表核对；缺 unzip 时用 PowerShell Expand-Archive 实际解压后核对文件
+verify_zip_entries() {
+    local archive="$1"; shift
+    local file
+    if command -v unzip > /dev/null 2>&1; then
+        local entries
+        entries="$(unzip -Z1 "$archive")"
+        for file in "$@"; do
+            if ! printf '%s\n' "$entries" | grep -Fxq "$file"; then
+                echo "错误: 归档 $archive 缺少条目 $file"
+                exit 1
+            fi
+        done
+        echo "已校验 zip: $(basename "$archive") 包含所需文件"
+        return
+    fi
+    local ps a v vdir
+    ps="$(find_powershell)" || { echo "错误: 未找到 unzip 或 PowerShell，无法校验 zip"; exit 1; }
+    vdir="$STAGE/verify-zip-$$"
+    mkdir -p "$vdir"
+    a="$(ps_quote "$(to_ps_path "$archive")")"
+    v="$(ps_quote "$(to_ps_path "$vdir")")"
+    "$ps" -NoProfile -ExecutionPolicy Bypass -Command \
+        "Expand-Archive -Path $a -DestinationPath $v -Force"
+    for file in "$@"; do
+        if [ ! -f "$vdir/$file" ]; then
+            echo "错误: 归档 $archive 缺少条目 $file"
+            exit 1
+        fi
+    done
+    rm -rf "$vdir"
+    echo "已校验 zip（Expand-Archive 解压核对）: $(basename "$archive")"
 }
 
 VERSION="$(resolve_version)"
@@ -111,7 +183,6 @@ ARCHIVES=()
 
 case "$TARGET" in
     *-pc-windows-*)
-        require_cmd zip
         CLI="imewlconverter.exe"
         GUI="imewlconverter-gui.exe"
         require_file "$RELEASE_DIR/$CLI"
@@ -120,8 +191,8 @@ case "$TARGET" in
         cp "$RELEASE_DIR/$CLI" "$RELEASE_DIR/$GUI" "$STAGE/bin/"
         copy_legal_files "$STAGE/bin"
         ARCHIVE="$DIST_DIR/imewlconverter-$VERSION-$TARGET.zip"
-        (cd "$STAGE/bin" && zip -q -r "$ARCHIVE" "$CLI" "$GUI" "${LEGAL_FILES[@]}")
-        verify_archive_entries "$ARCHIVE" zip "${LEGAL_FILES[@]}"
+        create_zip "$ARCHIVE" "$STAGE/bin" "$CLI" "$GUI" "${LEGAL_FILES[@]}"
+        verify_zip_entries "$ARCHIVE" "${LEGAL_FILES[@]}"
         ARCHIVES+=("$ARCHIVE")
         ;;
     *-unknown-linux-*)
@@ -158,11 +229,36 @@ case "$TARGET" in
         IMEWL_VERSION="$VERSION" bash "$SCRIPT_DIR/create-app-bundle.sh" \
             "$RELEASE_DIR" "$APP_NAME" "$STAGE/app"
         GUI_ARCHIVE="$DIST_DIR/imewlconverter-gui-$VERSION-$TARGET.zip"
-        (cd "$STAGE/app" && zip -q -r "$GUI_ARCHIVE" "$APP_NAME.app")
+        create_zip "$GUI_ARCHIVE" "$STAGE/app" "$APP_NAME.app"
         APP_LEGAL_FILES=()
         for file in "${LEGAL_FILES[@]}"; do APP_LEGAL_FILES+=("$APP_NAME.app/Contents/Resources/$file"); done
-        verify_archive_entries "$GUI_ARCHIVE" zip "${APP_LEGAL_FILES[@]}"
+        verify_zip_entries "$GUI_ARCHIVE" "${APP_LEGAL_FILES[@]}"
         ARCHIVES+=("$GUI_ARCHIVE")
+
+        # 生成 DMG（含 .app 与 Applications 拖放快捷方式），并实际挂载核对内容
+        require_cmd hdiutil
+        ln -sfn /Applications "$STAGE/app/Applications"
+        DMG_ARCHIVE="$DIST_DIR/imewlconverter-gui-$VERSION-$TARGET.dmg"
+        hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE/app" -ov -format UDZO "$DMG_ARCHIVE"
+        MOUNT_DIR="$(mktemp -d)"
+        if ! hdiutil attach -nobrowse -readonly -mountpoint "$MOUNT_DIR" "$DMG_ARCHIVE" > /dev/null; then
+            rmdir "$MOUNT_DIR" 2> /dev/null || true
+            echo "错误: 无法挂载 DMG: $DMG_ARCHIVE"
+            exit 1
+        fi
+        DMG_OK=1
+        [ -d "$MOUNT_DIR/$APP_NAME.app" ] || DMG_OK=0
+        for file in "${APP_LEGAL_FILES[@]}"; do
+            [ -f "$MOUNT_DIR/$file" ] || DMG_OK=0
+        done
+        hdiutil detach "$MOUNT_DIR" -force > /dev/null 2>&1 || true
+        rmdir "$MOUNT_DIR" 2> /dev/null || true
+        if [ "$DMG_OK" -ne 1 ]; then
+            echo "错误: DMG $DMG_ARCHIVE 缺少应用包或法律文件"
+            exit 1
+        fi
+        echo "已校验 DMG（挂载核对）: $(basename "$DMG_ARCHIVE") 包含 $APP_NAME.app 与法律文件"
+        ARCHIVES+=("$DMG_ARCHIVE")
         ;;
     *)
         echo "错误: 不支持的 target: $TARGET"

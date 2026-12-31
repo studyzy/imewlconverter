@@ -259,12 +259,18 @@ imewl-codedata = { workspace = true }
 
 GitHub Actions (`.github/workflows/ci.yml`)，使用 Rust 工具链（`dtolnay/rust-toolchain@stable`）与 cargo 缓存：
 1. `lint` — `cargo fmt --all -- --check` + `cargo clippy --workspace --all-targets -- -D warnings`，快速失败
-2. `build-and-test` — `cargo build --workspace --release` + `cargo test --workspace --release`
-3. `build-windows` / `build-linux` / `build-macos` — 7 个目标三元组矩阵构建 CLI+GUI（Win x86/x64/arm64、Linux x64/arm64、macOS x64/arm64）
-4. 集成测试没有独立 job：内嵌在 `build-linux` (x64) 与 `build-macos` (arm64) 中执行 `make integration-test`，并上传 `tests/integration/reports/test-results.xml`；同两个 job 内追加 GUI 等价门禁：L1 用 `IMEWL_CLI=target/release/imewlconverter-gui` 跑 `run-tests.sh --all --xml --xml-output reports/gui-delegation-results.xml` 与 `cli-baseline.sh`，L2 跑 `make gui-equivalence-test`，报告一并上传
-5. `ci-success` — 汇总以上所有 job 的结果作为最终门禁
+2. `build-and-test` — `cargo build --workspace --release` + `cargo test --workspace --release`（Ubuntu）
+3. `build-windows` / `build-linux` / `build-macos` — 7 个目标三元组矩阵构建 CLI+GUI（Win x86/x64/arm64、Linux x64/arm64、macOS x64/arm64）。平台专属测试与冒烟内嵌于各构建 job：
+   - **Windows x64（原生）**：clippy（含 Windows 专属代码）、`cargo test --workspace --release`、213 用例集成测试（`run-tests.sh`）、L1 GUI 委托（`IMEWL_CLI=.../imewlconverter-gui.exe` 跑 213 用例）、`scripts/gui-smoke.sh` 冒烟；上传 `test-results.xml` 与 `gui-delegation-results.xml` 报告
+   - **Linux x64 / arm64（原生）**：Xvfb + `IMEWL_GUI_SMOKE_BACKEND=winit-software` 下跑 `scripts/gui-smoke.sh`；其中 x64 另跑 `make integration-test`、L1（含 `cli-baseline.sh`）与 L2 `make gui-equivalence-test`
+   - **macOS arm64（原生）**：clippy（含 macOS 专属代码）、`cargo test --workspace --release`、`scripts/gui-smoke.sh`；macOS arm64 另跑 `make integration-test`、L1（含 `cli-baseline.sh`）与 L2 `make gui-equivalence-test`
+   - `scripts/gui-smoke.sh` 的 C5（无参数窗口启动）需显示会话，无显示时显式 SKIP；C6/C7（CLI 委托）不实例化窗口，任何环境都执行
+4. `ci-success` — 汇总以上所有 job 的结果作为最终门禁
 
-Release 由 `.github/workflows/release.yml` 在 `vX.Y.Z` tag 时触发：平台矩阵构建、changelog、GitHub Release（预发布标记），详见 `docs/RELEASING.md`。
+Release 由 `.github/workflows/release.yml` 在 `vX.Y.Z` tag（含 `vX.Y.Z-<prerelease>`）推送时触发：
+- `preflight` 前置门禁：仅允许 tag ref（手动 `workflow_dispatch` 在分支上触发会被拒绝）、tag 格式与 `build/version.rs` 对齐，通过后跑 `fmt`/`clippy`、`cargo test --workspace --release`、`make integration-test`、`make gui-equivalence-test`，输出 tag 对应的期望二进制版本（如 `v4.0.0` → `4.0.0.0`）
+- 各平台打包依赖 `preflight`，以该期望版本作为 `IMEWL_VERSION` 传给 `scripts/package.sh`，打包后解压核对文件名与 `--version` 并跑 `scripts/gui-smoke.sh` 产物冒烟（macOS 另核对 `Info.plist` 版本与最低系统版本）
+- 产物：Windows zip（CLI + Slint GUI）、Linux tar.gz（CLI + Slint GUI）、macOS CLI tar.gz + `.app` zip + `.dmg`；`create-release` 收集 `*.zip`/`*.tar.gz`/`*.dmg` 创建 GitHub Release（tag 含 `-` 标记为 prerelease），详见 `docs/RELEASING.md` 与 `scripts/README.md`。
 
 ---
 

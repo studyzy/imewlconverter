@@ -49,11 +49,77 @@ jobs:
           path: CHANGELOG.txt
           retention-days: 1
 
+  # 发版前置门禁：校验 tag/ref、跑 lint、全量 Rust 测试、CLI 集成测试与 GUI 等价门禁。
+  # 只有 preflight 通过后才允许打包发版，避免把 CI 未通过或版本号陈旧的 commit 发出去。
+  preflight:
+    name: Release Preflight (lint + test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    outputs:
+      expected-version: ${{ steps.tag.outputs.expected-version }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Validate tag ref and format
+        id: tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE:-}" != "tag" ]; then
+            echo "::error::Release 只能基于 tag 执行（当前 ref=${GITHUB_REF}）。手动触发 workflow_dispatch 时请在下拉框选择已推送的 tag，不要选择分支。"
+            exit 1
+          fi
+          TAG="$GITHUB_REF_NAME"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo "::error::非法 tag '$TAG'：期望 vX.Y.Z 或 vX.Y.Z-<prerelease>（与 build/version.rs 校验规则一致）"
+            exit 1
+          fi
+          V="${TAG#v}"
+          if [[ "$V" == *-* ]]; then
+            EXPECTED="${V%%-*}.0-${V#*-}"
+          else
+            EXPECTED="${V}.0"
+          fi
+          echo "Tag $TAG -> 期望二进制版本号 $EXPECTED"
+          echo "expected-version=$EXPECTED" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-preflight
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run Rust unit and contract tests
+        run: cargo test --workspace --release
+
+      - name: Run CLI integration tests
+        run: make integration-test
+
+      - name: Run GUI equivalence gate
+        run: make gui-equivalence-test
+
   # Windows 平台打包（x86/x64/arm64）：CLI + GUI，zip 压缩包
   package-windows:
     name: Package Windows (${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    needs: preflight
 
     strategy:
       fail-fast: false
@@ -104,7 +170,31 @@ jobs:
       # Windows x86 的 Slint 软件渲染由 crate feature 配置处理（见 docs/platform-build-spike.md §2）。
       - name: Package artifacts
         shell: bash
+        env:
+          # 显式传入 preflight 从 tag 计算出的版本号，保证归档名与二进制版本同源
+          IMEWL_VERSION: ${{ needs.preflight.outputs.expected-version }}
         run: bash scripts/package.sh "${{ matrix.target }}" "target/${{ matrix.target }}/release" dist
+
+      - name: Verify and smoke test packaged zip
+        shell: bash
+        env:
+          EXPECTED_VERSION: ${{ needs.preflight.outputs.expected-version }}
+          EXPECTED_ARCHIVE: imewlconverter-${{ needs.preflight.outputs.expected-version }}-${{ matrix.target }}.zip
+        run: |
+          set -euo pipefail
+          test -f "dist/$EXPECTED_ARCHIVE" || { echo "缺少预期产物 dist/$EXPECTED_ARCHIVE"; ls -la dist; exit 1; }
+          ARCHIVE_WIN="$(cygpath -m "$PWD/dist/$EXPECTED_ARCHIVE")"
+          UNPACK_DIR="$(cygpath -m "${RUNNER_TEMP:-/tmp}")/pkg-smoke-win"
+          rm -rf "$UNPACK_DIR"
+          UNPACK_WIN="$UNPACK_DIR"
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \
+            "Expand-Archive -Path '$ARCHIVE_WIN' -DestinationPath '$UNPACK_WIN' -Force"
+          CLI_VER="$("$UNPACK_DIR/imewlconverter.exe" --version | tr -d '\r' | sed -n '1p')"
+          [ "$CLI_VER" = "$EXPECTED_VERSION" ] || { echo "解压后 CLI 版本 '$CLI_VER' != 期望 '$EXPECTED_VERSION'"; exit 1; }
+          IMEWL_VERSION="$EXPECTED_VERSION" NO_COLOR=1 bash scripts/gui-smoke.sh \
+            --release --skip-build --no-tests \
+            --gui-bin "$UNPACK_DIR/imewlconverter-gui.exe" \
+            --cli-bin "$UNPACK_DIR/imewlconverter.exe"
 
       - name: Upload package
         uses: actions/upload-artifact@v7
@@ -119,6 +209,7 @@ jobs:
     name: Package Linux (${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    needs: preflight
 
     strategy:
       fail-fast: false
@@ -159,7 +250,30 @@ jobs:
       # 依赖任务 6.7：scripts/package.sh 按 target 生成含 CLI 与 GUI 的 tar.gz 到 dist/。
       - name: Package artifacts
         shell: bash
+        env:
+          IMEWL_VERSION: ${{ needs.preflight.outputs.expected-version }}
         run: bash scripts/package.sh "${{ matrix.target }}" "target/${{ matrix.target }}/release" dist
+
+      - name: Verify and smoke test packaged tar.gz
+        shell: bash
+        env:
+          EXPECTED_VERSION: ${{ needs.preflight.outputs.expected-version }}
+          EXPECTED_ARCHIVE: imewlconverter-${{ needs.preflight.outputs.expected-version }}-${{ matrix.target }}.tar.gz
+          IMEWL_GUI_SMOKE_BACKEND: winit-software
+        run: |
+          set -euo pipefail
+          command -v xvfb-run >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y xvfb)
+          test -f "dist/$EXPECTED_ARCHIVE" || { echo "缺少预期产物 dist/$EXPECTED_ARCHIVE"; ls -la dist; exit 1; }
+          UNPACK_DIR="$RUNNER_TEMP/pkg-smoke-linux"
+          rm -rf "$UNPACK_DIR"
+          mkdir -p "$UNPACK_DIR"
+          tar -xzf "dist/$EXPECTED_ARCHIVE" -C "$UNPACK_DIR"
+          CLI_VER="$("$UNPACK_DIR/imewlconverter" --version | tr -d '\r' | sed -n '1p')"
+          [ "$CLI_VER" = "$EXPECTED_VERSION" ] || { echo "解压后 CLI 版本 '$CLI_VER' != 期望 '$EXPECTED_VERSION'"; exit 1; }
+          IMEWL_VERSION="$EXPECTED_VERSION" NO_COLOR=1 xvfb-run -a -s "-screen 0 1280x800x24" \
+            bash scripts/gui-smoke.sh --release --skip-build --no-tests \
+              --gui-bin "$UNPACK_DIR/imewlconverter-gui" \
+              --cli-bin "$UNPACK_DIR/imewlconverter"
 
       - name: Upload package
         uses: actions/upload-artifact@v7
@@ -169,11 +283,15 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # macOS 平台打包（x64/arm64）：CLI 压缩包（tar.gz）+ GUI .app 压缩包（zip）
+  # macOS 平台打包（x64/arm64）：CLI 压缩包（tar.gz）+ GUI .app zip 与 .dmg 安装镜像
   package-macos:
     name: Package macOS (${{ matrix.arch }})
     runs-on: macos-latest
     timeout-minutes: 60
+    needs: preflight
+
+    env:
+      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.min-macos }}
 
     strategy:
       fail-fast: false
@@ -181,8 +299,10 @@ jobs:
         include:
           - arch: x64
             target: x86_64-apple-darwin
+            min-macos: "10.15"
           - arch: arm64
             target: aarch64-apple-darwin
+            min-macos: "11.0"
 
     steps:
       - name: Checkout code
@@ -216,7 +336,52 @@ jobs:
       # 一致（任务 8.4 核对）。
       - name: Package artifacts
         shell: bash
+        env:
+          IMEWL_VERSION: ${{ needs.preflight.outputs.expected-version }}
         run: bash scripts/package.sh "${{ matrix.target }}" "target/${{ matrix.target }}/release" dist
+
+      - name: Verify and smoke test packaged CLI, .app and DMG
+        shell: bash
+        env:
+          EXPECTED_VERSION: ${{ needs.preflight.outputs.expected-version }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          TAG_BODY="${RELEASE_TAG#v}"
+          EXPECTED_SHORT="${TAG_BODY%%-*}"
+          T="${{ matrix.target }}"
+          CLI_ARCHIVE="imewlconverter-$EXPECTED_VERSION-$T-cli.tar.gz"
+          ZIP_ARCHIVE="imewlconverter-gui-$EXPECTED_VERSION-$T.zip"
+          DMG_ARCHIVE="imewlconverter-gui-$EXPECTED_VERSION-$T.dmg"
+          for f in "$CLI_ARCHIVE" "$ZIP_ARCHIVE" "$DMG_ARCHIVE"; do
+            test -f "dist/$f" || { echo "缺少预期产物 dist/$f"; ls -la dist; exit 1; }
+          done
+
+          ROOT="$RUNNER_TEMP/pkg-smoke-mac"
+          rm -rf "$ROOT"
+          mkdir -p "$ROOT/cli" "$ROOT/app"
+          tar -xzf "dist/$CLI_ARCHIVE" -C "$ROOT/cli"
+          ditto -x -k "dist/$ZIP_ARCHIVE" "$ROOT/app"
+          APP="$ROOT/app/深蓝词库转换.app"
+          PLIST="$APP/Contents/Info.plist"
+          test -x "$APP/Contents/MacOS/imewlconverter-gui"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")" = "$EXPECTED_VERSION"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")" = "$EXPECTED_SHORT"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$PLIST")" = "${{ matrix.min-macos }}"
+
+          # x64 交叉切片需 Rosetta 才能在本机执行；有 Rosetta 则做运行冒烟，否则校验包结构与版本字段
+          CAN_RUN=1
+          if [ "${{ matrix.arch }}" = "x64" ] && ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+            CAN_RUN=0
+          fi
+          if [ "$CAN_RUN" -eq 1 ]; then
+            IMEWL_VERSION="$EXPECTED_VERSION" NO_COLOR=1 bash scripts/gui-smoke.sh \
+              --release --skip-build --no-tests \
+              --gui-bin "$APP/Contents/MacOS/imewlconverter-gui" \
+              --cli-bin "$ROOT/cli/imewlconverter"
+          else
+            echo "当前 runner 无 Rosetta，跳过 x86_64 进程运行冒烟（包结构与 Info.plist 版本已核对）"
+          fi
 
       - name: Upload packages
         uses: actions/upload-artifact@v7
@@ -256,7 +421,7 @@ jobs:
       - name: Prepare release assets
         run: |
           mkdir -p release-assets
-          find artifacts -type f \( -name "*.zip" -o -name "*.tar.gz" \) \
+          find artifacts -type f \( -name "*.zip" -o -name "*.tar.gz" -o -name "*.dmg" \) \
             -exec cp {} release-assets/ \;
           cp LICENSE NOTICE THIRD_PARTY_NOTICES.md release-assets/
           ls -lh release-assets/
@@ -290,6 +455,6 @@ jobs:
           bodyFile: RELEASE_BODY.md
           token: ${{ secrets.GITHUB_TOKEN }}
           draft: false
-          prerelease: ${{ contains(github.ref_name, 'alpha') || contains(github.ref_name, 'beta') || contains(github.ref_name, 'rc') }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
           allowUpdates: true
           artifactErrorsFailBuild: true

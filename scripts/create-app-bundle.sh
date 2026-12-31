@@ -13,6 +13,8 @@
 #   IMEWL_VERSION  必需，构建版本（由 package.sh 从 cargo build script 输出取得，
 #                  与 build/version.rs 注入二进制的版本同源，本脚本不计算版本）
 #   IMEWL_APP_ICON 可选，.icns 图标路径；缺省为 <repo>/assets/AppIcon.icns
+#   MACOSX_DEPLOYMENT_TARGET 可选，编译部署目标版本，同时写入 LSMinimumSystemVersion
+#                  （未设置时按主机架构默认：arm64 11.0，其余 10.15；arm64 系统最低即 macOS 11）
 #
 # Info.plist 的 CFBundleVersion / CFBundleShortVersionString 由 IMEWL_VERSION 的数值核心
 # 生成（补零到 4 段 / 3 段），与 build/version.rs 的 assembly_version()/short_version() 一致。
@@ -66,6 +68,14 @@ numeric_version() {
 
 BUNDLE_VERSION="$(numeric_version 4)"
 SHORT_VERSION="$(numeric_version 3)"
+
+if [ -n "${MACOSX_DEPLOYMENT_TARGET:-}" ]; then
+    MIN_SYSTEM_VERSION="$MACOSX_DEPLOYMENT_TARGET"
+elif [ "$(uname -m)" = "arm64" ]; then
+    MIN_SYSTEM_VERSION="11.0"
+else
+    MIN_SYSTEM_VERSION="10.15"
+fi
 
 APP_BUNDLE="$OUTPUT_DIR/$APP_NAME.app"
 CONTENTS_DIR="$APP_BUNDLE/Contents"
@@ -124,7 +134,7 @@ cat > "$CONTENTS_DIR/Info.plist" << EOF
     <key>CFBundleExecutable</key>
     <string>imewlconverter-gui</string>
 ${ICON_PLIST}    <key>LSMinimumSystemVersion</key>
-    <string>10.15</string>
+    <string>$MIN_SYSTEM_VERSION</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>

@@ -368,8 +368,10 @@ fn argv_order_matches_shell_runner() {
         mspy_guid_normalize: false,
     };
     let argv = argv_for_case(&case, &repo_root(), Path::new("/tmp/out.txt"));
+    // Windows 下 Path 组件拼接产生 `\`，统一归一化为 `/` 后比较参数顺序与内容
+    let normalized: Vec<String> = argv.iter().map(|s| s.replace('\\', "/")).collect();
     assert_eq!(
-        argv,
+        normalized,
         [
             "imewlconverter",
             "-i",
@@ -414,7 +416,7 @@ fn filter_extra_arg_clears_format_options() {
     let argv = argv_for_case(&case, &repo_root(), Path::new("/tmp/out.txt"));
     assert!(!argv.contains(&"-F".to_string()), "-f: 时不应再传 -F");
     assert_eq!(
-        argv.last().unwrap(),
+        argv.last().unwrap().replace('\\', "/"),
         "test-cases/3-advanced/source/mock-data.csv"
     );
 }

@@ -115,10 +115,11 @@ jobs:
         run: cargo test --workspace --release
 
   # Windows 平台构建 (CLI + GUI; MSVC 工具集由对应 runner 提供)
+  # x64 为 runner 原生架构，额外承担 Windows 原生 clippy、cargo test、集成测试与 GUI 冒烟。
   build-windows:
     name: Build Windows (${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     needs: build-and-test
     
     strategy:
@@ -161,7 +162,7 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-cargo-${{ matrix.target }}-
             ${{ runner.os }}-${{ runner.arch }}-cargo-
 
-      # i686 目标采用 Slint 软件渲染后端（design 决策 7 / spike §2）
+      # i686 目标由 Slint 运行时 femtovg 失败回退 software 渲染（allow_fallback）
       - name: Build CLI and GUI
         run: cargo build --release --target ${{ matrix.target }} -p imewl-app -p imewl-gui
 
@@ -173,6 +174,48 @@ jobs:
             target/${{ matrix.target }}/release/imewlconverter.exe
             target/${{ matrix.target }}/release/imewlconverter-gui.exe
           retention-days: 7
+
+      # ---- 以下门禁只在 Windows x64（runner 原生可执行）运行，覆盖 #[cfg(windows)] 代码 ----
+      - name: Run clippy on Windows target
+        if: matrix.arch == 'x64'
+        run: cargo clippy --workspace --all-targets --target ${{ matrix.target }} -- -D warnings
+
+      - name: Run Rust tests on Windows
+        if: matrix.arch == 'x64'
+        run: cargo test --workspace --release --target ${{ matrix.target }}
+
+      - name: Run Windows integration tests
+        if: matrix.arch == 'x64'
+        working-directory: tests/integration
+        run: |
+          export IMEWL_CLI="$(cygpath -m '${{ github.workspace }}/target/${{ matrix.target }}/release/imewlconverter.exe')"
+          bash run-tests.sh --all --xml --xml-output reports/test-results.xml
+
+      # L1：Windows 上验证 imewlconverter-gui.exe 带参数委托 CLI（AttachConsole 输出）
+      - name: Run Windows GUI delegation tests
+        if: matrix.arch == 'x64'
+        working-directory: tests/integration
+        run: |
+          export IMEWL_CLI="$(cygpath -m '${{ github.workspace }}/target/${{ matrix.target }}/release/imewlconverter-gui.exe')"
+          bash run-tests.sh --all --xml --xml-output reports/gui-delegation-results.xml
+
+      - name: Run Windows GUI smoke tests
+        if: matrix.arch == 'x64'
+        run: |
+          bash scripts/gui-smoke.sh --release --skip-build --no-tests \
+            --gui-bin "$PWD/target/${{ matrix.target }}/release/imewlconverter-gui.exe" \
+            --cli-bin "$PWD/target/${{ matrix.target }}/release/imewlconverter.exe"
+
+      - name: Upload Windows test reports
+        if: always() && matrix.arch == 'x64'
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-integration-test-reports
+          path: |
+            tests/integration/reports/test-results.xml
+            tests/integration/reports/gui-delegation-results.xml
+          if-no-files-found: ignore
+          retention-days: 30
 
   # Linux 平台构建 (CLI + GUI; arm64 用原生 arm64 runner 避免交叉工具链)
   build-linux:
@@ -244,6 +287,19 @@ jobs:
         if: matrix.arch == 'x64'
         run: make gui-equivalence-test
 
+      # x64 与 arm64 都在原生 runner 上用 Xvfb + 软件渲染实际启动 GUI 事件循环并验证委托
+      - name: Ensure xvfb-run for GUI smoke
+        run: command -v xvfb-run >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y xvfb)
+
+      - name: Run Linux GUI smoke tests
+        env:
+          IMEWL_GUI_SMOKE_BACKEND: winit-software
+        run: |
+          xvfb-run -a -s "-screen 0 1280x800x24" \
+            bash scripts/gui-smoke.sh --release --skip-build --no-tests \
+              --gui-bin "$PWD/target/${{ matrix.target }}/release/imewlconverter-gui" \
+              --cli-bin "$PWD/target/${{ matrix.target }}/release/imewlconverter"
+
       - name: Upload Linux test reports
         if: always() && matrix.arch == 'x64'
         uses: actions/upload-artifact@v7
@@ -267,9 +323,12 @@ jobs:
   build-macos:
     name: Build macOS (${{ matrix.arch }})
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     needs: build-and-test
-    
+
+    env:
+      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.min-macos }}
+
     strategy:
       fail-fast: false
       matrix:
@@ -277,9 +336,11 @@ jobs:
         include:
           - arch: x64
             target: x86_64-apple-darwin
+            min-macos: "10.15"
           - arch: arm64
             target: aarch64-apple-darwin
-    
+            min-macos: "11.0"
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -330,6 +391,22 @@ jobs:
       - name: Run macOS GUI equivalence tests
         if: matrix.arch == 'arm64'
         run: make gui-equivalence-test
+
+      # arm64 为 runner 原生架构，补齐 macOS 专属 #[cfg(target_os = "macos")] 代码的 clippy / 单元测试与 GUI 冒烟
+      - name: Run clippy on macOS target
+        if: matrix.arch == 'arm64'
+        run: cargo clippy --workspace --all-targets --target ${{ matrix.target }} -- -D warnings
+
+      - name: Run Rust tests on macOS
+        if: matrix.arch == 'arm64'
+        run: cargo test --workspace --release --target ${{ matrix.target }}
+
+      - name: Run macOS GUI smoke tests
+        if: matrix.arch == 'arm64'
+        run: |
+          bash scripts/gui-smoke.sh --release --skip-build --no-tests \
+            --gui-bin "$PWD/target/${{ matrix.target }}/release/imewlconverter-gui" \
+            --cli-bin "$PWD/target/${{ matrix.target }}/release/imewlconverter"
 
       - name: Upload macOS test reports
         if: always() && matrix.arch == 'arm64'
