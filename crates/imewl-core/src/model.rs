@@ -131,7 +131,8 @@ pub enum CodeType {
 }
 
 impl CodeType {
-    /// 双拼替换只适用于全拼类编码；与非拼音编码类型同时指定是 invalid-spec。
+    /// 拼音类编码的领域分类（全拼、地球拼音、万象拼音）。
+    /// 双拼冲突校验以 `shuangpin::validate_code_type` 为唯一裁决点，仅放行 `Pinyin` 与 `NoCode`。
     pub const fn is_pinyin_like(self) -> bool {
         matches!(
             self,
