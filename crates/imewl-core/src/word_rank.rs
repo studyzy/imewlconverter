@@ -2,7 +2,7 @@
 // Copyright (C) 2010-2026 studyzy (深蓝, 曾毅)
 // Licensed under GPLNC-1.0 (PerryLink edition, revised 2026-12-21).
 // See LICENSE and NOTICE for the full terms; there is NO WARRANTY.
-//! 词频生成阶段：默认补零、固定数字覆盖与 LLM 批量生成。
+//! 词频生成阶段：默认补零、自定义值补零、固定数字覆盖与 LLM 批量生成。
 //!
 //! LLM 路径按 50 条一批、仅对词频为 0 的词条请求 OpenAI 兼容的 Chat Completion API；
 //! 失败以 `CoreError::WordRank` 传播（分类为 internal-error / 退出码 4），不静默降级。
@@ -43,6 +43,8 @@ pub enum RankGenerator {
     Default,
     /// 固定数字：覆盖所有词条词频。
     Fixed(i32),
+    /// 自定义补零：保留非零词频，仅为词频 0 的词条填入指定词频。
+    FillZero(i32),
     /// LLM：仅对词频 0 的词条按批异步请求。
     Llm(LlmConfig),
 }
@@ -116,7 +118,17 @@ fn apply_non_llm(generator: &RankGenerator, entries: Vec<WordEntry>) -> Result<V
             .into_iter()
             .map(|entry| entry.with_rank(rank))
             .collect(),
-        _ => entries
+        RankGenerator::FillZero(rank) => entries
+            .into_iter()
+            .map(|entry| {
+                if entry.rank == 0 {
+                    entry.with_rank(rank)
+                } else {
+                    entry
+                }
+            })
+            .collect(),
+        RankGenerator::Default | RankGenerator::Llm(_) => entries
             .into_iter()
             .map(|entry| {
                 if entry.rank == 0 {

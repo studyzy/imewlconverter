@@ -304,6 +304,21 @@ async fn entry_stage_service_is_reusable() {
 }
 
 #[tokio::test]
+async fn entry_stage_service_fill_zero_uses_custom_rank() {
+    let options = imewl_core::options::ConversionOptions::default();
+    let generator = RankGenerator::FillZero(100);
+    let token = CancellationToken::new();
+    let service = EntryStageService::new(&options, None, &generator, None, &token);
+    let outcome = service
+        .run(vec![entry("甲", &["jia"], 0), entry("乙", &["yi"], 7)])
+        .await
+        .unwrap();
+    assert_eq!(outcome.entries.len(), 2);
+    assert_eq!(outcome.entries[0].rank, 100);
+    assert_eq!(outcome.entries[1].rank, 7);
+}
+
+#[tokio::test]
 async fn progress_sink_accepts_mpsc_sender() {
     let dir = TestDir::new("mpsc");
     let a = write_input(&dir, "a");

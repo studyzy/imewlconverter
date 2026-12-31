@@ -109,6 +109,22 @@ async fn fixed_generator_overrides_all_ranks() {
     );
 }
 
+#[tokio::test]
+async fn fill_zero_generator_uses_custom_rank_and_keeps_non_zero_ranks() {
+    let entries = vec![entry("中国", 0), entry("测试", 42), entry("负值", -1)];
+    let ranked = generate_ranks_with(
+        &RankGenerator::FillZero(100),
+        &StubClient::unused(),
+        entries,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        ranked,
+        vec![entry("中国", 100), entry("测试", 42), entry("负值", -1)]
+    );
+}
+
 // ---------------------------------------------------------------------------
 // 词频：LLM stub
 // ---------------------------------------------------------------------------
