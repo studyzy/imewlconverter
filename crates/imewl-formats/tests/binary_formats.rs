@@ -461,6 +461,60 @@ fn bcd_export_import_roundtrip() {
 }
 
 #[test]
+fn bcd_export_keeps_word_with_empty_code_segment_via_ascii_bytes() {
+    // 模拟 a,b 在后处理中逗号段被清空后的形态：segments 长度仍为 3，中间段为空 Vec。
+    let entry_with_punct = WordEntry::new("a,b")
+        .with_rank(5)
+        .with_code(WordCode::new(vec![
+            vec!["a".to_string()],
+            Vec::new(),
+            vec!["b".to_string()],
+        ]));
+    // 纯中文词若含空段且非 ASCII 位置无法查表，仍必须跳过（负向对照）。
+    let invalid_chinese = WordEntry::new("你好")
+        .with_rank(1)
+        .with_code(WordCode::new(vec![vec!["ni".to_string()], Vec::new()]));
+
+    let exported = BcdExporter
+        .export(&[entry_with_punct, invalid_chinese], &export_options())
+        .unwrap();
+    assert_eq!(exported.entry_count, 1);
+    assert_eq!(
+        u32::from_le_bytes(exported.bytes[0x70..0x74].try_into().unwrap()),
+        1
+    );
+
+    // 直接用导入器验证 0xFF ASCII 转义段在导入时还原为单字符音节。
+    let again = BcdImporter.import(&exported.bytes, &IMPORT).unwrap();
+    assert_eq!(
+        words_of(&again.entries),
+        vec![(
+            "a,b".to_string(),
+            vec!["a".to_string(), ",".to_string(), "b".to_string()],
+            0
+        )]
+    );
+}
+
+#[test]
+fn bcd_export_maps_non_ascii_segment_by_first_matching_candidate() {
+    // 非 ASCII 汉字段首候选码不是合法百度音节时，应继续尝试同段后续候选码。
+    let entry = WordEntry::new("中")
+        .with_rank(1)
+        .with_code(WordCode::new(vec![vec![
+            "not-a-syllable".to_string(),
+            "zhong".to_string(),
+        ]]));
+    let exported = BcdExporter.export(&[entry], &export_options()).unwrap();
+    assert_eq!(exported.entry_count, 1);
+    let again = BcdImporter.import(&exported.bytes, &IMPORT).unwrap();
+    assert_eq!(
+        words_of(&again.entries),
+        vec![("中".to_string(), vec!["zhong".to_string()], 0)]
+    );
+}
+
+#[test]
 fn qj_export_import_roundtrip() {
     let entries = vec![
         word("你好", &["ni", "hao"], 12),

@@ -1212,19 +1212,33 @@ fn bcd_word(out: &mut Vec<u8>, word: &WordEntry, index: &HashMap<String, (u8, u8
     if units.is_empty() || units.len() > u16::MAX as usize {
         return false;
     }
-    let codes = primary_codes(word);
-    if codes.len() != units.len() {
+    let segments: &[Vec<String>] = word
+        .code
+        .as_ref()
+        .map_or(&[] as &[Vec<String>], |code| code.segments());
+    if segments.len() != units.len() {
         return false;
     }
     let mut pinyin_bytes = Vec::with_capacity(units.len() * 2);
-    for (unit, raw) in units.iter().zip(codes.iter()) {
+    for (unit, segment) in units.iter().zip(segments.iter()) {
         if *unit <= 0x7F {
             pinyin_bytes.push(0xFF);
             pinyin_bytes.push(*unit as u8);
             continue;
         }
-        let syllable = normalize_baidu_syllable(raw);
-        let Some(&(sm, ym)) = index.get(&syllable) else {
+        // UTF-16 代理项不进入常规拼音区（与参考实现 char.IsSurrogate 一致）。
+        if (0xD800..=0xDFFF).contains(unit) {
+            return false;
+        }
+        let mut mapped = None;
+        for raw in segment {
+            let syllable = normalize_baidu_syllable(raw);
+            if let Some(&(sm, ym)) = index.get(&syllable) {
+                mapped = Some((sm, ym));
+                break;
+            }
+        }
+        let Some((sm, ym)) = mapped else {
             return false;
         };
         pinyin_bytes.push(sm);
