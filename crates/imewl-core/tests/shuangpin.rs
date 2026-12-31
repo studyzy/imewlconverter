@@ -238,6 +238,8 @@ fn non_pinyin_code_type_conflicts_with_shuangpin() {
         CodeType::UserDefine,
         CodeType::English,
         CodeType::Shuangpin,
+        CodeType::TerraPinyin,
+        CodeType::WanxiangPinyin,
     ] {
         let err = validate_code_type(Some("小鹤双拼"), code_type).unwrap_err();
         assert_eq!(err.code, ErrorCode::InvalidSpec, "{code_type:?}");
@@ -245,17 +247,21 @@ fn non_pinyin_code_type_conflicts_with_shuangpin() {
         assert!(err.message.contains("--shuangpin 仅适用于拼音编码"));
         assert!(err.message.contains(&format!("{code_type:?}")));
     }
-    for code_type in [
-        CodeType::Pinyin,
-        CodeType::TerraPinyin,
-        CodeType::WanxiangPinyin,
-        CodeType::NoCode,
-    ] {
+    for code_type in [CodeType::Pinyin, CodeType::NoCode] {
         assert!(validate_code_type(Some("小鹤双拼"), code_type).is_ok());
     }
+    // 未指定方案（含 full）不触发冲突。
     assert!(validate_code_type(None, CodeType::Wubi86).is_ok());
+    assert!(validate_code_type(None, CodeType::TerraPinyin).is_ok());
+    assert!(validate_code_type(None, CodeType::WanxiangPinyin).is_ok());
     assert_eq!(
         ShuangpinConverter::new(Some("xiaohe"), CodeType::Wubi86)
+            .unwrap_err()
+            .code,
+        ErrorCode::InvalidSpec
+    );
+    assert_eq!(
+        ShuangpinConverter::new(Some("xiaohe"), CodeType::WanxiangPinyin)
             .unwrap_err()
             .code,
         ErrorCode::InvalidSpec

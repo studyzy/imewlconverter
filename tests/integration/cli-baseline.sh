@@ -204,6 +204,12 @@ fi
 # 非拼音编码类型 + 双拼：必须报错而不是静默忽略
 assert_exit "--shuangpin 与非拼音编码类型冲突退出码 1" 1 \
     CLI -i self -o self -F "213',nyyy" -t wubi --shuangpin xiaohe -O "${TMP_DIR}/x.txt" "${SP_INPUT}"
+assert_exit "--shuangpin 与地球拼音冲突退出码 1" 1 \
+    CLI -i self -o sgpy -t terra --shuangpin xiaohe -O "${TMP_DIR}/x.txt" "${SP_INPUT}"
+assert_exit "--shuangpin 与万象拼音推断编码冲突退出码 1" 1 \
+    CLI -i self -o wanxiang --shuangpin xiaohe -O "${TMP_DIR}/x.txt" "${SP_INPUT}"
+assert_exit "--shuangpin 与万象拼音冲突返回 invalid-spec" 0 \
+    grep -Fq '"code": "invalid-spec"' <<< "$(CLI --json -i self -o wanxiang --shuangpin xiaohe -O "${TMP_DIR}/x.txt" "${SP_INPUT}" 2>/dev/null)"
 
 # 11. Deduplication and stable sorting across input files.
 FIRST="${TMP_DIR}/first.txt"

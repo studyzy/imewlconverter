@@ -205,18 +205,8 @@ impl ConversionRequestFactory {
         validate_input_files(&input_format, &params.input_files)?;
 
         let target_code_type = resolve_code_type(params, custom_format.as_ref(), &output_format);
-        // 双拼只作用于拼音编码；NoCode 不算冲突（源词库可能自带拼音编码）。
-        if shuangpin_scheme.is_some()
-            && !target_code_type.is_pinyin_like()
-            && target_code_type != CodeType::NoCode
-        {
-            return Err(CliError::new(
-                ErrorCode::InvalidSpec,
-                format!(
-                    "--shuangpin 仅适用于拼音编码，但当前编码类型为 {target_code_type:?}（由 -t/--code-type 或输出格式推断）。请改用 -t pinyin 或去掉 --shuangpin。"
-                ),
-            ));
-        }
+        // 双拼只作用于全拼与 NoCode；统一委托核心层校验，避免规则漂移。
+        imewl_core::shuangpin::validate_code_type(shuangpin_scheme.as_deref(), target_code_type)?;
         let existing_data_mode = parse_existing_data_mode(params.wetype_mode.as_deref())?;
         let (output_path, output_directory) = output_paths(params, &output_format);
 

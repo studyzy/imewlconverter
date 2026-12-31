@@ -69,9 +69,9 @@ pub fn resolve_scheme(spec: Option<&str>) -> Result<Option<&'static str>, CliErr
     ))
 }
 
-/// 冲突校验：双拼只作用于拼音类编码；`NoCode` 不算冲突（源词库可能自带拼音编码）。
+/// 冲突校验：双拼只作用于全拼（Pinyin）；NoCode 不算冲突（源词库可能自带拼音编码）。
 pub fn validate_code_type(scheme: Option<&str>, code_type: CodeType) -> Result<(), CliError> {
-    if scheme.is_none() || code_type.is_pinyin_like() || code_type == CodeType::NoCode {
+    if scheme.is_none() || code_type == CodeType::Pinyin || code_type == CodeType::NoCode {
         return Ok(());
     }
     Err(CliError::new(

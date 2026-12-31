@@ -421,18 +421,41 @@ fn shuangpin_conflicts_with_non_pinyin_code_type() {
     p.output_format = Some("jdzm".into());
     assert_eq!(error(&p).code, ErrorCode::InvalidSpec);
 
-    // 拼音类与 NoCode 不冲突；full 不触发冲突。
-    p.output_format = Some("word".into());
+    // 地球拼音与万象拼音（-t 指定或输出格式推断）同样冲突。
+    for ct in ["terra", "terra_pinyin", "wanxiang", "wanxiang_pinyin"] {
+        let mut cp = params();
+        cp.code_type = Some(ct.to_string());
+        cp.shuangpin = Some("xiaohe".into());
+        let err = error(&cp);
+        assert_eq!(
+            err.code,
+            ErrorCode::InvalidSpec,
+            "-t {ct} 应报 invalid-spec"
+        );
+        assert_eq!(err.exit_code(), ExitCodes::USAGE_ERROR);
+        assert_eq!(err.target, None);
+    }
+    let mut inferred = params();
+    inferred.output_format = Some("wanxiang".into());
+    inferred.shuangpin = Some("xiaohe".into());
+    let err = error(&inferred);
+    assert_eq!(err.code, ErrorCode::InvalidSpec);
+    assert!(err.message.contains("WanxiangPinyin"));
+
+    // Pinyin 与 NoCode 不冲突；full 方案（解析后 scheme 为 None）不触发冲突。
+    let mut allowed = params();
+    allowed.output_format = Some("word".into());
+    allowed.shuangpin = Some("xiaohe".into());
     assert_eq!(
-        output(&p).request.options.shuangpin_scheme.as_deref(),
+        output(&allowed).request.options.shuangpin_scheme.as_deref(),
         Some("小鹤双拼")
     );
-    p.output_format = Some("sgpy".into());
-    p.code_type = Some("terra".into());
-    assert!(ConversionRequestFactory::create(&p).is_ok());
-    p.code_type = Some("wubi".into());
-    p.shuangpin = Some("full".into());
-    assert!(ConversionRequestFactory::create(&p).is_ok());
+    allowed.output_format = Some("sgpy".into());
+    allowed.code_type = Some("pinyin".into());
+    assert!(ConversionRequestFactory::create(&allowed).is_ok());
+    allowed.code_type = Some("terra".into());
+    allowed.shuangpin = Some("full".into());
+    assert!(ConversionRequestFactory::create(&allowed).is_ok());
 }
 
 #[test]
