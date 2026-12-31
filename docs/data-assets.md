@@ -43,6 +43,8 @@
 
 2026-12-28 清理 .NET/C# 遗留：把集成测试文档里描述当前操作方式却仍写 `dotnet build` / `ImeWlConverterCmd` / 旧冒号参数的部分改为 Rust CLI 与 GNU 风格参数，并把孤儿脚本 `4-regression/verify-list-formats.sh` 改为复用 `IMEWL_CLI` 约定；上述 5 个文件的校验和已同步更新为当前值，格式清单断言与用例数据未改动。 另：GPLNC-1.0 合规整改为受跟踪源/脚本补充统一许可证文件头后，上述脚本类文件的校验和已按当前内容同步更新。
 
+2026-12-31 跨平台 CI 接入修复：Windows Git Bash 接入原生 `python3` 后，`lib/yaml-parser.sh` 与 `lib/test-helpers.sh` 中涉及 `python3` 的路径需做 MSYS 与原生路径互转（`yaml-parser.sh` 规范化结果转回 `/` 分隔并改用 `sys.argv` 传参，`test-helpers.sh` 掩码比较参数经 `cygpath -w` 转换且在 Python 失败时如实返回失败）。仅改动这两个脚本的路径兼容性代码并同步上述两行 SHA-256，测试断言、期望文件与用例数量均未改动。
+
 ### 3.1 测试夹具与期望（40 个，位于 `test-cases/`）
 
 | SHA-256 | 路径 |
@@ -99,8 +101,8 @@
 | `4aa0754a0df8846c1f59467e3d7da9d3485cf7c7c638610ece7b04a7eda81d60` | `tests/integration/lib/gui-automation.ps1` |
 | `f0e797ef85ae8b6787ba61b97cc45ed548b387e71601cfe78d39f1ecb06e535d` | `tests/integration/lib/report-generator.sh` |
 | `69c476e5a504d9f3d70e95e2b81208300d5bba7fdfcd739364e19c7d697c5515` | `tests/integration/lib/take-screenshot.ps1` |
-| `fcdaae8a3e4793495322e8c7d95d1a0dcf79cd2e8f71c179e48b4674656ef07c` | `tests/integration/lib/test-helpers.sh` |
-| `d9f9434528a08b6d2f65c1695d61c86246fa7817dcdf81a06db15b70e1d280db` | `tests/integration/lib/yaml-parser.sh` |
+| `05ac294c21b7f0c06013e46d90c5c4686851a57152d674506e77947101cf5d19` | `tests/integration/lib/test-helpers.sh` |
+| `79862cb1eae7e7d089034a048d9686602f9a46d5665917fe688cc087e517003f` | `tests/integration/lib/yaml-parser.sh` |
 | `3cb9a674d4f23c199974d8d758b6b583af3a47b58d89c1534ad42894f2c21e46` | `tests/integration/MIGRATION-GUIDE.md` |
 | `53c9535c7ee578b1b31d8cc3a54a02cee72618409aeea41a096d45907461b373` | `tests/integration/README.md` |
 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | `tests/integration/reports/.gitkeep` |

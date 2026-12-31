@@ -434,19 +434,21 @@ extract_test_cases_simple() {
         }
     }
     ' "${yaml_file}" | while IFS=$'\x1f' read -r name description enabled timeout input_file input_format output_format expected_file tags expect_exit cli_mode stdout_expected compare_mask extra_args; do
-        # 规范化路径（从config_dir开始解析相对路径）
+        # 规范化路径（从config_dir开始解析相对路径）。
+        # Windows Git Bash 的 python3 是原生 Windows 程序：必须把 sys.argv 路径经 normpath 后转回 '/'，
+        # 否则 '/d/...' 会被规范化成丢盘符的 '\d\...' 导致 bash 与原生 exe 都找不到文件；用 argv 传参避免中文/引号拼接问题。
         if [[ -n "${input_file}" ]] && [[ "${input_file}" != /* ]]; then
             # 相对路径，拼接后规范化
-            input_file=$(python3 -c "import os; print(os.path.normpath('${config_dir}/${input_file}'))" 2>/dev/null || echo "${config_dir}/${input_file}")
+            input_file=$(python3 -c "import os,sys; print(os.path.normpath(sys.argv[1]).replace(chr(92), '/'))" "${config_dir}/${input_file}" 2>/dev/null || echo "${config_dir}/${input_file}")
         fi
         if [[ -n "${expected_file}" ]] && [[ "${expected_file}" != /* ]]; then
-            expected_file=$(python3 -c "import os; print(os.path.normpath('${config_dir}/${expected_file}'))" 2>/dev/null || echo "${config_dir}/${expected_file}")
+            expected_file=$(python3 -c "import os,sys; print(os.path.normpath(sys.argv[1]).replace(chr(92), '/'))" "${config_dir}/${expected_file}" 2>/dev/null || echo "${config_dir}/${expected_file}")
         fi
         if [[ -n "${stdout_expected}" ]] && [[ "${stdout_expected}" != /* ]]; then
-            stdout_expected=$(python3 -c "import os; print(os.path.normpath('${config_dir}/${stdout_expected}'))" 2>/dev/null || echo "${config_dir}/${stdout_expected}")
+            stdout_expected=$(python3 -c "import os,sys; print(os.path.normpath(sys.argv[1]).replace(chr(92), '/'))" "${config_dir}/${stdout_expected}" 2>/dev/null || echo "${config_dir}/${stdout_expected}")
         fi
         if [[ -n "${compare_mask}" ]] && [[ "${compare_mask}" != /* ]]; then
-            compare_mask=$(python3 -c "import os; print(os.path.normpath('${config_dir}/${compare_mask}'))" 2>/dev/null || echo "${config_dir}/${compare_mask}")
+            compare_mask=$(python3 -c "import os,sys; print(os.path.normpath(sys.argv[1]).replace(chr(92), '/'))" "${config_dir}/${compare_mask}" 2>/dev/null || echo "${config_dir}/${compare_mask}")
         fi
 
         # 对 extra_args 中的相对路径进行规范化（针对 -c: 参数）

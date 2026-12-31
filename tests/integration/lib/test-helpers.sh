@@ -296,7 +296,19 @@ compare_masked_files() {
     local temp_actual
     temp_actual=$(mktemp)
 
-    python3 - "$expected_file" "$temp_expected" "$actual_file" "$temp_actual" "$mask_file" <<'PY'
+    # 原生 Windows python3 打不开 MSYS 路径（/d/...、/tmp/...），有 cygpath 时统一转为原生路径；
+    # python3 执行失败必须返回失败，不能拿未生成的空临时文件比较造成假通过。
+    local py_expected="${expected_file}" py_temp_expected="${temp_expected}"
+    local py_actual="${actual_file}" py_temp_actual="${temp_actual}" py_mask="${mask_file}"
+    if command -v cygpath >/dev/null 2>&1; then
+        py_expected="$(cygpath -w "${expected_file}")"
+        py_temp_expected="$(cygpath -w "${temp_expected}")"
+        py_actual="$(cygpath -w "${actual_file}")"
+        py_temp_actual="$(cygpath -w "${temp_actual}")"
+        py_mask="$(cygpath -w "${mask_file}")"
+    fi
+
+    if ! python3 - "$py_expected" "$py_temp_expected" "$py_actual" "$py_temp_actual" "$py_mask" <<'PY'
 import sys
 offsets = [int(x) for x in open(sys.argv[5], encoding='utf-8') if x.strip()]
 for src, dst in ((sys.argv[1], sys.argv[2]), (sys.argv[3], sys.argv[4])):
@@ -306,6 +318,11 @@ for src, dst in ((sys.argv[1], sys.argv[2]), (sys.argv[3], sys.argv[4])):
             data[off] = 0
     open(dst, 'wb').write(data)
 PY
+    then
+        rm -f "${temp_expected}" "${temp_actual}"
+        echo "错误: python3 掩码比较执行失败（请确认环境装有可用的 Python 3）" >&2
+        return 1
+    fi
 
     local result=0
     compare_files "${temp_expected}" "${temp_actual}" || result=1
