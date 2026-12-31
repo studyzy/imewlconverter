@@ -228,11 +228,33 @@ fn version_outputs_injected_version_in_golden_shape() {
                 let lines: Vec<&str> = text.lines().collect();
                 assert_eq!(lines.len(), GOLD_VERSION.lines().count());
                 assert_eq!(lines[0], imewl_core::VERSION);
+                // 正式版为 X.Y.Z.0，预发布为 X.Y.Z.0-<pre>（pre 内可能含点号，不能简单按 '.' 计段数）
+                let core_ok = |core: &str| {
+                    let nums: Vec<&str> = core.split('.').collect();
+                    nums.len() == 4
+                        && nums
+                            .iter()
+                            .all(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+                };
+                let pre_ok = |pre: &str| {
+                    !pre.is_empty()
+                        && pre.split('.').all(|seg| {
+                            !seg.is_empty()
+                                && seg.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                        })
+                };
+                let shape_ok = if lines[0] == "0.0.0" || lines[0].starts_with("0.0.0-dev.") {
+                    true
+                } else {
+                    let (core, pre) = match lines[0].split_once('-') {
+                        Some((core, pre)) => (core, Some(pre)),
+                        None => (lines[0], None),
+                    };
+                    core_ok(core) && pre.is_none_or(pre_ok)
+                };
                 assert!(
-                    lines[0] == "0.0.0"
-                        || lines[0].split('.').count() == 4
-                        || lines[0].starts_with("0.0.0-dev."),
-                    "版本由 build.rs 注入，应形如 X.Y.Z.0 或 0.0.0-dev.<n>.<sha>，实际 {}",
+                    shape_ok,
+                    "版本由 build.rs 注入，应形如 X.Y.Z.0[-<pre>] 或 0.0.0-dev.<n>.<sha>，实际 {}",
                     lines[0]
                 );
                 assert!(!lines[0].contains(' '), "版本串不含程序名前缀");
