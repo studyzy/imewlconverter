@@ -907,24 +907,11 @@ fn run_gui() {
             };
             {
                 let mut s = settings.lock().unwrap();
-                let mode = w.get_rank_mode();
-                s.rank.mode = if mode == 2 {
-                    RankMode::Llm
-                } else if mode == 1 {
-                    RankMode::Fixed
-                } else {
-                    RankMode::Default
-                };
-                s.rank.fixed_rank = w
-                    .get_fixed_rank()
-                    .to_string()
-                    .trim()
-                    .parse()
-                    .unwrap_or(s.rank.fixed_rank);
-                s.rank.force_overwrite = w.get_force_overwrite();
-                if mode == 1 {
-                    s.rank.force_overwrite = true;
-                }
+                s.rank.update_from_dialog(
+                    w.get_rank_mode(),
+                    w.get_fixed_rank().as_str(),
+                    w.get_force_overwrite(),
+                );
                 s.llm.endpoint = w.get_llm_endpoint().to_string();
                 s.llm.model = w.get_llm_model().to_string();
                 s.llm

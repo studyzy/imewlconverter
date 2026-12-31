@@ -228,7 +228,7 @@ pub enum RankMode {
     /// 保留已有词频，仅补零值。
     #[default]
     Default,
-    /// 固定词频值；`force_overwrite` 为真时覆盖所有词条。
+    /// 固定词频值；由 `force_overwrite` 决定覆盖全部还是仅补零词频。
     Fixed,
     Llm,
 }
@@ -289,6 +289,17 @@ impl RankSettings {
             params.llm_model = None;
         }
     }
+
+    pub fn update_from_dialog(
+        &mut self,
+        mode_index: i32,
+        fixed_rank_text: &str,
+        force_overwrite: bool,
+    ) {
+        self.mode = RankMode::from_index(mode_index);
+        self.fixed_rank = fixed_rank_text.trim().parse().unwrap_or(self.fixed_rank);
+        self.force_overwrite = force_overwrite;
+    }
 }
 
 /// 一次持久化的完整 GUI 配置：过滤、简繁、词频与 LLM 设置同源。
@@ -307,8 +318,12 @@ impl GuiSettings {
     pub fn rank_generator(&self) -> imewl_core::word_rank::RankGenerator {
         match self.rank.mode {
             RankMode::Default => imewl_core::word_rank::RankGenerator::Default,
-            RankMode::Fixed if self.rank.force_overwrite && self.rank.fixed_rank > 0 => {
-                imewl_core::word_rank::RankGenerator::Fixed(self.rank.fixed_rank)
+            RankMode::Fixed if self.rank.fixed_rank > 0 => {
+                if self.rank.force_overwrite {
+                    imewl_core::word_rank::RankGenerator::Fixed(self.rank.fixed_rank)
+                } else {
+                    imewl_core::word_rank::RankGenerator::FillZero(self.rank.fixed_rank)
+                }
             }
             RankMode::Fixed => imewl_core::word_rank::RankGenerator::Default,
             RankMode::Llm => {

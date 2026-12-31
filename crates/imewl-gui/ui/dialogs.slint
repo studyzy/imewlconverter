@@ -870,7 +870,7 @@ export component RankDialog inherits DialogCard {
             ModeRow {
                 selected: root.rank-mode == 1;
                 title: "固定默认值";
-                subtitle: "所有词条统一使用同一个词频值";
+                subtitle: "勾选强制覆盖时替换全部词条，否则仅填充零词频";
                 clicked => { root.rank-mode = 1; }
             }
 

@@ -461,6 +461,61 @@ fn rank_settings_map_to_shared_request_params() {
 }
 
 #[test]
+fn fixed_rank_without_overwrite_maps_to_fill_zero_with_custom_value() {
+    let fill = GuiSettings {
+        rank: RankSettings {
+            mode: RankMode::Fixed,
+            fixed_rank: 100,
+            force_overwrite: false,
+        },
+        ..GuiSettings::default()
+    };
+    assert_eq!(
+        fill.rank_generator(),
+        imewl_core::word_rank::RankGenerator::FillZero(100)
+    );
+
+    let overwrite = GuiSettings {
+        rank: RankSettings {
+            mode: RankMode::Fixed,
+            fixed_rank: 100,
+            force_overwrite: true,
+        },
+        ..GuiSettings::default()
+    };
+    assert_eq!(
+        overwrite.rank_generator(),
+        imewl_core::word_rank::RankGenerator::Fixed(100)
+    );
+}
+
+#[test]
+fn rank_dialog_input_preserves_force_overwrite_checkbox_choice() {
+    let mut rank = RankSettings::default();
+
+    // 固定词频 + 未勾选强制覆盖：保留 false，不被强制改为 true。
+    rank.update_from_dialog(1, " 100 ", false);
+    assert_eq!(rank.mode, RankMode::Fixed);
+    assert_eq!(rank.fixed_rank, 100);
+    assert!(!rank.force_overwrite);
+
+    // 勾选强制覆盖。
+    rank.update_from_dialog(1, "200", true);
+    assert_eq!(rank.fixed_rank, 200);
+    assert!(rank.force_overwrite);
+
+    // 非法数字保持原 fixed_rank；模式索引走 from_index。
+    rank.update_from_dialog(0, "abc", true);
+    assert_eq!(rank.mode, RankMode::Default);
+    assert_eq!(rank.fixed_rank, 200);
+    assert!(rank.force_overwrite);
+
+    rank.update_from_dialog(2, "50", false);
+    assert_eq!(rank.mode, RankMode::Llm);
+    assert!(!rank.force_overwrite);
+}
+
+#[test]
 fn settings_apply_to_conversion_request() {
     let mut settings = custom_settings();
     settings.rank.mode = RankMode::Fixed;
